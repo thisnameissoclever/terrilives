@@ -314,7 +314,10 @@ fn the_shipped_household_hash_and_draws_through_thursday() {
 /// changes the two work knobs again make no difference before Thursday. The
 /// draw counts and every job and shift are unchanged. Measured at the merge of
 /// both, with the old waiting row restored to separate them.
-const SHIPPED_THURSDAY: (u64, u64, u64) = (6355534044410395913, 7, 2);
+/// Higher need mood gains and fading change the balance in the world hash,
+/// moving it from 6355534044410395913. The seven career draws, two shift
+/// draws, and each person's job and held shift still match.
+const SHIPPED_THURSDAY: (u64, u64, u64) = (3273814965864314832, 7, 2);
 const SHIPPED_THURSDAY_JOBS: [(u32, Option<&str>, Option<&str>); 3] = [
     (0, Some("office_job"), Some("standard")),
     (1, Some("kitchen_porter"), Some("standard")),

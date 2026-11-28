@@ -256,6 +256,23 @@ describe('PersistenceController', () => {
     expect(view.textContent).toContain('Saving paused');
   });
 
+  it('keeps a V34 slot and skips fallback recovery at startup', async () => {
+    const header = [84, 69, 82, 82, 73, 83, 65, 86];
+    const preview = new Uint8Array([...header, 34, 0, 17]);
+    const lastGood = new Uint8Array([...header, CURRENT_SAVE_VERSION, 0, 19]);
+    const backend = store(preview, lastGood);
+    const game = sim();
+    const loadBytes = vi.spyOn(game, 'loadBytes');
+    const controller = new PersistenceController(backend, game, status());
+
+    expect(await controller.restoreAtStartup()).toBe('invalid');
+    expect(loadBytes).not.toHaveBeenCalled();
+    expect(backend.recoveries).toBe(0);
+    expect(await controller.saveAutomatically()).toBe(false);
+    expect(backend.saves).toEqual([]);
+    expect(await backend.load()).toEqual(preview);
+  });
+
   it('reports malformed current V10 as a load failure, not an unsupported version', async () => {
     const bytes = new Uint8Array([84, 69, 82, 82, 73, 83, 65, 86, CURRENT_SAVE_VERSION, 0, 17]);
     const view = status();

@@ -80,6 +80,41 @@ fn a_feeling_applies_within_its_range_and_zero_removes_the_entry() {
     assert_eq!(sim.world_hash(), hash);
 }
 
+#[test]
+fn making_a_feeling_neutral_while_paused_clears_its_lingering_comfort() {
+    let mut sim = Sim::new_from_shipped_lot();
+    let ids = people(&mut sim);
+    let (from, to) = (ids[0], ids[1]);
+    let (subject, companion) = (entity_of(&sim, from), entity_of(&sim, to));
+    sim.world_mut()
+        .get_mut::<Relationships>(subject)
+        .unwrap()
+        .set(terri_core::SimId(to), 1.0);
+    let subject_position = *sim.world().get::<Position>(subject).unwrap();
+    let original_position = *sim.world().get::<Position>(companion).unwrap();
+    *sim.world_mut().get_mut::<Position>(companion).unwrap() = subject_position;
+    crate::company_mood::accrue(sim.world_mut());
+    *sim.world_mut().get_mut::<Position>(companion).unwrap() = original_position;
+
+    let comfortable = |sim: &Sim| {
+        sim.mood_of(subject.index_u32())
+            .unwrap()
+            .moodlets
+            .iter()
+            .any(|moodlet| moodlet.label == "Comforted by Bill")
+    };
+    assert!(comfortable(&sim));
+    sim.begin_admin().unwrap();
+    assert!(comfortable(&sim));
+    applied(&mut sim, set(from, to, 0.0));
+    applied(&mut sim, set(from, to, 1.0));
+    assert_eq!(feeling_of(&sim, from, to), 1.0);
+    assert!(!comfortable(&sim));
+    sim.admin_undo().unwrap();
+    sim.admin_undo().unwrap();
+    assert!(comfortable(&sim));
+}
+
 /// [AP-e-feel]: both people must be living members of the household, and
 /// not the same one; the refusal names the edit and leaves the hash.
 #[test]

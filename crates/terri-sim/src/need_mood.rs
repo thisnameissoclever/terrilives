@@ -1,7 +1,7 @@
 //! The accumulated mood effect of empty and nearly full needs.
 
 use bevy_ecs::prelude::*;
-use terri_core::{save_v17::SavedOrderActor, Agent, FnvHasher, Needs, NEED_MIN};
+use terri_core::{save_v17::SavedOrderActor, Agent, FnvHasher, Needs, SimClock, NEED_MIN};
 
 use crate::Content;
 
@@ -22,24 +22,37 @@ impl NeedMood {
 pub(crate) fn accrue(
     mut commands: Commands,
     content: Res<Content>,
+    clock: Res<SimClock>,
     mut people: Query<(Entity, &Needs, Option<&mut NeedMood>), With<Agent>>,
 ) {
     let tuning = content.0.need_mood;
+    let denominator = tuning.balance_fade_denominator;
+    // Reversing the clock bits spreads rounding chances across game minutes.
+    // A saved clock resumes the same sequence without a separate remainder.
+    let reversed_tick = u64::from((clock.tick as u32).reverse_bits());
+    let round_up_below = ((reversed_tick * u64::from(denominator)) >> u32::BITS) as u32;
     for (person, needs, current) in &mut people {
         let mut delta = 0;
         for &level in needs.as_slice() {
             if level == NEED_MIN {
                 delta -= tuning.empty_loss_units;
+            } else if level > tuning.very_high_level {
+                delta += tuning.very_high_gain_units;
             } else if level >= tuning.high_level {
                 delta += tuning.high_gain_units;
             }
         }
-        if delta == 0 {
-            continue;
-        }
         if let Some(mut current) = current {
-            current.0 = (current.0 + delta).clamp(-MAX_UNITS, MAX_UNITS);
-        } else {
+            if denominator != 0 {
+                let magnitude = current.0.unsigned_abs();
+                let faded_units =
+                    magnitude / denominator + u32::from(round_up_below < magnitude % denominator);
+                delta -= current.0.signum() * faded_units as i32;
+            }
+            if delta != 0 {
+                current.0 = (current.0 + delta).clamp(-MAX_UNITS, MAX_UNITS);
+            }
+        } else if delta != 0 {
             commands
                 .entity(person)
                 .insert(NeedMood(delta.clamp(-MAX_UNITS, MAX_UNITS)));

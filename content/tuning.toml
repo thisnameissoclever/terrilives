@@ -1199,9 +1199,23 @@ lamp = { label = "Lamps", water_cents = 0, electricity_cents = 5 }
 aquarium = { label = "Aquariums", water_cents = 0, electricity_cents = 10 }
 pool = { label = "Pools", water_cents = 50, electricity_cents = 60 }
 
+[company_mood]
+# The maximum lift at full affinity and zero distance.
+positive_strength = 12.0
+# Full proximity is 40,000 units, so a full lift fades over 40 game minutes.
+fade_units_per_minute = 1000
+
+[hobby_mood]
+points_per_minute = 0.10
+
+[need_mood]
 # Each settled game minute earns one sixtieth of these hourly rates.
 # Values in hundredths keep fractional progress exact across saves.
-[need_mood]
 high_level = 80.0
-gain_hundredths_per_hour = 2
-loss_hundredths_per_hour = 14
+gain_hundredths_per_hour = 3
+loss_hundredths_per_hour = 25
+# Above this level, use the higher rate for the full contribution.
+very_high_level = 90.0
+very_high_gain_hundredths_per_hour = 4
+# The existing balance fades by half over this many game minutes.
+balance_half_life_minutes = 720

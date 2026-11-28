@@ -1820,6 +1820,35 @@ pub struct ContentPack {
     /// here. Saves hold a topic's code and tag, never a row, and the content
     /// fingerprint does not read this. Appended at the pack tail.
     pub topics: Vec<crate::topics::CompiledTopic>,
+    pub company_mood: CompanyMoodTuning,
+    pub hobby_mood: HobbyMoodTuning,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CompanyMoodTuning {
+    pub positive_strength: f32,
+    /// Normalized proximity units lost per game minute. Zero disables the fade.
+    pub fade_units_per_minute: u16,
+}
+
+impl CompanyMoodTuning {
+    pub const MAX_PROXIMITY: u16 = 40_000;
+    pub const HISTORICAL: Self = Self {
+        positive_strength: 15.0,
+        fade_units_per_minute: 0,
+    };
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct HobbyMoodTuning {
+    pub points_per_minute: f32,
+}
+
+impl HobbyMoodTuning {
+    pub const MAX_MINUTES: u16 = 40;
+    pub const HISTORICAL: Self = Self {
+        points_per_minute: 0.05,
+    };
 }
 
 /// Rates in hundredths of a mood point per game hour. With sixty ticks
@@ -1831,6 +1860,12 @@ pub struct NeedMoodTuning {
     pub high_gain_units: i32,
     #[serde(rename = "loss_hundredths_per_hour")]
     pub empty_loss_units: i32,
+    pub very_high_level: f32,
+    #[serde(rename = "very_high_gain_hundredths_per_hour")]
+    pub very_high_gain_units: i32,
+    pub balance_half_life_minutes: u16,
+    /// One game minute fades this fraction of the old balance. Zero disables it.
+    pub balance_fade_denominator: u32,
 }
 
 impl NeedMoodTuning {
@@ -1838,6 +1873,10 @@ impl NeedMoodTuning {
         high_level: 80.0,
         high_gain_units: 0,
         empty_loss_units: 0,
+        very_high_level: 90.0,
+        very_high_gain_units: 0,
+        balance_half_life_minutes: 0,
+        balance_fade_denominator: 0,
     };
 }
 
@@ -2547,6 +2586,8 @@ mod tests {
             bills: BillsTuning::shipped_without_usage(),
             need_mood: NeedMoodTuning::HISTORICAL,
             topics: Vec::new(),
+            company_mood: CompanyMoodTuning::HISTORICAL,
+            hobby_mood: HobbyMoodTuning::HISTORICAL,
             circadian: None,
             sleep_tag: String::new(),
             decay_per_tick: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7],

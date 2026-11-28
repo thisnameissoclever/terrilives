@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {createHash} from 'node:crypto';
 import init, { SimHandle } from '../src/wasm/terri_wasm.js';
@@ -1061,7 +1061,7 @@ describe('SimBridge', () => {
     const labels = saved.moodSummaryOf(tim);
     const needsRow = labels.indexOf('Mood from needs');
     expect(needsRow).toBeGreaterThan(0);
-    expect(scores[needsRow]).toBeCloseTo(10 / 6000, 6);
+    expect(scores[needsRow]).toBeCloseTo(20 / 6000, 6);
     expect(labels).toContain('Low spirits');
     expect(scores.length).toBe(labels.length);
     expect(scores.every(Number.isFinite)).toBe(true);
@@ -1475,7 +1475,10 @@ describe('SimBridge', () => {
     // what the initiator remembers or guesses, and remembered topics join the
     // digest. The rebuilt release WebAssembly gave this value, equal to the
     // native constant measured first.
-    expect(bridge.worldHash()).toBe(16348041807635976343n);
+    // Faster need mood accumulation changes the hashed need mood rows from
+    // the first tick. Native and rebuilt release WebAssembly independently
+    // measured the new digest. The published historical digest stays pinned.
+    expect(bridge.worldHash()).toBe(4738772603668028247n);
   });
 
   // ---- Player commands -------------------------------------------------
@@ -1878,19 +1881,18 @@ describe('SimBridge', () => {
 
   it('places a plain order first, with method bytes matching the hand-written wire bytes', () => {
     // [I-plain-order-goes-first] through the RELEASE wasm, both halves per
-    // [L33]. `[0x05, 2, 0, 0]` and `[0x06, 0, 1, 0]` restate the
-    // UseObjectFirst and TalkToFirst rows of
+    // [L33]. The raw byte arrays restate the UseObjectFirst and TalkToFirst rows of
     // `command_encoding_is_pinned_by_a_golden_byte_vector`; one run through
     // the methods and its twin through those raw bytes must reach EQUAL
     // world hashes.
     //
-    // The behaviour half reuses the bed-west, fridge-east lot: a fridge
+    // The movement check uses the bed to the west and radio to the east. A radio
     // order is appended and then a bed order is placed FIRST, so the sim
     // walks WEST to the bed. The control appends the bed order instead and
-    // walks EAST to the fridge, which is what an encoder that emitted the
+    // walks EAST to the radio, which is what an encoder that emitted the
     // append variant for both would also do.
-    const build = () => {
-      const b = new SimBridge(new SimHandle(16, 16), wasmMemory);
+    const build = (handle = new SimHandle(16, 16)) => {
+      const b = new SimBridge(handle, wasmMemory);
       expect(b.spawnObject(2, 8, 'bed')).toBe(true);
       expect(b.spawnObject(11, 8, 'radio')).toBe(true);
       b.spawnAgent(8, 8, 80);
@@ -1898,10 +1900,18 @@ describe('SimBridge', () => {
       return b;
     };
 
-    const viaMethod = build();
+    const methodHandle = new SimHandle(16, 16);
+    const wire = vi.spyOn(methodHandle, 'enqueue_confirmed_order');
+    const viaMethod = build(methodHandle);
     expect(viaMethod.useObject(2, 1, 0)).toBe(true);
     expect(viaMethod.useObjectFirst(2, 0, 0)).toBe(true);
     expect(viaMethod.talkToFirst(3, 2, 0)).toBe(true);
+    expect(wire.mock.calls.map(([bytes]) => Array.from(bytes))).toEqual([
+      [0x01, 0x02, 0x01, 0x00],
+      [0x05, 0x02, 0x00, 0x00],
+      [0x06, 0x03, 0x02, 0x00],
+    ]);
+    wire.mockRestore();
     const viaBytes = build();
     expect(viaBytes.useObject(2, 1, 0)).toBe(true);
     expect(
@@ -1914,14 +1924,20 @@ describe('SimBridge', () => {
     expect(control.useObject(2, 1, 0)).toBe(true);
     expect(control.useObject(2, 0, 0)).toBe(true);
 
-    for (let i = 0; i < 20; i++) {
+    viaMethod.tick();
+    viaBytes.tick();
+    control.tick();
+    // Check admission before the recipient arrives at the bed and falls asleep.
+    expect(viaMethod.queuedOrdersOf(3)).toBe(1);
+    expect(viaMethod.worldHash()).toBe(viaBytes.worldHash());
+
+    for (let i = 1; i < 20; i++) {
       viaMethod.tick();
       viaBytes.tick();
       control.tick();
     }
 
     expect(viaMethod.queuedOrdersOf(2)).toBe(2);
-    expect(viaMethod.queuedOrdersOf(3)).toBe(1);
     expect(viaMethod.positions()[4], 'the front-placed bed order wins').toBeLessThan(8);
     expect(control.positions()[4], 'an appended bed order waits').toBeGreaterThan(8);
     expect(viaMethod.worldHash()).toBe(viaBytes.worldHash());
