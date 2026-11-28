@@ -308,6 +308,7 @@ describe('Import save', () => {
 
   it.each([
     ['a file that is not a save', new Uint8Array([1, 2, 3]), 'That file is not a Natural Causes save.'],
+    ['the reserved V34 version', saveBytes(34), 'Saved game version 34 is not supported.'],
     ['an unsupported version', saveBytes(CURRENT_SAVE_VERSION + 1), `Saved game version ${CURRENT_SAVE_VERSION + 1} is not supported.`],
     ['a save the game cannot read', saveBytes(), 'Could not open that save. Use Report bug in Options.'],
   ])('rejects %s without touching the slot', async (_name, file, message) => {
@@ -349,6 +350,7 @@ describe('Import save', () => {
   });
 
   it.each([
+    ['the reserved V34 version', saveBytes(34)],
     ['a newer version', saveBytes(CURRENT_SAVE_VERSION + 1)],
     ['an unreadable header', new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])],
   ])('refuses before loading when the protected slot holds %s the game cannot overwrite', async (_name, slot) => {
@@ -395,7 +397,8 @@ describe('Import save', () => {
   });
 
   it('allows current-world export and Save retry after a confirmed import fails to save', async () => {
-    const backend = store(saveBytes(CURRENT_SAVE_VERSION - 1));
+    const historical = saveBytes(33);
+    const backend = store(historical);
     const game = sim(false);
     const view = status();
     const controller = new PersistenceController(backend, game, view);
@@ -411,7 +414,7 @@ describe('Import save', () => {
     const deliver = vi.fn();
     expect(await controller.exportSave(deliver)).toBe(true);
     expect(deliver).toHaveBeenCalledWith(game.saveBytes());
-    expect(deliver.mock.calls[0][0]).not.toEqual(saveBytes(CURRENT_SAVE_VERSION - 1));
+    expect(deliver.mock.calls[0][0]).not.toEqual(historical);
     backend.save = async bytes => { backend.saves.push(bytes); };
     await controller.save();
     expect(backend.saves).toEqual([game.saveBytes()]);

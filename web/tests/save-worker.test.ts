@@ -348,6 +348,16 @@ describe('save worker recovery backup', () => {
     },
   );
 
+  it('protects a V34 slot from automatic replacement by the current writer', async () => {
+    const preview = new Uint8Array([...current.slice(0, 8), 34, 0, 29, 128, 0, 0, 0, 1]);
+    const slot = await workerSlot(preview);
+    expect(await slot.request('load')).toMatchObject({ ok: true, bytes: preview.buffer });
+    expect(await slot.request('save', current)).toMatchObject({ ok: false });
+    expect([...slot.files.keys()]).toEqual([PRIMARY]);
+    expect(slot.files.get(PRIMARY)).toEqual(preview);
+    expect(slot.events).not.toContain(`writable ${PRIMARY}`);
+  });
+
   it.each([v24, editableV24, v25, v26, v27, v28, v29, v30])('refuses historical bytes sent to the current writer', async older => {
     const slot = await workerSlot(v23);
     expect(await slot.request('save', older)).toMatchObject({ ok: false });

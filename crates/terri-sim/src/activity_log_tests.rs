@@ -534,7 +534,10 @@ fn assert_log_never_changes_the_world(days: usize) -> (Vec<u64>, Vec<LogRecord>)
 /// The gentler needs mood rates and the hobby and availability rules change
 /// the settled household. The November 25 release measured the new fold
 /// with identical hashes at every tick in both logging modes.
-const TWO_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x102e_e8bc_9a92_2172;
+/// Higher need mood gains change the fold from 0x102e_e8bc_9a92_2172. The
+/// hashed balance moves on the first tick, and fading changes later balances.
+/// Both logging modes and the run with the work settings off still agree.
+const TWO_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x3d5e_8842_c5c1_4ae3;
 
 /// The same fold over twenty game days, measured the same way. Main at
 /// 6d92fc561 measured 0x8381_918c_1bdb_58be; issue 296 moved it for the
@@ -589,7 +592,9 @@ const TWO_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x102e_e8bc_9a92_2172;
 /// two-day fold. Measured in a release build from the failing assertion.
 /// The November 25 release measured the new household fold in both logging
 /// modes over all 28,800 ticks, with no divergence.
-const TWENTY_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x3fd1_46a7_2310_ce6a;
+/// Higher need mood gains and fading move the fold from 0x3fd1_46a7_2310_ce6a.
+/// Both logging modes still agree on every tick and the final random state.
+const TWENTY_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x011b_f1a7_91d5_79f3;
 
 /// Issue 309: the two-day fold with the log off, the work lateness limit at
 /// 0 and the work Bladder relief at 0 is the shipped two-day value above
@@ -629,7 +634,8 @@ fn the_twenty_day_fold_without_the_work_knobs_is_unchanged() {
     // release build.
     // The November 25 needs, hobby and availability changes moved the
     // work-knobs-off run too.
-    assert_eq!(fold_without_the_work_knobs(20), 0x120f_6ae8_e6fe_bc55);
+    // Higher need mood gains and fading move it again from 0x120f_6ae8_e6fe_bc55.
+    assert_eq!(fold_without_the_work_knobs(20), 0x9a0a_3c9b_8e8d_3a26);
 }
 
 /// The fold of the shipped household's per-tick hashes over `days` game

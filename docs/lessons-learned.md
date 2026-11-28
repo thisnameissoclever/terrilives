@@ -14132,3 +14132,9 @@ Fit the hips and upper back to their cushions while checking the entire body for
 The browser attaches a work fingerprint to orders even when the player sees no recall warning. Treat the recipient's availability at submission as a separate check. A chat that recalls someone can wait for the return it started. A new chat submitted during an existing return should leave the initiator's current orders intact.
 
 Verify an ordinary commute home, a worker blocked from returning, and a player-confirmed recall that begins while the recipient is still at work.
+
+## [L-native-adoption-keeps-saved-state] Preserve restored state when installing a prepared world
+
+Leaving Build mode cleared the lingering comfort from liked company. The committed snapshot still held the exact value, so reading that snapshot during Build hid the loss. Build's installer reused the older-save migration path, which replaced the restored value with current proximity.
+
+Seed new state only when the source format omits it. For a current snapshot, preserve the validated state through native installation. Verify a lingering effect after Build Cancel and after Confirm followed by End. Change the underlying relationship, then use Admin Undo and compare the live state with its earlier snapshot.

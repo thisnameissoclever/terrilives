@@ -49,8 +49,14 @@ pub(super) fn pre_balance_content() -> terri_sim::Content {
     pack.topics
         .retain(|row| row.kind.name() != "subject" || row.id == "unknown-subject");
     pack.decay_per_tick = [0.062, 0.051, 0.072, 0.102, 0.026, 0.048, 0.032];
+    pack.company_mood.positive_strength = 15.0;
+    pack.company_mood.fade_units_per_minute = 0;
+    pack.hobby_mood.points_per_minute = 0.05;
     pack.need_mood.high_gain_units = 0;
     pack.need_mood.empty_loss_units = 0;
+    pack.need_mood.very_high_gain_units = 0;
+    pack.need_mood.balance_half_life_minutes = 0;
+    pack.need_mood.balance_fade_denominator = 0;
     pack.tuning.relationship_gain_per_talk = 0.17;
     pack.tuning.fight_rules = terri_sim::FightRules::Published;
     pack.tuning.fight_chance_per_tick = 0.01;

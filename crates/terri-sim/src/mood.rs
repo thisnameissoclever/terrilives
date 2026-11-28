@@ -184,6 +184,7 @@ fn derive_mood_with_chores<const CAPTURE: bool>(
 
     let mut nearby = Vec::new();
     if let Some(relationships) = relationships {
+        let subject_id = world.get::<SimId>(subject).copied();
         let mut people_query =
             world.try_query_filtered::<(Entity, &SimId, &SimName, &Position), With<Agent>>()?;
         for (other, sim_id, name, other_position) in people_query.iter(world) {
@@ -191,50 +192,60 @@ fn derive_mood_with_chores<const CAPTURE: bool>(
                 continue;
             }
             let feeling = relationships.feeling(*sim_id);
-            let active =
-                feeling.is_finite() && feeling.abs() >= pack.tuning.mood_relationship_min_affinity;
-            if !active {
+            let minimum = pack.tuning.mood_relationship_min_affinity;
+            let liked = crate::company_mood::qualifying_feeling(feeling, minimum);
+            let disliked = feeling.is_finite() && feeling < 0.0 && -feeling >= minimum;
+            if !liked && !disliked {
                 continue;
             }
-            let dx = other_position.x - position.x;
-            let dy = other_position.y - position.y;
-            let distance = (dx * dx + dy * dy).sqrt();
-            if !distance.is_finite() {
+            let Some(raw) = crate::company_mood::raw_proximity(
+                position,
+                other_position,
+                pack.tuning.mood_relationship_radius,
+            ) else {
                 continue;
-            }
+            };
+            let effective = if liked && pack.company_mood.fade_units_per_minute != 0 {
+                subject_id.map_or(raw, |subject_id| {
+                    crate::company_mood::effective_proximity(world, subject_id, *sim_id, raw)
+                })
+            } else {
+                raw
+            };
             if CAPTURE {
-                // Keep evidence outside the radius for companions who can affect mood.
-                let proximity = (1.0 - distance / pack.tuning.mood_relationship_radius).max(0.0);
-                observation.company(*sim_id, feeling, proximity);
+                observation.company(*sim_id, feeling, raw, effective);
             }
-            if distance >= pack.tuning.mood_relationship_radius {
+            if effective == 0.0 {
                 continue;
             }
             nearby.push((
                 sim_id.0,
                 other.index_u32(),
                 name.0.as_str(),
-                feeling,
-                distance,
+                liked,
+                if liked {
+                    pack.company_mood.positive_strength
+                } else {
+                    pack.tuning.mood_relationship_strength
+                } * feeling
+                    * effective,
             ));
         }
     }
     // SimId is the contract. Entity index is only a deterministic tie
     // breaker for an invalid world containing duplicate stable ids.
     nearby.sort_unstable_by_key(|(sim_id, entity_index, ..)| (*sim_id, *entity_index));
-    for (sim_id, _, name, feeling, distance) in nearby {
+    for (sim_id, _, name, liked, score) in nearby {
         moodlets.push(Moodlet {
-            label: if feeling.is_sign_positive() {
+            label: if liked {
                 format!("Comforted by {name}")
             } else {
                 format!("Uneasy around {name}")
             },
-            score: pack.tuning.mood_relationship_strength
-                * feeling
-                * (1.0 - distance / pack.tuning.mood_relationship_radius),
+            score,
         });
         note!(
-            if feeling.is_sign_positive() {
+            if liked {
                 CauseKind::ComfortableCompany
             } else {
                 CauseKind::UneasyCompany
@@ -732,6 +743,7 @@ mod tests {
 
     fn settle_mood_log(sim: &mut Sim, tick: u64) {
         sim.world_mut().resource_mut::<terri_core::SimClock>().tick = tick;
+        crate::company_mood::accrue(sim.world_mut());
         accrue_satisfaction(sim.world_mut());
     }
 
@@ -752,15 +764,15 @@ mod tests {
             "first sample sets the baseline"
         );
 
-        for minute in 1..=20 {
-            sim.world_mut().get_mut::<Position>(companion).unwrap().x = 1.0 + minute as f32 / 5.0;
+        for minute in 1..=40 {
+            sim.world_mut().get_mut::<Position>(companion).unwrap().x =
+                1.0 + minute.min(20) as f32 / 5.0;
             sim.world_mut().get_mut::<NeedMood>(person).unwrap().0 += 6;
             settle_mood_log(&mut sim, 488 + minute);
-            if minute == 10 {
-                assert!(
-                    !mood_log_rows(&sim).is_empty(),
-                    "visible if the player pauses mid-change"
-                );
+            if minute == 15 {
+                let rows = mood_log_rows(&sim);
+                assert_eq!(rows.len(), 1, "visible if the player pauses mid-change");
+                assert_eq!(rows[0].label2() & 1, 0, "the hold governs most of the loss");
             }
         }
 
@@ -772,20 +784,84 @@ mod tests {
         );
         assert!(updates.iter().all(|row| row.value(2) == 488));
         let end = updates.last().unwrap();
-        assert_eq!(end.tick(), 508);
+        assert_eq!(end.tick(), 528);
         assert_eq!(end.actor(), 50);
         assert_eq!(end.other(), 7);
         assert_eq!(end.label(), 2);
-        assert_eq!(end.label2() & 1, 1);
+        assert_eq!(end.label2() & 1, 0, "the final fade occurs after movement");
         assert_eq!(
             [end.value(0), end.value(1), end.value(3)],
-            [-1498, -2747, -1500]
+            [-1196, -2745, -1200]
         );
     }
 
     #[test]
-    fn mood_log_reversal_starts_at_the_previous_extreme() {
+    fn mood_log_keeps_the_company_cause_when_movement_does_not_change_the_fade() {
         let (mut sim, _, companion) = mood_log_housemates(1.0);
+        settle_mood_log(&mut sim, 100);
+        sim.world_mut().get_mut::<Position>(companion).unwrap().x = 4.16;
+        for tick in 101..=113 {
+            settle_mood_log(&mut sim, tick);
+        }
+        assert!(mood_log_rows(&sim).is_empty());
+
+        sim.world_mut().get_mut::<Position>(companion).unwrap().x = 4.2;
+        settle_mood_log(&mut sim, 114);
+
+        let rows = mood_log_rows(&sim);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].label(), 2);
+        assert_eq!(rows[0].other(), 7);
+        assert_eq!(rows[0].value(3), -420);
+        assert_eq!(rows[0].label2() & 1, 0);
+    }
+
+    #[test]
+    fn mood_log_counts_prior_fade_when_movement_lowers_the_current_floor() {
+        let (mut sim, _, companion) = mood_log_housemates(1.0);
+        settle_mood_log(&mut sim, 100);
+        sim.world_mut().get_mut::<Position>(companion).unwrap().x = 3.04;
+        for tick in 101..=120 {
+            settle_mood_log(&mut sim, tick);
+        }
+
+        sim.world_mut().get_mut::<Position>(companion).unwrap().x = 5.0;
+        settle_mood_log(&mut sim, 121);
+
+        let rows = mood_log_rows(&sim);
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().all(|row| row.value(2) == 100));
+        assert_eq!(rows[1].label(), 2);
+        assert_eq!(rows[1].value(3), -630);
+        assert_eq!(rows[1].label2() & 1, 0);
+    }
+
+    #[test]
+    fn mood_log_identifies_distance_when_live_proximity_drives_company_mood() {
+        let (mut sim, _, companion) = mood_log_housemates(1.0);
+        settle_mood_log(&mut sim, 100);
+        for minute in 1..=28 {
+            sim.world_mut().get_mut::<Position>(companion).unwrap().x = 1.0 + minute as f32 / 20.0;
+            settle_mood_log(&mut sim, 100 + minute);
+        }
+        let rows = mood_log_rows(&sim);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].value(3), -405);
+        assert_eq!(rows[0].label2() & 1, 1);
+
+        sim.world_mut().get_mut::<Position>(companion).unwrap().x = 1.0;
+        settle_mood_log(&mut sim, 129);
+
+        let rows = mood_log_rows(&sim);
+        let approach = rows.last().unwrap();
+        assert_eq!(approach.value(2), 128);
+        assert_eq!(approach.value(3), 420);
+        assert_eq!(approach.label2() & 1, 1);
+    }
+
+    #[test]
+    fn mood_log_reversal_starts_at_the_previous_extreme() {
+        let (mut sim, _, companion) = mood_log_housemates(-1.0);
         settle_mood_log(&mut sim, 100);
         sim.world_mut().get_mut::<Position>(companion).unwrap().x = 5.0;
         settle_mood_log(&mut sim, 101);
@@ -794,8 +870,8 @@ mod tests {
 
         let updates = mood_log_rows(&sim);
         assert_eq!(updates.len(), 2);
-        assert_eq!([updates[0].value(2), updates[0].value(0)], [100, -1500]);
-        assert_eq!([updates[1].value(2), updates[1].value(0)], [101, 1500]);
+        assert_eq!([updates[0].value(2), updates[0].value(0)], [100, 1500]);
+        assert_eq!([updates[1].value(2), updates[1].value(0)], [101, -1500]);
         assert_eq!(updates[1].label2() & 1, 1);
     }
 
@@ -813,13 +889,13 @@ mod tests {
         let updates = mood_log_rows(&sim);
         let end = updates.last().unwrap();
         assert_eq!(end.label(), 2);
-        assert_eq!(end.value(3), -1500);
+        assert_eq!(end.value(3), -1200);
         assert_eq!(end.label2() & 1, 0);
     }
 
     #[test]
     fn disabled_mood_log_discards_the_baseline_before_reenabling() {
-        let (mut sim, _, companion) = mood_log_housemates(1.0);
+        let (mut sim, _, companion) = mood_log_housemates(-1.0);
         settle_mood_log(&mut sim, 101);
         sim.set_activity_log_enabled(false);
         sim.world_mut().get_mut::<Position>(companion).unwrap().x = 5.0;
@@ -832,7 +908,87 @@ mod tests {
         settle_mood_log(&mut sim, 104);
         let updates = mood_log_rows(&sim);
         assert_eq!(updates.len(), 1);
-        assert_eq!([updates[0].value(2), updates[0].value(0)], [103, 1500]);
+        assert_eq!([updates[0].value(2), updates[0].value(0)], [103, -1500]);
+    }
+
+    #[test]
+    fn comfortable_company_lingers_only_while_the_direction_is_liked_and_live() {
+        let (mut sim, person, companion) = mood_log_housemates(1.0);
+        let lift = |sim: &Sim| {
+            mood(sim, person)
+                .moodlets
+                .into_iter()
+                .find(|moodlet| moodlet.label == "Comforted by Bill")
+                .map(|moodlet| moodlet.score)
+        };
+        assert_eq!(lift(&sim), Some(12.0));
+        settle_mood_log(&mut sim, 100);
+        sim.world_mut().get_mut::<Position>(companion).unwrap().x = 5.0;
+        settle_mood_log(&mut sim, 101);
+        let after_leaving = lift(&sim).unwrap();
+        assert!((after_leaving - 11.7).abs() < 1e-5);
+        let hash = sim.world_hash();
+        sim.flush_commands();
+        assert_eq!(lift(&sim), Some(after_leaving));
+        assert_eq!(sim.world_hash(), hash);
+
+        for minute in 102..=139 {
+            settle_mood_log(&mut sim, minute);
+        }
+        assert!((lift(&sim).unwrap() - 0.3).abs() < 1e-5);
+        settle_mood_log(&mut sim, 140);
+        assert_eq!(lift(&sim), None);
+
+        sim.world_mut().get_mut::<Position>(companion).unwrap().x = 2.0;
+        assert_eq!(lift(&sim), Some(9.0));
+        settle_mood_log(&mut sim, 141);
+        sim.world_mut().get_mut::<Position>(companion).unwrap().x = 5.0;
+        sim.world_mut()
+            .get_mut::<Relationships>(person)
+            .unwrap()
+            .set(SimId(7), 0.5);
+        settle_mood_log(&mut sim, 142);
+        assert!((lift(&sim).unwrap() - 4.35).abs() < 1e-5);
+        sim.world_mut()
+            .get_mut::<Relationships>(person)
+            .unwrap()
+            .set(SimId(7), 0.09);
+        assert_eq!(lift(&sim), None);
+        settle_mood_log(&mut sim, 143);
+        sim.world_mut()
+            .get_mut::<Relationships>(person)
+            .unwrap()
+            .set(SimId(7), 1.0);
+        assert_eq!(lift(&sim), None, "neutral affinity clears the prior lift");
+
+        sim.world_mut().get_mut::<Position>(companion).unwrap().x = 1.0;
+        settle_mood_log(&mut sim, 144);
+        sim.world_mut().despawn(companion);
+        assert_eq!(lift(&sim), None);
+    }
+
+    #[test]
+    fn a_full_tick_fades_company_using_the_minutes_settled_affinity() {
+        let (mut sim, person, companion) = mood_log_housemates(1.0);
+        settle_mood_log(&mut sim, 100);
+        sim.world_mut().get_mut::<Position>(companion).unwrap().x = 8.0;
+        sim.tick();
+        let affinity = sim
+            .world()
+            .get::<Relationships>(person)
+            .unwrap()
+            .feeling(SimId(7));
+        assert!(
+            affinity < 1.0,
+            "the relationship also decays during this minute"
+        );
+        let lift = mood(&sim, person)
+            .moodlets
+            .into_iter()
+            .find(|moodlet| moodlet.label == "Comforted by Bill")
+            .unwrap()
+            .score;
+        assert!((lift - 11.7 * affinity).abs() < 1e-5);
     }
 
     #[test]
@@ -1103,28 +1259,122 @@ mod tests {
             .expect("the fixture entity is a live sim")
     }
 
-    #[test]
-    fn empty_and_high_need_rates_balance_around_neutral() {
-        let pack = Box::leak(Box::new(ContentPack {
+    fn held_needs_pack() -> ContentPack {
+        ContentPack {
             decay_per_tick: [0.0; terri_core::NEED_COUNT],
             ..test_content::pack(Vec::new()).clone()
-        }));
+        }
+    }
+
+    #[test]
+    fn hourly_need_mood_uses_each_tiers_boundaries_and_combines_all_needs() {
+        let mut pack = held_needs_pack();
+        pack.need_mood.balance_fade_denominator = 0;
+        let pack = Box::leak(Box::new(pack));
         let mut sim = test_content::sim_with(8, 8, pack);
-        let mut neutral = Needs::all_at(79.99);
-        neutral.set(NeedId::Energy, 0.01);
-        let mut one_high = neutral;
-        one_high.set(NeedId::Hygiene, 80.0);
-        let mut one_empty = Needs::all_at(81.0);
-        one_empty.set(NeedId::Hunger, 0.0);
-        let cases = [(neutral, 0.0), (one_high, 0.02), (one_empty, -0.02)]
-            .map(|(needs, expected)| (subject(&mut sim, needs), expected));
+        let cases = [
+            (0.0, 50.0, -0.25),
+            (0.01, 50.0, 0.0),
+            (79.99, 50.0, 0.0),
+            (80.0, 50.0, 0.03),
+            (90.0, 50.0, 0.03),
+            (90.01, 50.0, 0.04),
+            (0.0, 90.0, -0.07),
+            (0.0, 100.0, -0.01),
+        ]
+        .map(|(hunger, other_needs, expected)| {
+            let mut needs = Needs::all_at(other_needs);
+            needs.set(NeedId::Hunger, hunger);
+            (subject(&mut sim, needs), hunger, other_needs, expected)
+        });
 
         for _ in 0..60 {
             sim.tick();
         }
-        for (person, expected) in cases {
-            assert_eq!(mood(&sim, person).overall_score, expected);
+        for (person, hunger, other_needs, expected) in cases {
+            assert_eq!(
+                mood(&sim, person).overall_score,
+                expected,
+                "Hunger {hunger}, other needs {other_needs}"
+            );
         }
+    }
+
+    #[test]
+    fn neutral_needs_fade_both_signs_to_about_half_in_twelve_hours() {
+        let pack = Box::leak(Box::new(held_needs_pack()));
+        let mut sim = test_content::sim_with(8, 8, pack);
+        let positive = subject(&mut sim, Needs::all_at(50.0));
+        let negative = subject(&mut sim, Needs::all_at(50.0));
+        sim.world_mut()
+            .entity_mut(positive)
+            .insert(NeedMood(60_000));
+        sim.world_mut()
+            .entity_mut(negative)
+            .insert(NeedMood(-60_000));
+
+        for _ in 0..720 {
+            sim.tick();
+        }
+
+        let positive = sim.world().get::<NeedMood>(positive).unwrap().0;
+        let negative = sim.world().get::<NeedMood>(negative).unwrap().0;
+        assert!(
+            (29_900..=30_100).contains(&positive),
+            "remaining balance {positive}"
+        );
+        assert_eq!(negative, -positive);
+    }
+
+    #[test]
+    fn one_unit_of_old_need_mood_fades_to_exactly_zero() {
+        let pack = Box::leak(Box::new(held_needs_pack()));
+        let mut sim = test_content::sim_with(8, 8, pack);
+        let positive = subject(&mut sim, Needs::all_at(50.0));
+        let negative = subject(&mut sim, Needs::all_at(50.0));
+        sim.world_mut().entity_mut(positive).insert(NeedMood(1));
+        sim.world_mut().entity_mut(negative).insert(NeedMood(-1));
+
+        sim.tick();
+        assert_eq!(sim.world().get::<NeedMood>(positive), Some(&NeedMood(1)));
+        assert_eq!(sim.world().get::<NeedMood>(negative), Some(&NeedMood(-1)));
+
+        for _ in 1..2048 {
+            sim.tick();
+        }
+
+        assert_eq!(mood(&sim, positive).overall_score, 0.0);
+        assert_eq!(mood(&sim, negative).overall_score, 0.0);
+        assert!(mood(&sim, positive).moodlets.is_empty());
+        assert!(mood(&sim, negative).moodlets.is_empty());
+    }
+
+    #[test]
+    fn healthy_needs_recover_old_losses_while_small_new_gains_still_accumulate() {
+        let pack = Box::leak(Box::new(held_needs_pack()));
+        let mut sim = test_content::sim_with(8, 8, pack);
+        let recovering = subject(&mut sim, Needs::all_at(100.0));
+        sim.world_mut()
+            .entity_mut(recovering)
+            .insert(NeedMood(-60_000));
+        let mut needs = Needs::all_at(50.0);
+        needs.set(NeedId::Hygiene, 80.0);
+        let small_gain = subject(&mut sim, needs);
+
+        for _ in 0..60 {
+            sim.tick();
+        }
+        let small_gain = sim.world().get::<NeedMood>(small_gain).unwrap().0;
+        assert!((170..=180).contains(&small_gain), "new gain {small_gain}");
+
+        for _ in 60..720 {
+            sim.tick();
+        }
+        let recovering = sim.world().get::<NeedMood>(recovering).unwrap().0;
+        assert!(
+            (-16_000..=-15_000).contains(&recovering),
+            "remaining loss {recovering}"
+        );
     }
 
     #[test]
@@ -1137,7 +1387,7 @@ mod tests {
         }
 
         sim.tick();
-        assert_eq!(mood(&sim, person).overall_score, 14.0 / 6000.0);
+        assert_eq!(mood(&sim, person).overall_score, 28.0 / 6000.0);
     }
 
     #[test]
@@ -1164,7 +1414,7 @@ mod tests {
                 .get(NeedId::Energy)
                 < 80.0
         );
-        assert_eq!(mood(&sim, person).overall_score, -14.0 / 6000.0);
+        assert_eq!(mood(&sim, person).overall_score, -25.0 / 6000.0);
     }
 
     #[test]
@@ -1200,11 +1450,11 @@ mod tests {
                 .get(NeedId::Hunger),
             1.0
         );
-        assert_eq!(mood(&sim, person).overall_score, -14.0 / 6000.0);
+        assert_eq!(mood(&sim, person).overall_score, -25.0 / 6000.0);
     }
 
     #[test]
-    fn refilling_an_empty_need_keeps_the_mood_already_lost() {
+    fn refilling_an_empty_need_keeps_the_balance_until_time_advances() {
         let mut sim = test_content::sim_with(8, 8, test_content::pack(Vec::new()));
         let mut needs = Needs::all_at(50.0);
         needs.set(NeedId::Hunger, 0.0);
@@ -1212,20 +1462,26 @@ mod tests {
         for _ in 0..12 {
             sim.tick();
         }
-        assert_eq!(mood(&sim, person).overall_score, -0.028);
+        let after_loss = mood(&sim, person).overall_score;
+        assert!(after_loss < 0.0);
 
         sim.world_mut()
             .entity_mut(person)
             .insert(Needs::all_at(50.0));
         sim.flush_commands();
-        assert_eq!(mood(&sim, person).overall_score, -0.028);
-        sim.tick();
-        assert_eq!(mood(&sim, person).overall_score, -0.028);
+        assert_eq!(mood(&sim, person).overall_score, after_loss);
+        for _ in 0..60 {
+            sim.tick();
+        }
+        let after_fade = mood(&sim, person).overall_score;
+        assert!(after_fade > after_loss && after_fade < 0.0);
     }
 
     #[test]
     fn need_mood_clamps_after_adding_the_minute_net_change() {
-        let mut sim = test_content::sim_with(8, 8, test_content::pack(Vec::new()));
+        let mut pack = test_content::pack(Vec::new()).clone();
+        pack.need_mood.balance_fade_denominator = 0;
+        let mut sim = test_content::sim_with(8, 8, Box::leak(Box::new(pack)));
         let high = subject(&mut sim, Needs::all_at(100.0));
         let low = subject(&mut sim, Needs::all_at(0.0));
         sim.world_mut().entity_mut(high).insert(NeedMood(599_999));
@@ -1245,7 +1501,7 @@ mod tests {
             .unwrap()
             .set(NeedId::Comfort, 100.0);
         sim.tick();
-        assert_eq!(units(&sim, high), 599_998);
+        assert_eq!(units(&sim, high), 599_999);
         assert_eq!(units(&sim, low), -600_000);
     }
 
@@ -1513,11 +1769,11 @@ mod tests {
             .map(|moodlet| moodlet.score)
             .collect::<Vec<_>>();
         assert!((scores[0] - -6.0).abs() < 1e-6);
-        assert!((scores[1] - 1.875).abs() < 1e-6);
-        assert!((scores[2] - 15.0).abs() < 1e-6);
-        assert!((scores[3] - 1.125).abs() < 1e-6);
+        assert!((scores[1] - 1.5).abs() < 1e-6);
+        assert!((scores[2] - 12.0).abs() < 1e-6);
+        assert!((scores[3] - 0.9).abs() < 1e-6);
         assert_eq!(scores[4], -20.0);
-        assert!((snapshot.overall_score - -8.0).abs() < 1e-6);
+        assert!((snapshot.overall_score - -11.6).abs() < 1e-6);
     }
 
     #[test]

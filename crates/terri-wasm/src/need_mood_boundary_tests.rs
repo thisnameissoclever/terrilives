@@ -15,6 +15,9 @@ fn set_balance(handle: &mut SimHandle, id: u32, units: i32) -> u32 {
 #[test]
 fn saved_need_mood_resumes_exactly_and_v23_starts_at_zero() {
     let mut uninterrupted = SimHandle::from_lot();
+    for _ in 0..37 {
+        uninterrupted.tick();
+    }
     set_balance(&mut uninterrupted, 0, -17_381);
     set_balance(&mut uninterrupted, 1, 42_518);
     let current = uninterrupted.save_bytes();
@@ -26,12 +29,21 @@ fn saved_need_mood_resumes_exactly_and_v23_starts_at_zero() {
     assert!(resumed.load_bytes(&current));
     assert_eq!(resumed.save_bytes(), current);
     assert_eq!(resumed.world_hash(), uninterrupted.world_hash());
-    for _ in 0..120 {
+    for tick in 1..=120 {
         uninterrupted.tick();
         resumed.tick();
         assert_eq!(resumed.world_hash(), uninterrupted.world_hash());
+        if tick == 40 || tick == 80 {
+            let bytes = resumed.save_bytes();
+            assert!(resumed.load_bytes(&bytes));
+            assert_eq!(resumed.save_bytes(), bytes);
+        }
     }
     assert_eq!(resumed.save_bytes(), uninterrupted.save_bytes());
+    assert_ne!(
+        decode_current(&resumed.save_bytes()).need_mood,
+        snapshot.need_mood
+    );
 
     let historical = include_bytes!("../tests/fixtures/published-v23/day-two.sav");
     assert!(resumed.load_bytes(historical));
@@ -172,10 +184,11 @@ fn v28_preserves_the_private_editable_payload_and_admits_published_v27() {
     let (editable, tail) =
         postcard::take_from_bytes::<SaveSnapshotV26>(&current[SAVE_HEADER_BYTES..]).unwrap();
     assert_eq!(editable, snapshot.editable);
-    // The need mood rows precede the topic memory and hobby mood rows.
+    // The need mood rows precede the topic memory, hobby mood, and company mood rows.
     let mut expected_tail = postcard::to_allocvec(&snapshot.need_mood).unwrap();
     expected_tail.extend(postcard::to_allocvec(&snapshot.topic_memory).unwrap());
     expected_tail.extend(postcard::to_allocvec(&snapshot.hobby_mood).unwrap());
+    expected_tail.extend(postcard::to_allocvec(&snapshot.company_mood).unwrap());
     assert_eq!(tail, expected_tail);
 
     use terri_core::admin::{AdminChange, AdminEdit};
@@ -213,5 +226,5 @@ fn v28_preserves_the_private_editable_payload_and_admits_published_v27() {
     let migrated = decode_current(&live.save_bytes());
     assert_eq!(migrated.need_mood, published.need_mood);
     assert!(migrated.baths.is_empty());
-    assert_eq!(live.sim.save_snapshot_v33(), migrated);
+    assert_eq!(live.sim.save_snapshot_v35(), migrated);
 }
