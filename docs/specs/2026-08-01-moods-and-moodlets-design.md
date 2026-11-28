@@ -6,8 +6,7 @@ release verification is pending. Section IDs are stable; do not renumber.
 Owner revision, 2026-09-30: [MW-satisfaction] integrates this projection into
 life satisfaction once per tick. All balance inputs now live in
 `content/tuning.toml` with compile-time validation. [MW-waiting] adds a penalty
-for an occupied item, scaled by the need the activity would satisfy. The
-numbers below describe the initial tuning, not constants in the simulation.
+for an occupied item, scaled by the need the activity would satisfy. The rules below describe the current tuning, which lives in the content pack.
 
 ## [M1] One derived answer
 
@@ -20,11 +19,11 @@ need points. The HUD refreshes immediately after a successful load.
 
 ## [M2] Need rules
 
-Each game minute after needs settle, each empty need subtracts 0.14 mood points per game hour. Each need at 80% or higher adds 0.02 points per game hour. A need between those levels contributes zero. Six high needs and one empty need yield a net loss of 0.02 points per game hour, equal in size to the gain from one high need and six neutral needs. Sum the contributions before clamping the accumulated total to the mood range. Overview shows a nonzero balance as Mood from needs. Need warnings and urgent actions use their own thresholds. Saves preserve the accumulated balance.
+Each game minute after needs settle, each empty need subtracts 0.25 mood points per game hour. Each need from 80% through 90% adds 0.03 points per game hour, and each need above 90% adds 0.04 points per game hour in total. A need between empty and 80% contributes zero. The existing accumulated contribution independently loses about half its strength over 12 game hours, while current needs continue to add their effects. Sum the contributions before clamping the accumulated total to the mood range. Overview shows a nonzero balance as Mood from needs. Pausing holds the balance. Need warnings and urgent actions use their own thresholds. Saves preserve the accumulated balance, including balances already present in older saves.
 
 ### Hobby mood
 
-Each active minute on an activity that matches one of a person's hobby tags adds 0.05 mood points under Enjoying a hobby, up to 2 points. A recipe's step-specific tags apply during those steps. A conversation checks each participant's hobbies separately. Traveling, waiting, returning a book and climbing into or out of a pool give no lift. The lift lasts while the Sim is doing the hobby. Pausing freezes the current amount. V33 saves the in-progress minutes for exact continuation.
+Each active minute on an activity that matches one of a person's hobby tags adds 0.10 mood points under Enjoying a hobby, up to 4 points. A recipe's step-specific tags apply during those steps. A conversation checks each participant's hobbies separately. Traveling, waiting, returning a book and climbing into or out of a pool give no lift. The lift lasts while the Sim is doing the hobby. Pausing freezes the current amount. V33 saves the in-progress minutes for exact continuation.
 
 ## [M3] Trait rules
 
@@ -37,11 +36,11 @@ trait is emotional.
 
 ## [M4] Environment rules
 
-A live named sim strictly nearer than four tiles may contribute a social
+A live named sim strictly nearer than four tiles may create a social
 environment moodlet when the selected sim's directional feeling toward them
-has an absolute value of at least 0.1. Positive feelings read
-`Comforted by {name}` and negative feelings read `Uneasy around {name}`. The
-score is `15 * feeling * (1 - distance / 4)`.
+has an absolute value of at least 0.1. Positive comfort can persist while fading
+after the other person leaves that range. Positive feelings read
+`Comforted by {name}` and negative feelings read `Uneasy around {name}`. For positive feelings, the target score is `12 * feeling * (1 - distance / 4)`. The effective proximity falls by at most 1/40 of its full scale per game minute as the live proximity permits. A full-strength lift can therefore take up to 40 game minutes to fade after separation; weaker feelings scale the points. Comfort ends immediately if the observer no longer likes the person or that person dies. Negative feelings retain the immediate score `15 * feeling * (1 - distance / 4)`.
 
 Candidates are ordered by stable `SimId`, not entity index or query order.
 Missing relationship targets and recycled entity indices contribute nothing.

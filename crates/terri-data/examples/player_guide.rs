@@ -158,6 +158,32 @@ fn reference() -> Value {
         ("tuning", value(&pack.tuning)),
         ("bills", value(&pack.bills)),
         (
+            "company_mood",
+            table([
+                (
+                    "positive_strength",
+                    value(&pack.company_mood.positive_strength),
+                ),
+                ("full_fade_minutes", value(&full_company_fade_minutes(pack))),
+            ]),
+        ),
+        (
+            "hobby_mood",
+            table([
+                (
+                    "points_per_minute",
+                    value(&pack.hobby_mood.points_per_minute),
+                ),
+                (
+                    "max_points",
+                    value(
+                        &(pack.hobby_mood.points_per_minute
+                            * f32::from(terri_data::pack::HobbyMoodTuning::MAX_MINUTES)),
+                    ),
+                ),
+            ]),
+        ),
+        (
             "need_mood",
             table([
                 ("high_level", value(&pack.need_mood.high_level)),
@@ -165,9 +191,21 @@ fn reference() -> Value {
                     "gain_per_hour",
                     value(&(f64::from(pack.need_mood.high_gain_units) / 100.0)),
                 ),
+                ("very_high_level", value(&pack.need_mood.very_high_level)),
+                (
+                    "very_high_gain_per_hour",
+                    value(&(f64::from(pack.need_mood.very_high_gain_units) / 100.0)),
+                ),
                 (
                     "loss_per_hour",
                     value(&(f64::from(pack.need_mood.empty_loss_units) / 100.0)),
+                ),
+                (
+                    "balance_half_life_hours",
+                    value(
+                        &(f64::from(pack.need_mood.balance_half_life_minutes)
+                            / terri_core::TICKS_PER_SIM_HOUR as f64),
+                    ),
                 ),
             ]),
         ),
@@ -201,6 +239,14 @@ fn reference() -> Value {
         fields.push(("reading", value(reading)));
     }
     table(fields)
+}
+
+fn full_company_fade_minutes(pack: &terri_data::ContentPack) -> u16 {
+    let rate = pack.company_mood.fade_units_per_minute;
+    if rate == 0 {
+        return 0;
+    }
+    terri_data::pack::CompanyMoodTuning::MAX_PROXIMITY.div_ceil(rate)
 }
 
 fn main() {

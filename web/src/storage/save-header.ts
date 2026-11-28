@@ -1,12 +1,12 @@
 const MAGIC = [84, 69, 82, 82, 73, 83, 65, 86] as const;
-export const CURRENT_SAVE_VERSION = 33;
+export const CURRENT_SAVE_VERSION = 35;
 
 // These match the producer dispatch in SimHandle::load_bytes.
 const EDITABLE_FINGERPRINT = 0x7229_9218_57a2_e3aen;
 const CAREER_V24_FINGERPRINT = 0x5111_16ef_ac94_ae24n;
 
 export function isSupportedSaveVersion(version: number): boolean {
-  return Number.isInteger(version) && version >= 1 && version <= CURRENT_SAVE_VERSION;
+  return Number.isInteger(version) && version >= 1 && version <= CURRENT_SAVE_VERSION && version !== 34;
 }
 
 /** Reads only the wire prefix, not snapshot validity or content compatibility. */

@@ -313,6 +313,45 @@ mod tests {
     }
 
     #[test]
+    fn hobby_mood_reaches_four_points_at_forty_minutes() {
+        use terri_core::{CommandQueue, SimCommand};
+
+        let mut pack = hobby_pack().clone();
+        let bench = pack.find("bench").unwrap();
+        pack.objects[bench.0 as usize].interactions[0].duration_ticks = 60;
+        let mut sim = test_content::sim_with(8, 8, Box::leak(Box::new(pack)));
+        let object = sim.spawn_object(Position { x: 1.0, y: 1.0 }, bench);
+        let person = sim
+            .world_mut()
+            .spawn((
+                Agent,
+                Position { x: 2.0, y: 1.0 },
+                Needs::with(NeedId::Fun, 20.0),
+                Hobbies(vec!["whittling".into()]),
+            ))
+            .id();
+        sim.world_mut()
+            .resource_mut::<CommandQueue>()
+            .push(SimCommand::UseObjectFirst {
+                agent: person.index_u32(),
+                object: object.index_u32(),
+                interaction: 0,
+            });
+        for minute in 1..=43 {
+            sim.tick();
+            if let Some(expected) = match minute {
+                1 => Some(0.1),
+                39 => Some(3.9),
+                40 | 43 => Some(4.0),
+                _ => None,
+            } {
+                let lift = crate::hobby_mood::points(sim.world(), person).unwrap();
+                assert!((lift - expected).abs() < 1e-6, "minute {minute}: {lift}");
+            }
+        }
+    }
+
+    #[test]
     fn hobby_mood_resets_on_an_immediate_replacement_and_survives_retuning() {
         use terri_core::{CommandQueue, SimCommand};
 
@@ -343,7 +382,7 @@ mod tests {
             .push(use_first(first));
         sim.tick();
         sim.tick();
-        assert_eq!(lift(&sim), Some(0.10));
+        assert_eq!(lift(&sim), Some(0.20));
         sim.world_mut()
             .resource_mut::<CommandQueue>()
             .push(use_first(second));
@@ -355,15 +394,15 @@ mod tests {
                 .object,
             second
         );
-        assert_eq!(lift(&sim), Some(0.05));
-        sim.tick();
         assert_eq!(lift(&sim), Some(0.10));
+        sim.tick();
+        assert_eq!(lift(&sim), Some(0.20));
 
         let mut commands = sim.world_mut().resource_mut::<CommandQueue>();
         commands.push(SimCommand::CancelIntents { agent });
         commands.push(use_first(second));
         sim.tick();
-        assert_eq!(lift(&sim), Some(0.05));
+        assert_eq!(lift(&sim), Some(0.10));
 
         let saved = sim.save_snapshot_v33();
         assert_eq!(saved.hobby_mood.len(), 1);

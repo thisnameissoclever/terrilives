@@ -58,7 +58,50 @@ impl Cause {
 #[derive(Clone, Copy)]
 struct Company {
     affinity: f32,
-    proximity: f32,
+    raw: f32,
+    effective: f32,
+    recent_movement: f32,
+    settled: bool,
+    observed_since: u64,
+    change: CompanyChange,
+}
+
+#[derive(Clone, Copy, Default)]
+struct CompanyChange {
+    movement: f32,
+    fade: f32,
+    affinity: f32,
+}
+
+impl Company {
+    fn compare(&mut self, before: &Self) {
+        let effective_change = self.effective - before.effective;
+        let fade_ended = before.effective > before.raw && self.effective == self.raw;
+        self.settled = effective_change != 0.0
+            && (fade_ended || self.effective == 0.0 || self.effective == 1.0);
+
+        if self.affinity.signum() != before.affinity.signum() {
+            return;
+        }
+        // On a fall, motion gets only the loss below the previous live floor.
+        // On a rise, live proximity must lift the score above the previous hold.
+        let movement = if effective_change < 0.0 {
+            (self.effective - before.raw).min(0.0)
+        } else {
+            (self.raw - before.effective).max(0.0)
+        };
+        self.recent_movement = movement;
+        self.observed_since = before.observed_since;
+
+        let mean_affinity = (self.affinity.abs() + before.affinity.abs()) * 0.5;
+        let mean_effective = (self.effective + before.effective) * 0.5;
+        self.change = CompanyChange {
+            movement: before.change.movement + movement * mean_affinity,
+            fade: before.change.fade + (effective_change - movement) * mean_affinity,
+            affinity: before.change.affinity
+                + (self.affinity.abs() - before.affinity.abs()) * mean_effective,
+        };
+    }
 }
 
 #[derive(Clone, Default)]
@@ -74,10 +117,15 @@ impl Observation {
         *self.effects.entry(cause).or_default() += score;
     }
 
-    pub(crate) fn company(&mut self, other: SimId, affinity: f32, proximity: f32) {
+    pub(crate) fn company(&mut self, other: SimId, affinity: f32, raw: f32, effective: f32) {
         self.company.entry(other).or_insert(Company {
             affinity,
-            proximity,
+            raw,
+            effective,
+            recent_movement: 0.0,
+            settled: false,
+            observed_since: self.tick,
+            change: CompanyChange::default(),
         });
     }
 
@@ -85,14 +133,19 @@ impl Observation {
         self.effects.get(&cause).copied().unwrap_or(0.0)
     }
 
-    fn company_reached_limit(&self, previous: &Self) -> bool {
-        self.company.iter().any(|(other, after)| {
-            (after.proximity == 0.0 || after.proximity == 1.0)
-                && previous
-                    .company
-                    .get(other)
-                    .is_some_and(|before| after.proximity != before.proximity)
-        })
+    fn compare_company(&mut self, previous: &BTreeMap<SimId, Company>) {
+        for (other, after) in &mut self.company {
+            if let Some(before) = previous.get(other) {
+                after.compare(before);
+            }
+        }
+    }
+
+    fn company_settled(&self, cause: Cause) -> bool {
+        cause
+            .other
+            .and_then(|other| self.company.get(&other))
+            .is_some_and(|observed| observed.settled)
     }
 
     fn distance_explains(&self, end: &Self, cause: Cause, change: f32) -> bool {
@@ -107,14 +160,14 @@ impl Observation {
         let Some((before, after)) = self.company.get(&other).zip(end.company.get(&other)) else {
             return false;
         };
-        let before_affinity = (before.affinity * sign).max(0.0);
-        let after_affinity = (after.affinity * sign).max(0.0);
-        // Split the change in affinity times proximity using the mean of each
-        // factor. Distance must account for more of the change than affinity.
-        let distance =
-            sign * (after.proximity - before.proximity) * (before_affinity + after_affinity);
-        let affinity = (after_affinity - before_affinity) * (before.proximity + after.proximity);
-        distance * change.signum() > affinity.abs() + 1e-5
+        let direction = sign * change.signum();
+        if after.observed_since > self.tick || after.recent_movement * direction <= 0.0 {
+            return false;
+        }
+        let movement = after.change.movement - before.change.movement;
+        let fade = after.change.fade - before.change.fade;
+        let affinity = after.change.affinity - before.change.affinity;
+        movement * direction > fade.abs() + affinity.abs() + 1e-5
     }
 }
 
@@ -164,22 +217,30 @@ enum Phase {
 }
 
 impl Phase {
-    fn observe(self, actor: SimId, now: Observation) -> (Self, [Option<LogRecord>; 2]) {
+    fn observe(self, actor: SimId, mut now: Observation) -> (Self, [Option<LogRecord>; 2]) {
         match self {
             Self::Waiting(previous) if now.score == previous.score => {
                 (Self::Waiting(now), [None, None])
             }
-            Self::Waiting(previous) => Self::start(actor, previous, now, None),
+            Self::Waiting(previous) => {
+                now.compare_company(&previous.company);
+                Self::start(actor, previous, now, None)
+            }
             Self::Moving(mut episode) => {
+                now.compare_company(
+                    episode
+                        .quiet_company
+                        .as_ref()
+                        .unwrap_or(&episode.extreme.company),
+                );
                 let progress = episode.direction * (now.score - episode.extreme.score);
                 if progress <= -REVERSAL_POINTS {
                     let last = episode.finish(actor);
                     return Self::start(actor, episode.extreme, now, last);
                 }
                 if progress > 0.0 {
-                    let at_company_limit = now.company_reached_limit(&episode.extreme);
                     episode.advance(now);
-                    let row = episode.publish(actor, at_company_limit);
+                    let row = episode.publish(actor);
                     if episode.quiet(episode.extreme.tick) {
                         let final_row = episode.finish(actor);
                         return (Self::Waiting(episode.extreme), [row, final_row]);
@@ -189,6 +250,7 @@ impl Phase {
                     let last = episode.finish(actor);
                     (Self::Waiting(now), [last, None])
                 } else {
+                    episode.quiet_company = Some(now.company);
                     (Self::Moving(episode), [None, None])
                 }
             }
@@ -207,10 +269,11 @@ impl Phase {
             progress_tick: now.tick,
             progress_score: now.score,
             extreme: now,
+            quiet_company: None,
             direction,
             last_sent: None,
         };
-        let next = episode.publish(actor, false);
+        let next = episode.publish(actor);
         (Self::Moving(episode), [last, next])
     }
 }
@@ -219,6 +282,7 @@ impl Phase {
 struct Episode {
     start: Observation,
     extreme: Observation,
+    quiet_company: Option<BTreeMap<SimId, Company>>,
     direction: f32,
     progress_tick: u64,
     progress_score: f32,
@@ -233,6 +297,7 @@ impl Episode {
             self.progress_tick = now.tick;
             self.progress_score = now.score;
         }
+        self.quiet_company = None;
         self.extreme = now;
     }
 
@@ -240,7 +305,7 @@ impl Episode {
         tick.saturating_sub(self.progress_tick) >= QUIET_TICKS
     }
 
-    fn publish(&mut self, actor: SimId, at_company_limit: bool) -> Option<LogRecord> {
+    fn publish(&mut self, actor: SimId) -> Option<LogRecord> {
         let (threshold, reference) = self
             .last_sent
             .map_or((START_POINTS, self.start.score), |(_, score)| {
@@ -249,9 +314,10 @@ impl Episode {
         if (self.extreme.score - reference).abs() >= threshold {
             return self.emit(actor);
         }
-        if self.last_sent.is_some() && at_company_limit {
-            let (cause, change) = self.main_cause();
-            if self.start.distance_explains(&self.extreme, cause, change) {
+        if self.last_sent.is_some() && self.extreme.company.values().any(|company| company.settled)
+        {
+            let (cause, _) = self.main_cause();
+            if self.extreme.company_settled(cause) {
                 return self.emit(actor);
             }
         }

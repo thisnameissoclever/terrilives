@@ -1599,8 +1599,8 @@ fn current_save_rejects_an_inbound_path_that_ends_before_the_floor() {
         Some(&Position { x: 0., y: 1. })
     );
     assert_eq!(sim.world().get::<Path>(actor).unwrap().steps, [(1, 1)]);
-    let original = sim.save_snapshot_v33();
-    sim.load_snapshot_v33(original.clone()).unwrap();
+    let original = sim.save_snapshot_v35();
+    sim.load_snapshot_v35(original.clone()).unwrap();
 
     // This adjacent tile is walkable grass. The explicit path still has
     // to reach a home destination because the lot already contains floor.
@@ -1613,10 +1613,10 @@ fn current_save_rejects_an_inbound_path_that_ends_before_the_floor() {
         .unwrap();
     saved_actor.path.as_mut().unwrap().steps = vec![(0, 2)];
     assert_eq!(
-        sim.load_snapshot_v33(invalid.0),
+        sim.load_snapshot_v35(invalid.0),
         Err(crate::SaveError::InvalidGrid)
     );
-    assert_eq!(sim.save_snapshot_v33(), original);
+    assert_eq!(sim.save_snapshot_v35(), original);
 }
 
 #[test]
@@ -2088,6 +2088,10 @@ fn public_score_shift(indoor: bool) -> (Sim, Entity, Entity) {
 
 fn assert_shift_base_uses_accumulated_need_mood(half: bool) {
     let (mut sim, actor, object) = public_score_shift(false);
+    let mut pack = sim.world().resource::<Content>().0.clone();
+    pack.need_mood.balance_fade_denominator = 0;
+    sim.world_mut()
+        .insert_resource(Content(Box::leak(Box::new(pack))));
     if half {
         until(&mut sim, "half of the scheduled office time", 100, |s| {
             s.world().resource::<SimClock>().tick == 150
@@ -2154,8 +2158,8 @@ fn assert_shift_base_uses_accumulated_need_mood(half: bool) {
             .get::<crate::need_mood::NeedMood>(actor)
             .unwrap()
             .0,
-        before_need_mood.0 + 12,
-        "the end of the minute credits the six high needs"
+        before_need_mood.0 + 24,
+        "the end of the minute credits the six needs above 90"
     );
 }
 
