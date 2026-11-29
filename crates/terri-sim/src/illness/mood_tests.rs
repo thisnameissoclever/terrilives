@@ -43,7 +43,10 @@ fn rows_of(sim: &Sim, person: SimId) -> Vec<(String, f32, MoodSource)> {
         .iter()
         .zip(&mood.sources)
         .filter(|(_, source)| {
-            matches!(source, MoodSource::Illness { .. } | MoodSource::Concern { .. })
+            matches!(
+                source,
+                MoodSource::Illness { .. } | MoodSource::Concern { .. }
+            )
         })
         .map(|(moodlet, source)| (moodlet.label.clone(), moodlet.score, *source))
         .collect()
@@ -69,7 +72,11 @@ fn the_illness_row_follows_severity() {
         assert_eq!(rows.len(), 1, "{elapsed}");
         assert_eq!(rows[0].0, "Has kind 2");
         assert_eq!(rows[0].2, MoodSource::Illness { kind: 2 });
-        assert!((rows[0].1 - -30.0 * level).abs() < 1e-5, "{elapsed}: {}", rows[0].1);
+        assert!(
+            (rows[0].1 - -30.0 * level).abs() < 1e-5,
+            "{elapsed}: {}",
+            rows[0].1
+        );
     }
 }
 
@@ -80,7 +87,12 @@ fn the_illness_row_follows_severity() {
 fn concern_rows_build_and_follow_severity() {
     let flu = kind(2, 7, 14, 0.0);
     let (mut sim, people) = world_with(vec![flu.clone()], 4);
-    let cutoff = sim.world().resource::<crate::Content>().0.tuning.grief_hated_affinity;
+    let cutoff = sim
+        .world()
+        .resource::<crate::Content>()
+        .0
+        .tuning
+        .grief_hated_affinity;
     household(
         &mut sim,
         &people,
@@ -162,7 +174,10 @@ fn illness_lowers_satisfaction_at_the_ceiling() {
         satisfaction(&sim, people[0])
     };
     let gain = run(false, 90.0) - 90.0;
-    assert!(gain > 0.1 / DAY as f32, "mood's gain {gain} must exceed the loss");
+    assert!(
+        gain > 0.1 / DAY as f32,
+        "mood's gain {gain} must exceed the loss"
+    );
     assert_eq!(run(false, 100.0), 100.0, "the control stays at the ceiling");
     assert!(run(true, 100.0) < 100.0);
 }
@@ -188,7 +203,10 @@ fn the_satisfaction_loss_over_a_course_matches_its_integral() {
         total += f64::from(BASE - satisfaction(&sim, people[0]));
     }
     let expected = 0.35 * (10.0 - (0.25 + 0.4) * 10.0 / 2.0);
-    assert!((total - expected).abs() < 1e-3, "{total} against {expected}");
+    assert!(
+        (total - expected).abs() < 1e-3,
+        "{total} against {expected}"
+    );
 }
 
 /// [IL-mood] item 3: the Log names illness and concern as the causes of the
@@ -211,10 +229,12 @@ fn illness_and_concern_name_their_causes_in_the_log() {
         .filter(|record| record.kind() == Some(LogKind::MoodChange))
         .copied()
         .collect();
-    assert!(changes
-        .iter()
-        .any(|record| record.actor() == people[0].0
-            && record.label() == CauseKind::Illness as u32));
+    assert!(
+        changes
+            .iter()
+            .any(|record| record.actor() == people[0].0
+                && record.label() == CauseKind::Illness as u32)
+    );
     assert!(changes.iter().any(|record| record.actor() == people[1].0
         && record.label() == CauseKind::Concern as u32
         && record.other() == people[0].0));

@@ -40,7 +40,11 @@ fn switching_common_illness_off_ends_current_illnesses_and_stops_rolls() {
     let rolls = sim.illness_diagnostics().origin_rolls;
     set_clock(&mut sim, DAY + ROLL - 1);
     sim.tick();
-    assert_eq!(sim.illness_diagnostics().origin_rolls, rolls, "no roll while off");
+    assert_eq!(
+        sim.illness_diagnostics().origin_rolls,
+        rolls,
+        "no roll while off"
+    );
 }
 
 /// [IL-settings] item 4: switching on rolls nothing until the next roll
@@ -54,7 +58,11 @@ fn switching_it_on_resumes_at_the_next_roll_minute() {
         set_clock(&mut sim, day * DAY + ROLL - 1);
         sim.tick();
     }
-    assert_eq!(sim.illness_diagnostics().origin_rolls, 0, "off for two days");
+    assert_eq!(
+        sim.illness_diagnostics().origin_rolls,
+        0,
+        "off for two days"
+    );
     set_clock(&mut sim, 2 * DAY + 720);
     push(&mut sim, SimCommand::SetCommonIllness { enabled: true });
     sim.tick();
@@ -76,7 +84,10 @@ fn off_then_on_in_one_drain_applies_in_queue_order() {
     push(&mut sim, SimCommand::SetCommonIllness { enabled: true });
     sim.tick();
     assert!(sim.common_illness_enabled());
-    assert_eq!(ended(&sim), vec![(people[1].0, EndReason::SettingOff as i32)]);
+    assert_eq!(
+        ended(&sim),
+        vec![(people[1].0, EndReason::SettingOff as i32)]
+    );
     sim.tick();
     assert_eq!(sim.illness_diagnostics().origin_rolls, 2, "both now well");
 }

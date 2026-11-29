@@ -155,7 +155,12 @@ pub(crate) fn severity(kind: &IllnessKind, illness: &Illness, now: u64, day_tick
     }
 }
 
-pub(crate) fn stage(kind: &IllnessKind, illness: &Illness, now: u64, day_ticks: u32) -> IllnessStage {
+pub(crate) fn stage(
+    kind: &IllnessKind,
+    illness: &Illness,
+    now: u64,
+    day_ticks: u32,
+) -> IllnessStage {
     let (total, rise, fall, elapsed) = course(kind, illness, now, day_ticks);
     if elapsed < rise {
         IllnessStage::Worsening
@@ -219,7 +224,8 @@ fn roll_origins(world: &mut World) {
     let pack = world.resource::<Content>().0;
     let table = &pack.illness;
     let now = world.resource::<SimClock>().tick;
-    if table.kinds.is_empty() || now % u64::from(pack.tuning.day_ticks) != u64::from(table.roll_minute)
+    if table.kinds.is_empty()
+        || now % u64::from(pack.tuning.day_ticks) != u64::from(table.roll_minute)
     {
         return;
     }
@@ -239,7 +245,8 @@ fn roll_origins(world: &mut World) {
                 continue;
             }
             world.resource_mut::<IllnessDiagnostics>().origin_rolls += 1;
-            if roll::origin_draw(stream, kind.code, now, sim) < chance_today(world, kind, sim, now) {
+            if roll::origin_draw(stream, kind.code, now, sim) < chance_today(world, kind, sim, now)
+            {
                 let length = roll::length_days(stream, kind, now, sim);
                 start(world, sim, kind.code, now, length);
                 world.resource_mut::<IllnessDiagnostics>().onsets += 1;

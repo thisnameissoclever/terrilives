@@ -3,9 +3,7 @@
 use crate::illness::{Illness, Illnesses};
 use crate::{Content, SaveError, Sim};
 use bevy_ecs::prelude::*;
-use terri_core::{
-    Agent, CommandQueue, SaveSnapshotV36, SavedIllness, SimClock, SimCommand, SimId,
-};
+use terri_core::{Agent, CommandQueue, SaveSnapshotV36, SavedIllness, SimClock, SimCommand, SimId};
 
 const DAY: u64 = 1440;
 /// The shipped tuning's codes: a cold, then the flu.
@@ -66,7 +64,12 @@ fn a_save_mid_illness_continues_identically_until_after_recovery() {
     while now(&live) < recovery + 2 * DAY {
         live.tick();
         loaded.tick();
-        assert_eq!(loaded.world_hash(), live.world_hash(), "tick {}", now(&live));
+        assert_eq!(
+            loaded.world_hash(),
+            live.world_hash(),
+            "tick {}",
+            now(&live)
+        );
     }
     assert_eq!(illness(&live, who), None, "recovered");
     assert_eq!(illness(&loaded, who), None, "recovered after the load too");
@@ -80,7 +83,10 @@ fn a_save_on_the_last_illness_minute_recovers_on_the_same_tick() {
     let who = household(&mut live)[0].0;
     fall_ill(&mut live, who, COLD, 0, 1);
     run(&mut live, DAY - 1);
-    assert!(illness(&live, who).is_some(), "still ill on the last minute");
+    assert!(
+        illness(&live, who).is_some(),
+        "still ill on the last minute"
+    );
     let mut loaded = Sim::new_from_shipped_lot();
     loaded
         .load_snapshot_v36(live.try_save_snapshot_v36().expect("saves"))
@@ -131,7 +137,9 @@ fn a_queued_common_illness_setting_returns_to_its_place_after_a_load() {
         SimCommand::GoToWork { agent },
         SimCommand::SetCommonIllness { enabled: true },
     ] {
-        live.world_mut().resource_mut::<CommandQueue>().push(command);
+        live.world_mut()
+            .resource_mut::<CommandQueue>()
+            .push(command);
     }
     let staged = queue(&live);
     let saved = live.try_save_snapshot_v36().expect("saves");
@@ -177,10 +185,17 @@ fn the_complete_command_stream_is_bounded() {
     let setting = |enabled| SimCommand::SetCommonIllness { enabled };
     let at_limit = saved_with(&[setting(false), setting(true), setting(false), setting(true)]);
     let mut live = limited(4);
-    live.load_snapshot_v36(at_limit).expect("exactly the limit loads");
+    live.load_snapshot_v36(at_limit)
+        .expect("exactly the limit loads");
     assert_eq!(queue(&live).len(), 4);
     for over in [
-        saved_with(&[setting(false), setting(true), setting(false), setting(true), setting(false)]),
+        saved_with(&[
+            setting(false),
+            setting(true),
+            setting(false),
+            setting(true),
+            setting(false),
+        ]),
         saved_with(&[
             SimCommand::SetSpeed(2),
             setting(false),
@@ -192,7 +207,10 @@ fn the_complete_command_stream_is_bounded() {
         let mut live = limited(4);
         let before = live.save_snapshot_v36();
         let hash = live.world_hash();
-        assert_eq!(live.load_snapshot_v36(over), Err(SaveError::TooManyCommands));
+        assert_eq!(
+            live.load_snapshot_v36(over),
+            Err(SaveError::TooManyCommands)
+        );
         assert_eq!(live.save_snapshot_v36(), before);
         assert_eq!(live.world_hash(), hash);
     }
@@ -281,7 +299,8 @@ fn malformed_illness_rows_are_refused_without_touching_the_live_world() {
         assert_eq!(live.save_snapshot_v36(), before, "{name}");
         assert_eq!(live.world_hash(), hash, "{name}");
     }
-    live.load_snapshot_v36(good).expect("the unbroken save loads");
+    live.load_snapshot_v36(good)
+        .expect("the unbroken save loads");
     assert_eq!(illness(&live, first).map(|row| row.kind), Some(FLU));
 }
 
@@ -335,11 +354,28 @@ fn the_illness_hash_block_sees_each_field() {
     let changed = [
         set(&mut sim, true, vec![(first, base)]),
         set(&mut sim, false, vec![(second, base)]),
-        set(&mut sim, false, vec![(first, Illness { kind: COLD, ..base })]),
+        set(
+            &mut sim,
+            false,
+            vec![(first, Illness { kind: COLD, ..base })],
+        ),
         set(&mut sim, false, vec![(first, Illness { start: 1, ..base })]),
-        set(&mut sim, false, vec![(first, Illness { length_days: 8, ..base })]),
+        set(
+            &mut sim,
+            false,
+            vec![(
+                first,
+                Illness {
+                    length_days: 8,
+                    ..base
+                },
+            )],
+        ),
     ];
-    for (field, moved) in ["setting", "sim", "kind", "start", "length"].iter().zip(changed) {
+    for (field, moved) in ["setting", "sim", "kind", "start", "length"]
+        .iter()
+        .zip(changed)
+    {
         assert_ne!(moved, hash, "{field}");
     }
     assert_eq!(set(&mut sim, false, vec![(first, base)]), hash, "restored");

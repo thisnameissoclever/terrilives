@@ -81,7 +81,10 @@ fn schema_35_saves_load_with_common_illness_on_and_no_illness() {
         assert_eq!(version(bytes), 35, "{name}");
         let mut off = handle_with_the_setting_off();
         assert!(off.load_bytes(bytes), "{name} loads");
-        assert!(off.sim.common_illness_enabled(), "{name} turns the setting on");
+        assert!(
+            off.sim.common_illness_enabled(),
+            "{name} turns the setting on"
+        );
         let mut handle = ill_handle();
         assert!(handle.load_bytes(bytes), "{name} loads");
         assert!(!housemates_are_ill(&handle), "{name} leaves nobody ill");

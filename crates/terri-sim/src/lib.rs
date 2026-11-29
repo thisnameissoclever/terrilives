@@ -16,6 +16,8 @@ mod admin_household_tests;
 #[cfg(test)]
 mod admin_housemate_tests;
 #[cfg(test)]
+mod admin_illness_tests;
+#[cfg(test)]
 mod admin_need_mood_tests;
 #[cfg(test)]
 mod admin_relationship_tests;

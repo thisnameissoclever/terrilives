@@ -240,6 +240,7 @@ mod career;
 mod edits;
 mod household;
 mod housemate;
+mod illness;
 pub mod reads;
 mod relationships;
 

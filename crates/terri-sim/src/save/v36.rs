@@ -103,9 +103,7 @@ fn compatible_rows(
         if !living.contains(&row.sim) {
             return Err(SaveError::InvalidEntityReference);
         }
-        if row.start_tick > now
-            || now - row.start_tick >= u64::from(row.length_days) * day_ticks
-        {
+        if row.start_tick > now || now - row.start_tick >= u64::from(row.length_days) * day_ticks {
             return Err(SaveError::InvalidValue);
         }
         let Some(kind) = pack.illness.kind(row.kind) else {

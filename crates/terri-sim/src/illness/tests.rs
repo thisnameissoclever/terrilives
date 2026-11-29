@@ -136,7 +136,10 @@ fn course_lengths_cover_every_whole_day_in_range() {
         let mut seen = std::collections::BTreeSet::new();
         for onset in 0..2000u64 {
             let length = roll::length_days(onset * 7919, &kind, ROLL + onset * DAY, SimId(3));
-            assert!((kind.min_days..=kind.max_days).contains(&length), "{length}");
+            assert!(
+                (kind.min_days..=kind.max_days).contains(&length),
+                "{length}"
+            );
             seen.insert(length);
         }
         assert_eq!(
@@ -163,7 +166,12 @@ fn the_origin_rate_follows_the_chance_and_the_shift_multiplier() {
     let trials = 5000;
     let (mut plain, mut shifted) = (0, 0);
     for day in 0..trials {
-        let draw = roll::origin_draw(u64::from(day) * 31, 1, ROLL + u64::from(day) * DAY, SimId(day % 3));
+        let draw = roll::origin_draw(
+            u64::from(day) * 31,
+            1,
+            ROLL + u64::from(day) * DAY,
+            SimId(day % 3),
+        );
         plain += u32::from(draw < kind.daily_chance);
         shifted += u32::from(draw < kind.daily_chance * kind.shift_multiplier);
     }
@@ -310,11 +318,13 @@ fn onsets_are_logged_in_sim_id_order_after_archetype_churn() {
         .find(|(_, id)| **id == people[0])
         .unwrap()
         .0;
-    sim.world_mut().entity_mut(lower).insert(terri_core::Eating {
-        object: terri_core::ObjectDefId(0),
-        interaction: 0,
-        remaining_ticks: 1,
-    });
+    sim.world_mut()
+        .entity_mut(lower)
+        .insert(terri_core::Eating {
+            object: terri_core::ObjectDefId(0),
+            interaction: 0,
+            remaining_ticks: 1,
+        });
     sim.world_mut()
         .entity_mut(lower)
         .remove::<terri_core::Eating>();
@@ -324,7 +334,11 @@ fn onsets_are_logged_in_sim_id_order_after_archetype_churn() {
         .iter(sim.world())
         .copied()
         .collect();
-    assert_eq!(raw, vec![people[1], people[0]], "churn must reorder the query");
+    assert_eq!(
+        raw,
+        vec![people[1], people[0]],
+        "churn must reorder the query"
+    );
     set_clock(&mut sim, ROLL - 1);
     sim.tick();
     let began: Vec<u32> = records(&sim, LogKind::IllnessBegan)
@@ -346,13 +360,16 @@ fn a_housemate_who_dies_in_the_onset_minute_leaves_no_row() {
         .find(|(_, id)| **id == people[0])
         .unwrap()
         .0;
-    sim.world_mut()
-        .entity_mut(person)
-        .insert((
-            terri_core::Needs::with(terri_core::NeedId::Hunger, 0.0),
-            terri_core::SimName("Ada".into()),
-        ));
-    let threshold = sim.world().resource::<crate::Content>().0.tuning.death_after_ticks;
+    sim.world_mut().entity_mut(person).insert((
+        terri_core::Needs::with(terri_core::NeedId::Hunger, 0.0),
+        terri_core::SimName("Ada".into()),
+    ));
+    let threshold = sim
+        .world()
+        .resource::<crate::Content>()
+        .0
+        .tuning
+        .death_after_ticks;
     {
         let mut mortality = sim
             .world_mut()
@@ -372,10 +389,8 @@ fn a_housemate_who_dies_in_the_onset_minute_leaves_no_row() {
 /// has no kinds and never rolls.
 #[test]
 fn a_world_from_a_pre_illness_pack_never_rolls() {
-    let mut sim = Sim::new_household_with_content(
-        crate::Content(terri_data::latest_pre_books_pack()),
-        7,
-    );
+    let mut sim =
+        Sim::new_household_with_content(crate::Content(terri_data::latest_pre_books_pack()), 7);
     for _ in 0..3 * DAY {
         sim.tick();
     }

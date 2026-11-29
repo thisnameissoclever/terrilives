@@ -123,6 +123,28 @@ pub fn repetition(world: &World, sim: u32) -> Vec<f64> {
         .collect()
 }
 
+/// `[kind code or -1, start tick, length days, severity, outbreak first
+/// case SimId, outbreak start tick]` for a living housemate, with zeros after
+/// the -1 when they are well; empty for anyone else (issue 380,
+/// [IL-admin]). Every illness in slice 1 is a first case, so its outbreak is
+/// itself at its start ([P13] in the slice 1 plan).
+pub fn illness(world: &World, sim: u32) -> Vec<f64> {
+    if living(world, sim).is_none() {
+        return Vec::new();
+    }
+    match crate::illness::view(world, SimId(sim)) {
+        Some(view) => vec![
+            f64::from(view.kind),
+            view.start as f64,
+            f64::from(view.length_days),
+            f64::from(view.severity),
+            f64::from(sim),
+            view.start as f64,
+        ],
+        None => vec![-1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    }
+}
+
 /// `[timer code, ends tick]` for every timed moodlet running for the person,
 /// by ascending code: 0 burnt dinner, 1 had a fight, 2 promoted, 3 got a
 /// raise, 4 demoted, 5 fired.

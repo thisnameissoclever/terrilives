@@ -3486,8 +3486,7 @@ fn compile_illness(
             "common" => IllnessClass::Common,
             _ => return Err(invalid()),
         };
-        if kind.min_days == 0 || kind.min_days > kind.max_days || kind.max_days > MAX_ILLNESS_DAYS
-        {
+        if kind.min_days == 0 || kind.min_days > kind.max_days || kind.max_days > MAX_ILLNESS_DAYS {
             return Err(invalid());
         }
         let permille = |share: f32| {
@@ -6532,19 +6531,34 @@ mod tests {
             move |illness: &mut IllnessTuningDef| change(&mut illness.kinds[0])
         };
         let cases: Vec<(&str, Box<dyn Fn(&mut IllnessTuningDef)>)> = vec![
-            ("roll minute at day length", Box::new(|i| i.roll_minute = 1440)),
+            (
+                "roll minute at day length",
+                Box::new(|i| i.roll_minute = 1440),
+            ),
             ("codes repeated", Box::new(|i| i.kinds[1].code = 1)),
             ("codes descending", Box::new(|i| i.kinds[0].code = 5)),
             ("blank label", Box::new(first(|k| k.label = "  ".into()))),
-            ("duplicate label", Box::new(|i| i.kinds[1].label = "Cold".into())),
-            ("blank mood label", Box::new(first(|k| k.mood_label = String::new()))),
+            (
+                "duplicate label",
+                Box::new(|i| i.kinds[1].label = "Cold".into()),
+            ),
+            (
+                "blank mood label",
+                Box::new(first(|k| k.mood_label = String::new())),
+            ),
             (
                 "duplicate mood label",
                 Box::new(|i| i.kinds[1].mood_label = "Has a cold".into()),
             ),
-            ("unknown class", Box::new(first(|k| k.class = "serious".into()))),
+            (
+                "unknown class",
+                Box::new(first(|k| k.class = "serious".into())),
+            ),
             ("zero shortest course", Box::new(first(|k| k.min_days = 0))),
-            ("shortest above longest", Box::new(first(|k| k.min_days = 7))),
+            (
+                "shortest above longest",
+                Box::new(first(|k| k.min_days = 7)),
+            ),
             (
                 "longest above the limit",
                 Box::new(|i| i.kinds[1].max_days = 256),
@@ -6563,10 +6577,22 @@ mod tests {
                     k.fall_share = 0.5;
                 })),
             ),
-            ("non-finite share", Box::new(first(|k| k.fall_share = f32::NAN))),
-            ("negative chance", Box::new(first(|k| k.daily_chance = -0.1))),
-            ("chance above one", Box::new(first(|k| k.daily_chance = 1.1))),
-            ("multiplier below one", Box::new(first(|k| k.shift_multiplier = 0.5))),
+            (
+                "non-finite share",
+                Box::new(first(|k| k.fall_share = f32::NAN)),
+            ),
+            (
+                "negative chance",
+                Box::new(first(|k| k.daily_chance = -0.1)),
+            ),
+            (
+                "chance above one",
+                Box::new(first(|k| k.daily_chance = 1.1)),
+            ),
+            (
+                "multiplier below one",
+                Box::new(first(|k| k.shift_multiplier = 0.5)),
+            ),
             (
                 "chance times multiplier above one",
                 Box::new(first(|k| {
@@ -6574,9 +6600,18 @@ mod tests {
                     k.shift_multiplier = 2.0;
                 })),
             ),
-            ("non-finite penalty", Box::new(first(|k| k.mood_penalty = f32::INFINITY))),
-            ("negative penalty", Box::new(first(|k| k.mood_penalty = -1.0))),
-            ("negative strength", Box::new(first(|k| k.concern_strength = -1.0))),
+            (
+                "non-finite penalty",
+                Box::new(first(|k| k.mood_penalty = f32::INFINITY)),
+            ),
+            (
+                "negative penalty",
+                Box::new(first(|k| k.mood_penalty = -1.0)),
+            ),
+            (
+                "negative strength",
+                Box::new(first(|k| k.concern_strength = -1.0)),
+            ),
             (
                 "non-finite strength",
                 Box::new(first(|k| k.concern_strength = f32::NAN)),
@@ -6604,7 +6639,10 @@ mod tests {
     #[test]
     fn historical_packs_have_no_illness_kinds() {
         use crate::pack::IllnessTable;
-        assert_eq!(crate::latest_pre_books_pack().illness, IllnessTable::HISTORICAL);
+        assert_eq!(
+            crate::latest_pre_books_pack().illness,
+            IllnessTable::HISTORICAL
+        );
         assert_eq!(
             crate::contextual_pre_books_pack().illness,
             IllnessTable::HISTORICAL
@@ -6613,13 +6651,20 @@ mod tests {
             crate::published_pack_wire::Published2fContentPack,
         >(GOLDEN_PACK_BYTES)
         .unwrap();
-        assert_eq!(ContentPack::from(published).illness, IllnessTable::HISTORICAL);
-        let (old, _) = postcard::take_from_bytes::<
-            crate::published_pack_wire::PublishedContentPack,
-        >(PRE_NEEDS_GOLDEN_PACK_BYTES)
-        .unwrap();
+        assert_eq!(
+            ContentPack::from(published).illness,
+            IllnessTable::HISTORICAL
+        );
+        let (old, _) =
+            postcard::take_from_bytes::<crate::published_pack_wire::PublishedContentPack>(
+                PRE_NEEDS_GOLDEN_PACK_BYTES,
+            )
+            .unwrap();
         assert_eq!(ContentPack::from(old).illness, IllnessTable::HISTORICAL);
-        assert_eq!(crate::shipped_without_illness().illness, IllnessTable::HISTORICAL);
+        assert_eq!(
+            crate::shipped_without_illness().illness,
+            IllnessTable::HISTORICAL
+        );
         assert!(!crate::pack().illness.kinds.is_empty());
     }
 

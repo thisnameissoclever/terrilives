@@ -125,6 +125,17 @@ pub enum AdminEdit {
         amount_cents: i64,
         late_fee_cents: i64,
     },
+    /// Code 26 (issue 380): start an illness. `kind` is the tuning's kind
+    /// code, `length_days` its whole course and `elapsed_minutes` how far
+    /// into the course it begins. Nothing is drawn.
+    StartIllness {
+        sim: u32,
+        kind: u32,
+        length_days: u32,
+        elapsed_minutes: u32,
+    },
+    /// 27: end the housemate's illness.
+    EndIllness { sim: u32 },
 }
 
 /// Why a change was refused at admission, before the world was consulted
@@ -163,6 +174,7 @@ enum Unit {
     Fight(u32),
     Funds,
     Bill(u32, u8),
+    Illness(u32),
 }
 
 impl AdminEdit {
@@ -195,6 +207,8 @@ impl AdminEdit {
             Self::MarkBillPaid { .. } => 23,
             Self::DeleteBill { .. } => 24,
             Self::AddBill { .. } => 25,
+            Self::StartIllness { .. } => 26,
+            Self::EndIllness { .. } => 27,
         }
     }
 
@@ -276,6 +290,13 @@ impl AdminEdit {
             Self::PayBill { due_day, kind }
             | Self::MarkBillPaid { due_day, kind }
             | Self::DeleteBill { due_day, kind } => words.extend([u(due_day), u64::from(kind)]),
+            Self::StartIllness {
+                sim,
+                kind,
+                length_days,
+                elapsed_minutes,
+            } => words.extend([u(sim), u(kind), u(length_days), u(elapsed_minutes)]),
+            Self::EndIllness { sim } => words.push(u(sim)),
         }
         words
     }
@@ -319,6 +340,9 @@ impl AdminEdit {
                 Some(Unit::Bill(due_day, kind)),
                 Some(Unit::Bill(to_due_day, kind)),
             ],
+            Self::StartIllness { sim, .. } | Self::EndIllness { sim } => {
+                [Some(Unit::Illness(sim)), None]
+            }
         }
     }
 
@@ -403,6 +427,14 @@ impl AdminEdit {
             | Self::PayBill { kind, .. }
             | Self::MarkBillPaid { kind, .. }
             | Self::DeleteBill { kind, .. } => bill_kind(kind),
+            Self::StartIllness { length_days, .. } => {
+                if (1..=255).contains(&length_days) {
+                    Ok(())
+                } else {
+                    Err(AdminStructureError::OutOfRange { edit })
+                }
+            }
+            Self::EndIllness { .. } => Ok(()),
         }
     }
 }

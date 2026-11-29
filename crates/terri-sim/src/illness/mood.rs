@@ -30,7 +30,11 @@ fn closeness(feeling: f32, cutoff: f32) -> f32 {
 
 /// The illness row for `subject`, then one concern row per other ill
 /// housemate in `SimId` order.
-pub(crate) fn rows(world: &World, subject: SimId, relationships: Option<&Relationships>) -> Vec<Row> {
+pub(crate) fn rows(
+    world: &World,
+    subject: SimId,
+    relationships: Option<&Relationships>,
+) -> Vec<Row> {
     let Some(illnesses) = world.get_resource::<Illnesses>() else {
         return Vec::new();
     };
@@ -113,7 +117,10 @@ pub(crate) fn bleed_satisfaction(world: &mut World) {
         .filter_map(|(sim, illness)| {
             let kind = pack.illness.kind(illness.kind)?;
             let level = severity(kind, illness, now, day_ticks);
-            Some((sim, kind.satisfaction_loss_per_day * level / day_ticks as f32))
+            Some((
+                sim,
+                kind.satisfaction_loss_per_day * level / day_ticks as f32,
+            ))
         })
         .collect();
     let mut people: Vec<(SimId, Entity)> = world

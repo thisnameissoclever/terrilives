@@ -11590,9 +11590,9 @@ mod career_tab_boundary_tests;
 #[cfg(test)]
 mod company_mood_boundary_tests;
 #[cfg(test)]
-mod illness_save_tests;
-#[cfg(test)]
 mod hobby_mood_boundary_tests;
+#[cfg(test)]
+mod illness_save_tests;
 #[cfg(test)]
 mod need_mood_boundary_tests;
 #[cfg(test)]

@@ -107,6 +107,13 @@ impl SimHandle {
         reads::moodlets(self.sim.world(), sim)
     }
 
+    /// `[kind code or -1, start tick, length days, severity, outbreak first
+    /// case SimId, outbreak start tick]`; empty for anyone but a living
+    /// housemate. See `terri_sim::admin::reads::illness`.
+    pub fn admin_illness(&self, sim: u32) -> Vec<f64> {
+        reads::illness(self.sim.world(), sim)
+    }
+
     /// `[timer code, ends tick]` per running timed moodlet.
     pub fn admin_timers(&self, sim: u32) -> Vec<f64> {
         reads::timers(self.sim.world(), sim)

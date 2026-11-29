@@ -9,6 +9,7 @@ This record holds the measurements, mutation checks and changed pinned values fo
 1. [Task 4: mood, worry and life satisfaction](#task-4-mood-worry-and-life-satisfaction)
 1. [Task 5: the common illness setting](#task-5-the-common-illness-setting)
 1. [Task 6: schema 36, the hash block, Build mode and Undo](#task-6-schema-36-the-hash-block-build-mode-and-undo)
+1. [Task 7: the admin edits and read](#task-7-the-admin-edits-and-read)
 
 ## Measurement 1: the mood total before the limit
 
@@ -155,3 +156,23 @@ Other installs were classified rather than moved: the reading placement check bu
 | The waiting settings left out of the capture | `a_queued_common_illness_setting_returns_to_its_place_after_a_load` | `[]` against `[(1, false), (3, true)]`. |
 
 Every mutated file was restored byte for byte, checked by SHA-256. Logs: `.local-build/illness/mutations-t6/` (local, ignored).
+
+## Task 7: the admin edits and read
+
+Checked 2026-11-28 on the uncommitted Task 7 tree over commit `c37e368a8`.
+
+| Command | Result |
+| --- | --- |
+| `cargo test -j 2 -p terri-core --test admin_wire` | Before the edits existed, it failed to compile (`cannot find struct, variant or union type StartIllness`). Afterwards, the golden bytes held and only the shared fixture differed; after `TERRI_WRITE_ADMIN_WIRE_FIXTURE=1` rewrote it, 5 passed. |
+| `cargo test -j 2 -p terri-sim --lib admin_illness` | Before, it failed to compile (`no variant named StartIllness`, no `reads::illness`). Afterwards, 5 passed. |
+| `cargo test -j 2 -p terri-wasm --lib admin` | Before, it failed to compile (no `admin_illness`). Afterwards, 22 passed, including `admin_illness_reads_a_started_illness_and_a_well_housemate`. |
+| `npm test -- --maxWorkers=1 tests/admin-codec.test.ts tests/admin-wasm.test.ts` in `web/`, after the wasm build | 61 passed, exit 0. |
+| `npm run typecheck` in `web/` | Exit 0. |
+
+**Golden bytes.** `StartIllness { sim: 300, kind: 2, length_days: 200, elapsed_minutes: 1500 }` is `[41, 1, 26, 172, 2, 2, 200, 1, 220, 11]`, and `EndIllness { sim: 300 }` is `[41, 1, 27, 172, 2]`. Three of the fields take two varint bytes.
+
+**Refusals.** A start of a kind whose class is switched off is refused as unknown content, because the panel has no sentence for a switched-off class yet. This choice is open for the coordinator.
+
+**Moodlet sources.** The admin moodlet read already reports code 50 for the housemate's illness and 51 for worry about an ill housemate. The web decoder reads both as `other`, because the panel has no explanation for them yet; describing them belongs to the screens plan.
+
+**Formatting.** `cargo fmt --all` reformatted 17 files that this branch changed in Tasks 3 to 7, including `crates/terri-data/src/compile.rs`. No file outside the branch's changes was touched.

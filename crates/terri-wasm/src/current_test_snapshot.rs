@@ -138,7 +138,9 @@ pub(crate) fn project_reviewed_catalogue_fingerprint(source: u64, captured: &mut
 
 /// A schema 35 snapshot as the current schema holds it: common illnesses on,
 /// nobody ill and no waiting illness setting.
-pub(crate) fn current_from_v35(previous: terri_core::SaveSnapshotV35) -> terri_core::SaveSnapshotV36 {
+pub(crate) fn current_from_v35(
+    previous: terri_core::SaveSnapshotV35,
+) -> terri_core::SaveSnapshotV36 {
     terri_core::SaveSnapshotV36 {
         previous,
         common_illness_off: false,
