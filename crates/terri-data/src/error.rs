@@ -1396,6 +1396,8 @@ pub enum ContentError {
     /// past the doorway.
     InvalidMortalityTuning,
     InvalidMoodTuning,
+    InvalidCompanyMoodTuning,
+    InvalidHobbyMoodTuning,
     InvalidInterpersonalTuning,
     InvalidNeedMoodTuning,
     InvalidSharedActivity {
@@ -2782,7 +2784,9 @@ impl fmt::Display for ContentError {
             ContentError::InvalidAutonomyTuning => write!(f, "autonomy requires positive ordered temperatures and preservation anchors, exploration fractions in (0, 1), a smaller positive probability floor, and wander variance in [0, 1)"),
             ContentError::InvalidWeatherTuning => write!(f, "weather in tuning.toml requires finite daily probabilities in [0, 1], zero Spring probability, positive event, fall and leaf durations, ordered start hours, a fall no longer than the event, and all leaves expired before midnight"),
             ContentError::InvalidMoodTuning => write!(f, "mood tuning requires finite nonnegative values, ordered need and waiting bands, a positive radius, fractions at most one and a neutral band below 100"),
-            ContentError::InvalidNeedMoodTuning => write!(f, "need_mood requires a high level from 0 up to 100 exclusive and rates from 0 to 10000 hundredths per game hour"),
+            ContentError::InvalidCompanyMoodTuning => write!(f, "company_mood requires a positive strength from 0 to 100 and a fade from 0 to 40000 proximity units per game minute"),
+            ContentError::InvalidHobbyMoodTuning => write!(f, "hobby_mood requires a rate from 0 to 2.5 mood points per active game minute"),
+            ContentError::InvalidNeedMoodTuning => write!(f, "need_mood requires thresholds with 0 <= high level < very high level < 100, rates from 0 to 10000 hundredths per game hour, and a very high gain at least as large as the high gain"),
             ContentError::InvalidInterpersonalTuning => write!(f, "interpersonal penalties, hated_communal_chance and meal_appreciation_gain must be finite, from zero to one, with the critical penalty at least the low penalty"),
             ContentError::InvalidSharedActivity { owner, interaction } => write!(f, "shared activity on {owner}.{interaction} must name one of its activity tags and cannot describe a conversation or private use"),
             ContentError::InvalidMortalityTuning => write!(f, "death requires a positive duration and an earlier warning; grief requires positive ordered durations and finite ordered scores, with a hatred cutoff from -1 up to but excluding 0"),

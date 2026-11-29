@@ -171,13 +171,43 @@ pub fn compile(
     // its usage kinds by id and compiles them to indices into these lists
     // ([WB-usage]).
     let bills = compile_bills(&tuning.bills)?;
+    let company_mood = tuning.company_mood;
+    let hobby_mood = tuning.hobby_mood;
+    if !(0.0..=100.0).contains(&company_mood.positive_strength)
+        || company_mood.fade_units_per_minute > crate::pack::CompanyMoodTuning::MAX_PROXIMITY
+    {
+        return Err(ContentError::InvalidCompanyMoodTuning);
+    }
+    if !(0.0..=100.0 / f32::from(crate::pack::HobbyMoodTuning::MAX_MINUTES))
+        .contains(&hobby_mood.points_per_minute)
+    {
+        return Err(ContentError::InvalidHobbyMoodTuning);
+    }
     let need_mood = tuning.need_mood;
-    if !(0.0..100.0).contains(&need_mood.high_level)
+    if !(NEED_MIN..need_mood.very_high_level).contains(&need_mood.high_level)
+        || !(NEED_MIN..NEED_MAX).contains(&need_mood.very_high_level)
         || !(0..=10000).contains(&need_mood.high_gain_units)
+        || !(need_mood.high_gain_units..=10000).contains(&need_mood.very_high_gain_units)
         || !(0..=10000).contains(&need_mood.empty_loss_units)
     {
         return Err(ContentError::InvalidNeedMoodTuning);
     }
+    let balance_fade_denominator = if need_mood.balance_half_life_minutes == 0 {
+        0
+    } else {
+        let fade_per_minute =
+            1.0 - 0.5_f64.powf(1.0 / f64::from(need_mood.balance_half_life_minutes));
+        (1.0 / fade_per_minute).round() as u32
+    };
+    let need_mood = crate::pack::NeedMoodTuning {
+        high_level: need_mood.high_level,
+        high_gain_units: need_mood.high_gain_units,
+        empty_loss_units: need_mood.empty_loss_units,
+        very_high_level: need_mood.very_high_level,
+        very_high_gain_units: need_mood.very_high_gain_units,
+        balance_half_life_minutes: need_mood.balance_half_life_minutes,
+        balance_fade_denominator,
+    };
     let sprite_index = |name: &str| atlas.sprite.iter().position(|s| s.name == name);
     // Colourways ride in objects.toml but apply to every object; they are
     // validated last, on their own.
@@ -742,6 +772,8 @@ pub fn compile(
     Ok(ContentPack {
         books: Vec::new(),
         topics: Vec::new(),
+        company_mood,
+        hobby_mood,
         reading,
         career_paths,
         decay_per_tick: decay,
@@ -6003,6 +6035,8 @@ mod tests {
     /// what lets every other test in this module ignore decay entirely.
     fn full_tuning() -> TuningFile {
         TuningFile {
+            company_mood: crate::pack::CompanyMoodTuning::HISTORICAL,
+            hobby_mood: crate::pack::HobbyMoodTuning::HISTORICAL,
             reading: None,
             choice_comfort_temperature: 1.0,
             choice_exploration: 0.005,
@@ -6118,7 +6152,7 @@ mod tests {
             topic_memory_avoidance: crate::Tuning::SHIPPED_TOPIC_MEMORY_AVOIDANCE,
             topic_memory_min_factor: crate::Tuning::SHIPPED_TOPIC_MEMORY_MIN_FACTOR,
             bills: shipped_bills_def(),
-            need_mood: crate::pack::NeedMoodTuning::HISTORICAL,
+            need_mood: crate::schema::NeedMoodTuningDef::default(),
             meal_appreciation_gain: 0.0,
             days_per_season: crate::Tuning::SHIPPED_DAYS_PER_SEASON,
             first_season: crate::Tuning::SHIPPED_FIRST_SEASON,
@@ -6289,28 +6323,116 @@ mod tests {
     }
 
     #[test]
-    fn need_mood_rates_and_threshold_are_checked_and_copied() {
-        let tuned = crate::pack::NeedMoodTuning {
+    fn company_and_hobby_rates_compile_from_authored_values() {
+        use crate::pack::{CompanyMoodTuning, HobbyMoodTuning};
+
+        let company = CompanyMoodTuning {
+            positive_strength: 9.5,
+            fade_units_per_minute: 500,
+        };
+        let hobby = HobbyMoodTuning {
+            points_per_minute: 0.125,
+        };
+        let pack = compile_tuned(tuning_where(|tuning| {
+            tuning.company_mood = company;
+            tuning.hobby_mood = hobby;
+        }))
+        .unwrap();
+        assert_eq!(pack.company_mood, company);
+        assert_eq!(pack.hobby_mood, hobby);
+        for rules in [
+            CompanyMoodTuning {
+                positive_strength: f32::NAN,
+                ..company
+            },
+            CompanyMoodTuning {
+                positive_strength: 101.0,
+                ..company
+            },
+            CompanyMoodTuning {
+                fade_units_per_minute: 40_001,
+                ..company
+            },
+        ] {
+            assert_eq!(
+                compile_tuned(tuning_where(|tuning| tuning.company_mood = rules)).unwrap_err(),
+                ContentError::InvalidCompanyMoodTuning,
+            );
+        }
+        for rate in [-0.001, 2.501, f32::INFINITY] {
+            assert_eq!(
+                compile_tuned(tuning_where(
+                    |tuning| tuning.hobby_mood.points_per_minute = rate
+                ))
+                .unwrap_err(),
+                ContentError::InvalidHobbyMoodTuning,
+            );
+        }
+    }
+
+    #[test]
+    fn need_mood_rates_and_thresholds_are_checked_and_copied() {
+        use crate::schema::NeedMoodTuningDef;
+
+        let tuned = NeedMoodTuningDef {
             high_level: 89.5,
             high_gain_units: 3,
             empty_loss_units: 47,
+            very_high_level: 92.5,
+            very_high_gain_units: 5,
+            balance_half_life_minutes: 720,
         };
         let with = |rules| compile_tuned(tuning_where(|t| t.need_mood = rules));
-        assert_eq!(with(tuned).unwrap().need_mood, tuned);
-        for invalid in [
+        assert_eq!(
+            with(tuned).unwrap().need_mood,
             crate::pack::NeedMoodTuning {
+                high_level: 89.5,
+                high_gain_units: 3,
+                empty_loss_units: 47,
+                very_high_level: 92.5,
+                very_high_gain_units: 5,
+                balance_half_life_minutes: 720,
+                balance_fade_denominator: 1039,
+            }
+        );
+        assert_eq!(
+            with(NeedMoodTuningDef::default()).unwrap().need_mood,
+            crate::pack::NeedMoodTuning::HISTORICAL
+        );
+        for invalid in [
+            NeedMoodTuningDef {
                 high_level: 100.0,
                 ..tuned
             },
-            crate::pack::NeedMoodTuning {
+            NeedMoodTuningDef {
                 high_level: f32::NAN,
                 ..tuned
             },
-            crate::pack::NeedMoodTuning {
+            NeedMoodTuningDef {
+                very_high_level: 89.5,
+                ..tuned
+            },
+            NeedMoodTuningDef {
+                very_high_level: 100.0,
+                ..tuned
+            },
+            NeedMoodTuningDef {
+                very_high_level: f32::NAN,
+                ..tuned
+            },
+            NeedMoodTuningDef {
                 high_gain_units: -1,
                 ..tuned
             },
-            crate::pack::NeedMoodTuning {
+            NeedMoodTuningDef {
+                very_high_gain_units: 2,
+                ..tuned
+            },
+            NeedMoodTuningDef {
+                very_high_gain_units: 10001,
+                ..tuned
+            },
+            NeedMoodTuningDef {
                 empty_loss_units: 10001,
                 ..tuned
             },

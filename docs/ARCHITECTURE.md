@@ -647,14 +647,12 @@ tabs. Missing Web Locks fail without writing. A failed load pauses manual
 saving and autosave until a successful load or confirmed New game, so a
 freshly initialized household cannot overwrite a rejected save.
 
-The raw prefix is `TERRISAV` plus a little-endian schema version. New saves
-use version 33, which wraps the published V32 payload with active hobby mood minutes. Published V32 keeps the V31 layout and adds shared pool ownership tags. V31 wraps the V30 payload with remembered topic preferences. That V30 payload's V26 core adds explicit ground surfaces, commute direction and pool and
-bath continuation to published V24, including Career inputs, bills and lingering furniture mood.
+The raw prefix is `TERRISAV` plus a little-endian schema version. V35 appends lingering company mood to the published V33 payload. The unpublished WALK preview uses V34. The V35 loader refuses those files, and browser and desktop storage protect a V34 slot from automatic replacement. V33 appended active hobby mood minutes. Published V32 keeps the V31 layout and adds shared pool ownership tags. The private hobby preview also used V32 and carries its hobby rows under the original exclusive pool rules. V31 wraps the V30 payload with remembered topic preferences. The V30 payload's V26 core adds explicit ground surfaces, commute direction, and pool and bath continuation to published V24, including Career inputs, bills, and lingering furniture mood.
 It also records manual work-trip priority and the source jobs and base pay behind
 exceptional Career input rows. Historical base pay that cannot be recovered stays
 explicitly unrecorded; the recorded shift cents remain authoritative for payout.
 Native V24 snapshots are historical field views for inspection and compatible
-fixtures. Current persistence uses V33. The envelope preserves exact player-order and social-execution
+fixtures. Current persistence uses V35. The envelope preserves exact player-order and social-execution
 ownership, incoming acceptance order, fixed scheduled shifts, attendance,
 pending work confirmations and suspended recipe activity. Older envelopes retain their frozen readers.
 Player-order owners use an explicit identity tag: household Sim ID or the
@@ -718,6 +716,8 @@ V23 wraps the complete V22 payload with the lift each person still gets from lik
 
 V31 wraps the complete V30 payload with what each housemate remembers about how others feel about chat topics (issue 359): rows of knower, other person, topic tag, remembered preference and the tick it was learned, strictly ascending by knower, other and tag. Load refuses more than the list cap of 100,000 rows, rows out of order or repeated, a row whose knower and other person are the same, an empty tag, a tag over the 1,024-byte text cap, the `smalltalk` tag, a preference that is not a finite number from -1 to 1, a tick after the saved tick, and a row naming somebody not living, and leaves the running game unchanged. A chat on a topic already remembered always refreshes its row; only a new row depends on the remember roll. Learning evicts the oldest row, then the smallest key, at that same cap, so a save never holds more than its loader accepts. Rows that have faded completely are dropped each tick, a person's rows and every row about them go when they die, and Build mode's and the admin panel's baselines carry them. The rows join the world hash as a tagged block only while one exists. Loading V30 or earlier starts with nothing remembered.
 
+V35 records effective proximity for each person whose mood is still lifted by a specific companion. Rows are ordered by the subject's permanent Sim ID and then the companion's. Each contains 1 to 40,000 units. The simulation retains at most 100,000 rows, the same limit the reader accepts. Restore refuses repeated or unordered pairs, invalid units, self references, missing people or name fields, and nonpositive feelings before replacing the running game. If current tuning raises the positive threshold or disables the fade, restore discards any valid holds that no longer qualify. Older saves seed proximity from the positions they contain. Retained rows enter the world hash and survive Build confirmation and Admin Undo.
+
 V33 carries the number of earned hobby mood minutes for each person still doing a loved activity. Each row uses the saved actor identity and has between one and 40 minutes. Rows are sorted by actor. Restore rejects invalid minutes, duplicate or missing actors and rows without an active activity before replacing the live world. When a content update removes the hobby tag from an ongoing activity, restore drops its lift. The same rows feed the world hash and are kept in Build and Admin snapshots.
 
 Two writers used header V32. A complete V31-shaped payload selects the published shared-pool reader and starts with zero hobby mood. The private hobby preview appends one vector of hobby mood rows and follows the original single-occupant pool rules. The loader requires the selected payload to consume every byte and validates the state before adoption. Browser recovery retains each distinct V32 source by exact bytes.
@@ -774,8 +774,7 @@ An invalid candidate never replaces the running world. V1 and V2 cannot store
 runtime directions and retain their historical authored-direction restoration.
 
 Before replacing an older primary save, the storage worker retains its original
-bytes in `terri-save-1.vN-backup.bin`, where N is the source version from 1 through
-30. The worker backs up a supported historical primary before the first V31 overwrite. Existing recovery files stay intact. A backup
+bytes in `terri-save-1.vN-backup.bin`, where N is the source version. The worker backs up a supported historical primary before replacing it with a current save. Existing recovery files stay intact. A backup
 with the wrong header or a backup write failure blocks the primary overwrite.
 Every current write first copies a non-empty, supported primary to
 `terri-save-1.previous.bin`, the last good copy, and a failed write restores the

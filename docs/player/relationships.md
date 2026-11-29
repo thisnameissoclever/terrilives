@@ -8,7 +8,7 @@ Each person has their own opinion of every other housemate. Alex liking Sam does
 
 The labels run from Hostile through Dislikes, Wary and Stranger to Warm, Friendly and Close. Feelings change through contact, conversations, domestic work and incidents. Family ties are a separate classification, so a relative can still be disliked.
 
-Relationships affect how rewarding company feels and how nearby people affect mood. They are separate from the Social meter. A friend in the room can be comforting without directly relieving loneliness. The [admin panel](ui-elements/#admin-panel) can set one person's feeling about another.
+Relationships affect how rewarding company feels and how nearby people affect mood. They are separate from the Social meter. A liked person less than {{number:tuning.mood_relationship_radius}} tiles away can be comforting without directly relieving loneliness. That comfort fades gradually as they move apart. See [nearby mood effects](mood-and-personality/#likes-and-dislikes). The [admin panel](ui-elements/#admin-panel) can set one person's feeling about another.
 
 ## What changes feelings {#causes}
 
@@ -43,7 +43,7 @@ Housemates remember what each person likes and dislikes talking about. When a ch
 
 For other topics, poor Hygiene in the other person or a critical need the chat does not help can block positive friendship gain. Starting a chat when the recipient has an unhelped low or critical need can also cause an immediate interruption penalty. A later interrupted chat earns no completion gain, but does not erase the earlier penalty.
 
-A chat request can wait while the recipient finishes an existing activity, including meal or reading work. The initiator waits outside during private bathroom use. A chat you order also waits for a sleeping recipient to wake up. A housemate never chooses a chat of their own with someone who is asleep, and gives up a chat they were waiting for when the recipient falls asleep; they may ask again after the recipient wakes. New player instructions can redirect either person. See [orders](home-and-controls/#orders) for priority and cancellation.
+A chat request can wait while an available recipient finishes an activity such as a meal or reading. The initiator waits outside during private bathroom use. Sleeping and away for work make a recipient unavailable for casual chat. A pending wait ends if the recipient falls asleep or leaves for work, freeing the initiator to act. Someone may ask again after the recipient wakes or comes home. New player instructions can redirect either person. See [orders](home-and-controls/#orders) for priority and cancellation.
 
 :::numbers Numbers and limits
 An ordinary Chat starts from {{number:tuning.relationship_gain_per_talk}} opinion points per eligible direction at completion, before compatibility and family. The base unmet-need penalties are {{number:tuning.social_unmet_need_penalty}} for low needs and {{number:tuning.social_critical_need_penalty}} for critical needs, before shyness and family. These are opinion points, not Social need points.

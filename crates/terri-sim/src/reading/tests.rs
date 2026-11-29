@@ -875,22 +875,22 @@ fn reading_a_loved_book_builds_mood_during_work_and_clears_on_return() {
     until(&mut sim, reader, ReadingStage::Read);
     assert_eq!(lift(&sim), None);
     sim.tick();
-    assert_eq!(lift(&sim), Some(0.05));
+    assert_eq!(lift(&sim), Some(0.10));
     sim.tick();
-    assert_eq!(lift(&sim), Some(0.10));
+    assert_eq!(lift(&sim), Some(0.20));
     sim.flush_commands();
-    assert_eq!(lift(&sim), Some(0.10));
-    let saved = sim.save_snapshot_v33();
+    assert_eq!(lift(&sim), Some(0.20));
+    let saved = sim.save_snapshot_v35();
     let hash = sim.world_hash();
     let historical = sim.save_snapshot_v31();
     sim.load_snapshot_v31(historical).unwrap();
     assert_eq!(lift(&sim), None);
-    sim.load_snapshot_v33(saved.clone()).unwrap();
+    sim.load_snapshot_v35(saved.clone()).unwrap();
     assert_eq!(sim.world_hash(), hash);
-    assert_eq!(sim.save_snapshot_v33(), saved);
-    assert_eq!(lift(&sim), Some(0.10));
+    assert_eq!(sim.save_snapshot_v35(), saved);
+    assert_eq!(lift(&sim), Some(0.20));
     sim.tick();
-    assert_eq!(lift(&sim), Some(0.15));
+    assert_eq!(lift(&sim), Some(0.30));
     until(&mut sim, reader, ReadingStage::Return);
     assert_eq!(lift(&sim), None);
 }
@@ -3145,7 +3145,7 @@ fn reading_company_case(indoor: bool) {
 
 fn assert_held_return_continuation(sim: &Sim, person: Entity) {
     crate::test_content::assert_current_admission(sim);
-    let mut returning = crate::save::v33::restore(
+    let mut returning = crate::save::v35::restore(
         sim.current_v19_view().0,
         sim.world().resource::<Content>().0,
         crate::save::Carried::for_load(sim.world()),

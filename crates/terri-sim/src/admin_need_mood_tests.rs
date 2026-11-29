@@ -98,6 +98,8 @@ fn undo_after_need_edits_restores_each_balance_and_hash_exactly() {
 fn an_emptied_need_charges_the_balance_after_the_panel_closes() {
     let (mut live, ids) = with_balances();
     let first = ids[0];
+    let (mut control, _) = with_balances();
+    control.end_admin();
     live.admin_apply(change(vec![AdminEdit::SetNeed {
         sim: first,
         need: NeedId::Hunger.index() as u8,
@@ -108,7 +110,7 @@ fn an_emptied_need_charges_the_balance_after_the_panel_closes() {
     live.end_admin();
     let mut loaded = Sim::new_from_shipped_lot();
     loaded.load_snapshot_v28(snapshot).expect("loads");
-    let start = balances(&live, &[first])[0].expect("a balance").0;
+    assert_eq!(balances(&live, &[first]), balances(&control, &[first]));
     let loss = live
         .world()
         .resource::<crate::Content>()
@@ -117,23 +119,24 @@ fn an_emptied_need_charges_the_balance_after_the_panel_closes() {
         .empty_loss_units;
     live.tick();
     loaded.tick();
-    let hunger = live
+    control.tick();
+    let needs = live.world().get::<Needs>(entity_of(&live, first)).unwrap();
+    let control_needs = control
         .world()
-        .get::<Needs>(entity_of(&live, first))
-        .unwrap()
-        .get(NeedId::Hunger);
-    assert_eq!(hunger, 0.0, "Hunger stays empty for the minute");
+        .get::<Needs>(entity_of(&control, first))
+        .unwrap();
+    assert_eq!(needs.get(NeedId::Hunger), 0.0);
+    let control_hunger = control_needs.get(NeedId::Hunger);
+    assert!(control_hunger > 0.0 && control_hunger < 80.0);
+    for need in NeedId::ALL
+        .into_iter()
+        .filter(|&need| need != NeedId::Hunger)
+    {
+        assert_eq!(needs.get(need), control_needs.get(need), "{need:?}");
+    }
     let after = balances(&live, &[first])[0].expect("a balance").0;
-    let gain = live
-        .world()
-        .resource::<crate::Content>()
-        .0
-        .need_mood
-        .high_gain_units;
-    assert!(
-        after < start && after >= start - loss,
-        "the empty Hunger charged up to {loss} units, less up to {gain} per full need: {start} to {after}"
-    );
+    let control_after = balances(&control, &[first])[0].expect("a balance").0;
+    assert_eq!(after, control_after - loss);
     for tick in 0..120 {
         assert_eq!(live.world_hash(), loaded.world_hash(), "tick {tick}");
         live.tick();

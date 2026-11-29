@@ -30,10 +30,18 @@ struct Week {
     ledger_floor_minutes: u64,
     high_minutes: [u64; NEED_COUNT],
     zero_minutes: [u64; NEED_COUNT],
+    very_high_minutes: [u64; NEED_COUNT],
 }
 
 impl Week {
-    fn observe(&mut self, needs: &Needs, high_level: f32, mood: f32, ledger: i32) {
+    fn observe(
+        &mut self,
+        needs: &Needs,
+        high_level: f32,
+        very_high_level: f32,
+        mood: f32,
+        ledger: i32,
+    ) {
         self.living_minutes += 1;
         self.mood_ceiling_minutes += u64::from(mood == 100.0);
         self.mood_floor_minutes += u64::from(mood == -100.0);
@@ -41,8 +49,9 @@ impl Week {
         self.ledger_floor_minutes += u64::from(ledger == -MAX_UNITS);
         for need in NeedId::ALL {
             let value = needs.get(need);
-            self.high_minutes[need.index()] += u64::from(value > high_level);
+            self.high_minutes[need.index()] += u64::from(value > NEED_MIN && value >= high_level);
             self.zero_minutes[need.index()] += u64::from(value == NEED_MIN);
+            self.very_high_minutes[need.index()] += u64::from(value > very_high_level);
         }
     }
 
@@ -69,10 +78,12 @@ impl Week {
         for need in NeedId::ALL {
             let high = self.high_minutes[need.index()];
             let zero = self.zero_minutes[need.index()];
+            let very_high = self.very_high_minutes[need.index()];
             println!(
-                "need,{household},{week},{need:?},{high},{},{zero},{}",
+                "need,{household},{week},{need:?},{high},{},{zero},{},{very_high},{}",
                 self.percent(high),
                 self.percent(zero),
+                self.percent(very_high),
             );
         }
     }
@@ -122,8 +133,13 @@ fn study(household: &str, mut sim: Sim, weeks: u32) -> Result<(), Box<dyn Error>
     }
     println!("start,{household},{start},{initial_living},{ticks_per_week}");
     println!(
-        "rates,{household},{},{},{},{MAX_UNITS}",
-        rates.high_level, rates.high_gain_units, rates.empty_loss_units
+        "rates,{household},{},{},{},{MAX_UNITS},{},{},{}",
+        rates.high_level,
+        rates.high_gain_units,
+        rates.empty_loss_units,
+        rates.very_high_level,
+        rates.very_high_gain_units,
+        rates.balance_half_life_minutes,
     );
     for week in 1..=weeks {
         let mut totals = Week::default();
@@ -139,6 +155,7 @@ fn study(household: &str, mut sim: Sim, weeks: u32) -> Result<(), Box<dyn Error>
                 totals.observe(
                     needs,
                     rates.high_level,
+                    rates.very_high_level,
                     mood.overall_score,
                     ledger.map_or(0, |ledger| ledger.0),
                 );
@@ -172,7 +189,8 @@ fn main() -> Result<(), Box<dyn Error>> {
          ledger_100_percent,ledger_negative_100_minutes,ledger_negative_100_percent"
     );
     println!(
-        "kind,household,week,need,above_high_minutes,above_high_percent,zero_minutes,zero_percent"
+        "kind,household,week,need,high_minutes,high_percent,zero_minutes,zero_percent,\
+         very_high_minutes,very_high_percent"
     );
     study("saved", saved, weeks)?;
     study("starter", Sim::new_from_shipped_lot_with_seed(seed), weeks)

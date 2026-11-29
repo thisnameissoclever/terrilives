@@ -375,6 +375,8 @@ pub fn pack_tuned(objects: Vec<CompiledObject>, tuning: Tuning) -> &'static Cont
     Box::leak(Box::new(ContentPack {
         books: Vec::new(),
         topics: without_subjects(&terri_data::pack().topics),
+        company_mood: terri_data::pack().company_mood,
+        hobby_mood: terri_data::pack().hobby_mood,
         reading: None,
         traits: Vec::new(),
         decay_per_tick: terri_data::pack().decay_per_tick,
@@ -617,7 +619,7 @@ pub(crate) fn enclose(sim: &mut Sim) {
 /// Assert complete current admission without changing the live fixture.
 pub(crate) fn assert_current_admission(sim: &Sim) {
     let before = sim.current_v19_view();
-    let restored = crate::save::v33::restore(
+    let restored = crate::save::v35::restore(
         before.0.clone(),
         sim.world().resource::<Content>().0,
         crate::save::Carried::for_load(sim.world()),

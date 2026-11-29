@@ -531,23 +531,13 @@ fn assert_log_never_changes_the_world(days: usize) -> (Vec<u64>, Vec<LogRecord>)
 /// Issue 359 moved it from 0x88a4_d29e_ee60_b5ca: topics are steered by memory
 /// and guesses, and remembered topics join each tick's hash. With the memory
 /// resource removed the old fold comes back.
-/// Two changes then moved it from 0x5c3b_7d08_431b_cc03, both on purpose.
-/// Chores for Sims without a job and the active hobby lift change the
-/// household's choices: that change alone gives 0xd4e9_36d2_2a98_1e7b here
-/// (0xc824_f66f_0525_1b16 with both work knobs at 0). Since shared pools,
-/// autonomy no longer scores a wait for a seat it cannot reach. The shipped desk
-/// chair's one seat approach was the desk tile in front of it, which is not
-/// walkable, so its Sit was never admissible, yet it used to add a waiting
-/// row to choices; without that row the first tick's choices differ. With both
-/// changes the two work knobs again make no difference in two days. Measured
-/// at the merge of both, with the old waiting row restored to separate them.
-/// Issue 371 moved it from 0x102e_e8bc_9a92_2172. The chair still faces the
-/// desk, and that front tile is still the desk. Sit now also accepts either
-/// side and the back. East and south of the study chair are open floor, so
-/// autonomy can score Sit there and the household's choices differ from the
-/// first tick. Both work knobs still make no difference in two days. Measured
-/// in a debug build from the failing assertion.
-const TWO_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x2c3a_e845_9b7c_1f8c;
+/// The gentler needs mood rates and the hobby and availability rules change
+/// the settled household. The November 25 release measured the new fold
+/// with identical hashes at every tick in both logging modes.
+/// Higher need mood gains change the fold from 0x102e_e8bc_9a92_2172. The
+/// hashed balance moves on the first tick, and fading changes later balances.
+/// Both logging modes and the run with the work settings off still agree.
+const TWO_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x3d5e_8842_c5c1_4ae3;
 
 /// The same fold over twenty game days, measured the same way. Main at
 /// 6d92fc561 measured 0x8381_918c_1bdb_58be; issue 296 moved it for the
@@ -600,13 +590,11 @@ const TWO_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x2c3a_e845_9b7c_1f8c;
 /// The twenty-day release replay with conversation subjects produced this fold.
 /// Issue 359 moved it from 0xa764_0b3b_6516_e115, for the reason given for the
 /// two-day fold. Measured in a release build from the failing assertion.
-/// The two changes that moved the two-day fold then moved it from
-/// 0x4c23_0370_81d0_e3e4, which f616d4eeb still gave, for the same reasons:
-/// with the old wait for an unreachable seat restored it gives
-/// 0xae74_5810_29e9_358c. Measured in a release build.
-/// Issue 371 moved it from 0xce28_a880_d24d_6db5, for the reason given for
-/// the two-day fold. Measured in a release build from the failing assertion.
-const TWENTY_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x682c_11ab_b536_0a93;
+/// The November 25 release measured the new household fold in both logging
+/// modes over all 28,800 ticks, with no divergence.
+/// Higher need mood gains and fading move the fold from 0x3fd1_46a7_2310_ce6a.
+/// Both logging modes still agree on every tick and the final random state.
+const TWENTY_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x011b_f1a7_91d5_79f3;
 
 /// Issue 309: the two-day fold with the log off, the work lateness limit at
 /// 0 and the work Bladder relief at 0 is the shipped two-day value above
@@ -643,13 +631,11 @@ fn the_twenty_day_fold_without_the_work_knobs_is_unchanged() {
     // Issue 359 moved it from 0xf3ae_9319_a9b5_9cb8, for the reason given
     // for the two-day fold, and again from 0x3655_5654_5726_31fc when a
     // remembered topic began to refresh without a roll. Measured in a
-    // release build. The two changes that moved the two-day fold then moved
-    // it from 0xc2ac_b905_0b16_eacc, which f616d4eeb still gave; with the old
-    // wait for an unreachable seat restored it gives 0x5b03_9402_e42a_18a0.
-    // Issue 371 moved it from 0x328b_c775_f612_9be3, for the reason given
-    // for the two-day fold. Measured in a release build from the failing
-    // assertion.
-    assert_eq!(fold_without_the_work_knobs(20), 0x28f3_6fcf_5560_0830);
+    // release build.
+    // The November 25 needs, hobby and availability changes moved the
+    // work-knobs-off run too.
+    // Higher need mood gains and fading move it again from 0x120f_6ae8_e6fe_bc55.
+    assert_eq!(fold_without_the_work_knobs(20), 0x9a0a_3c9b_8e8d_3a26);
 }
 
 /// The fold of the shipped household's per-tick hashes over `days` game

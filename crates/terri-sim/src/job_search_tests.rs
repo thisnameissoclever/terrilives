@@ -314,13 +314,10 @@ fn the_shipped_household_hash_and_draws_through_thursday() {
 /// changes the two work knobs again make no difference before Thursday. The
 /// draw counts and every job and shift are unchanged. Measured at the merge of
 /// both, with the old waiting row restored to separate them.
-/// Issue 371 moved the hash from 6355534044410395913. The chair still faces
-/// the desk. Sit now also accepts either side and the back, east and south
-/// of this chair are open study floor, and autonomy can score Sit there.
-/// Jobs, shifts and draw counts are unchanged. Both work knobs still make
-/// no difference before Thursday. Measured in a debug build from the failing
-/// assertion.
-const SHIPPED_THURSDAY: (u64, u64, u64) = (2939015249152938535, 7, 2);
+/// Higher need mood gains and fading change the balance in the world hash,
+/// moving it from 6355534044410395913. The seven career draws, two shift
+/// draws, and each person's job and held shift still match.
+const SHIPPED_THURSDAY: (u64, u64, u64) = (3273814965864314832, 7, 2);
 const SHIPPED_THURSDAY_JOBS: [(u32, Option<&str>, Option<&str>); 3] = [
     (0, Some("office_job"), Some("standard")),
     (1, Some("kitchen_porter"), Some("standard")),

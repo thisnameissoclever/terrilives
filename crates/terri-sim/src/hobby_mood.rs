@@ -6,12 +6,11 @@ use terri_core::{
     Commuting, Eating, FnvHasher, Hobbies, Needs, Path, Reserved, SimClock, SimId, Socialising,
     StepWork, Target,
 };
-use terri_data::ContentPack;
+use terri_data::{pack::HobbyMoodTuning, ContentPack};
 
 use crate::{recipe_actions::Origin, Content};
 
-pub(crate) const MAX_MINUTES: u16 = 40;
-const POINTS_PER_MINUTE: f32 = 0.05;
+pub(crate) const MAX_MINUTES: u16 = HobbyMoodTuning::MAX_MINUTES;
 
 #[derive(Component, Clone, Copy)]
 #[component(storage = "SparseSet")]
@@ -179,8 +178,8 @@ fn loved_activity(world: &World, person: Entity) -> Option<HobbyActivity> {
 
 pub(crate) fn points(world: &World, person: Entity) -> Option<f32> {
     let mood = world.get::<HobbyMood>(person)?;
-    (loved_activity(world, person) == Some(mood.activity))
-        .then_some(f32::from(mood.minutes) * POINTS_PER_MINUTE)
+    let rate = world.resource::<Content>().0.hobby_mood.points_per_minute;
+    (loved_activity(world, person) == Some(mood.activity)).then_some(f32::from(mood.minutes) * rate)
 }
 
 pub(crate) fn prune(world: &mut World) {

@@ -492,7 +492,9 @@ pub struct TuningFile {
     pub work_bladder_relief_threshold: f32,
     /// The household's monthly bills - [WB-tuning].
     pub bills: BillsTuningDef,
-    pub need_mood: crate::pack::NeedMoodTuning,
+    pub company_mood: crate::pack::CompanyMoodTuning,
+    pub hobby_mood: crate::pack::HobbyMoodTuning,
+    pub need_mood: NeedMoodTuningDef,
     /// Issue 315 (`docs/specs/2026-11-15-full-bathroom-use.md`): the longest
     /// a toilet, shower or bath use may run while filling its need, from
     /// `min_interaction_ticks` to 1440. A person whose rate would need longer
@@ -533,6 +535,34 @@ pub struct TuningFile {
     /// Issue 359: the least a remembered dislike leaves of a topic's weight,
     /// above 0 and at most 1.
     pub topic_memory_min_factor: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NeedMoodTuningDef {
+    pub high_level: f32,
+    #[serde(rename = "gain_hundredths_per_hour")]
+    pub high_gain_units: i32,
+    #[serde(rename = "loss_hundredths_per_hour")]
+    pub empty_loss_units: i32,
+    pub very_high_level: f32,
+    #[serde(rename = "very_high_gain_hundredths_per_hour")]
+    pub very_high_gain_units: i32,
+    pub balance_half_life_minutes: u16,
+}
+
+impl Default for NeedMoodTuningDef {
+    fn default() -> Self {
+        let tuning = crate::pack::NeedMoodTuning::HISTORICAL;
+        Self {
+            high_level: tuning.high_level,
+            high_gain_units: tuning.high_gain_units,
+            empty_loss_units: tuning.empty_loss_units,
+            very_high_level: tuning.very_high_level,
+            very_high_gain_units: tuning.very_high_gain_units,
+            balance_half_life_minutes: tuning.balance_half_life_minutes,
+        }
+    }
 }
 
 /// The `[bills]` section of `tuning.toml` - [WB-tuning] in
@@ -1807,7 +1837,7 @@ mod tests {
     /// The integer knobs are deliberately different numbers for the same
     /// reason, and every float is exact in binary32 so the assertions can be
     /// equalities rather than tolerances.
-    const TUNING_LINES: [(&str, &str); 172] = [
+    const TUNING_LINES: &[(&str, &str)] = &[
         ("choice_comfort_temperature", "1.0"),
         ("choice_exploration", "0.005"),
         ("choice_comfort_exploration", "0.20"),
@@ -1910,11 +1940,13 @@ mod tests {
         ("work_lateness_remedy_share", "0.9375"),
         ("work_bladder_relief_threshold", "37.5"),
         ("bills", BILLS),
+        ("company_mood", "{ positive_strength = 9.5, fade_units_per_minute = 500 }"),
+        ("hobby_mood", "{ points_per_minute = 0.125 }"),
         ("need_fill_max_ticks", "245"),
         ("affinity_presence_fade_points_per_hour", "6.625"),
         (
             "need_mood",
-            "{ high_level = 81.5, gain_hundredths_per_hour = 2, loss_hundredths_per_hour = 37 }",
+            "{ high_level = 81.5, gain_hundredths_per_hour = 2, loss_hundredths_per_hour = 37, very_high_level = 92.5, very_high_gain_hundredths_per_hour = 5, balance_half_life_minutes = 679 }",
         ),
         ("go_to_work_window_ticks", "97"),
         ("career_input_history_weeks", "321"),
@@ -2137,6 +2169,9 @@ mod tests {
         assert_eq!(parsed.need_mood.high_level, 81.5);
         assert_eq!(parsed.need_mood.high_gain_units, 2);
         assert_eq!(parsed.need_mood.empty_loss_units, 37);
+        assert_eq!(parsed.need_mood.very_high_level, 92.5);
+        assert_eq!(parsed.need_mood.very_high_gain_units, 5);
+        assert_eq!(parsed.need_mood.balance_half_life_minutes, 679);
         assert_eq!(parsed.go_to_work_window_ticks, 97);
         assert_eq!(parsed.career_input_history_weeks, 321);
         assert_eq!(parsed.admin_skip_max_hours, 169);

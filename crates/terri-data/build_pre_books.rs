@@ -259,8 +259,16 @@ pub fn compile(root: &Path) -> pack::ContentPack {
         ),
         ("bills", shipped_bills_without_usage()),
         (
+            "company_mood",
+            toml::Value::try_from(pack::CompanyMoodTuning::HISTORICAL).unwrap(),
+        ),
+        (
+            "hobby_mood",
+            toml::Value::try_from(pack::HobbyMoodTuning::HISTORICAL).unwrap(),
+        ),
+        (
             "need_mood",
-            toml::Value::try_from(pack::NeedMoodTuning::HISTORICAL).unwrap(),
+            toml::Value::try_from(schema::NeedMoodTuningDef::default()).unwrap(),
         ),
         // Issue 315: the fill limit a pack published before it rebuilds with.
         ("need_fill_max_ticks", toml::Value::Integer(240)),

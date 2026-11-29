@@ -142,9 +142,8 @@ fn the_hash_is_unchanged_while_everyone_holds_the_standard_shift() {
 /// chores for Sims without a job, the active hobby lift and the removed wait
 /// for an unreachable seat (see [`STANDARD_ONLY_HASH`]) moved it from
 /// 13043348246484619481, and no tree before issue 359 produced the new value.
-/// Issue 371 moved it from 14572578620981545019. Sit on the study desk chair
-/// is reachable from an open side, so Monday morning's choices differ. Measured
-/// in a debug build from the failing assertion.
+/// Higher need mood gains and fading move this pin from 14572578620981545019
+/// with topic memory removed.
 #[test]
 fn the_standard_only_hash_without_topic_memory() {
     let mut sim = Sim::new_from_shipped_lot();
@@ -155,7 +154,7 @@ fn the_standard_only_hash_without_topic_memory() {
     for _ in 0..600 {
         sim.tick();
     }
-    assert_eq!(sim.world_hash(), 17862917905366479971);
+    assert_eq!(sim.world_hash(), 12894667997858068098);
 }
 /// Computed at fead3700b, before the shift section of the hash existed, as
 /// 6850362082045180278. Issue 339 moved it on purpose: Tim now shelves his
@@ -185,11 +184,9 @@ fn the_standard_only_hash_without_topic_memory() {
 /// walkable, so its Sit was never admissible, yet it used to add a waiting
 /// row to choices; without that row the first tick's choices differ, so a
 /// lift is fading at tick 600. The careers encoding check still holds.
-/// Issue 371 moved it from 18368880661169495683. Sit on that chair is now
-/// reachable from an open study side, so the choices through tick 600 differ
-/// and a different lift is fading. The careers encoding check still holds.
-/// Measured in a debug build from the failing assertion.
-const STANDARD_ONLY_HASH: u64 = 9949722349598790461;
+/// Higher need mood gains and fading move the pin from 18368880661169495683.
+/// The careers block still matches the pre-shift checksum above.
+const STANDARD_ONLY_HASH: u64 = 18367267315573449020;
 
 /// [WS-determinism] item 3: the hash sees a chosen shift, a drawn one, and
 /// which shift a person holds.
