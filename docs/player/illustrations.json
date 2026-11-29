@@ -13,8 +13,8 @@
     },
     "sim-needs": {
       "title": "Needs and overview",
-      "desktop": "images/guide/sim-needs-desktop.png",
-      "mobile": "images/guide/sim-needs-mobile.png"
+      "desktop": "images/guide/illness-overview-desktop.png",
+      "mobile": "images/guide/illness-overview-mobile.png"
     },
     "sim-personality": {
       "title": "Personality",
@@ -138,8 +138,8 @@
     },
     "options": {
       "title": "Options",
-      "desktop": "images/debug-report-options-desktop.png",
-      "mobile": "images/debug-report-options-mobile.png"
+      "desktop": "images/guide/illness-options-desktop.png",
+      "mobile": "images/guide/illness-options-mobile.png"
     },
     "load-confirm": {
       "title": "Load game confirmation",
@@ -229,8 +229,8 @@
     },
     "household": {
       "title": "Household dock",
-      "desktop": "images/guide/household-desktop.png",
-      "mobile": "images/guide/household-mobile.png"
+      "desktop": "images/guide/illness-household-desktop.png",
+      "mobile": "images/guide/illness-household-mobile.png"
     },
     "startup-report-sharing": {
       "title": "Sending a startup report",
@@ -291,6 +291,16 @@
       "title": "Save from any Edit housemate tab",
       "desktop": "images/guide/edit-housemate-save-desktop.png",
       "mobile": "images/guide/edit-housemate-save-mobile.png"
+    },
+    "household-warnings": {
+      "title": "Death warning box",
+      "desktop": "images/guide/illness-household-warnings-desktop.png",
+      "mobile": "images/guide/illness-household-warnings-mobile.png"
+    },
+    "log-illness": {
+      "title": "Illness in the Log",
+      "desktop": "images/guide/illness-log-desktop.png",
+      "mobile": "images/guide/illness-log-mobile.png"
     }
   },
   "crops": [
