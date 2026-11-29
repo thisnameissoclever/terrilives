@@ -85,36 +85,102 @@ fn public_save_bytes_keep_a_corner_walkers_incoming_direction() {
     assert_eq!(facing_of(&loaded, person), facing::POSITIVE_Y);
 }
 
-#[test]
-fn a_walk_step_that_matches_the_saved_position_does_not_load() {
+fn corner_walker_bytes() -> (SimHandle, u32, Vec<u8>) {
     let mut source = SimHandle::new(16, 16);
-    source.sim.world_mut().spawn((
-        Agent,
-        Position { x: 2.0, y: 2.0 },
-        Needs::all_at(NEED_MAX),
-        Path {
-            steps: vec![(3, 2), (3, 3)],
-            cursor: 0,
-        },
-    ));
+    let agent = source
+        .sim
+        .world_mut()
+        .spawn((
+            Agent,
+            Position { x: 2.0, y: 2.0 },
+            Needs::all_at(NEED_MAX),
+            Path {
+                steps: vec![(3, 2), (3, 3)],
+                cursor: 0,
+            },
+        ))
+        .id();
     source.sim.sync_render_buffer();
     for _ in 0..4 {
         source.tick();
     }
     let bytes = source.save_bytes();
-    let (mut snapshot, tail) =
+    (source, agent.index_u32(), bytes)
+}
+
+fn decode(bytes: &[u8]) -> terri_core::SaveSnapshotV36 {
+    let (snapshot, tail) =
         postcard::take_from_bytes::<terri_core::SaveSnapshotV36>(&bytes[SAVE_HEADER_BYTES..])
             .unwrap();
     assert!(tail.is_empty());
-    snapshot.walk_steps[0].x = 3.0;
-    snapshot.walk_steps[0].y = 2.0;
-    let mut bad = SAVE_MAGIC.to_vec();
-    bad.extend(SAVE_SCHEMA_VERSION.to_le_bytes());
-    bad.extend(postcard::to_allocvec(&snapshot).unwrap());
+    snapshot
+}
+
+fn encode(snapshot: &terri_core::SaveSnapshotV36) -> Vec<u8> {
+    let mut bytes = SAVE_MAGIC.to_vec();
+    bytes.extend(SAVE_SCHEMA_VERSION.to_le_bytes());
+    bytes.extend(postcard::to_allocvec(snapshot).unwrap());
+    bytes
+}
+
+#[test]
+fn a_walk_step_row_that_does_not_fit_the_world_is_dropped_on_load() {
+    let (source, person, bytes) = corner_walker_bytes();
+    let saved = decode(&bytes);
+    assert_eq!(saved.walk_steps.len(), 1);
+    assert_eq!(saved.walk_steps[0].person, person);
+
+    // A row on the walker's shown position, and a row naming somebody who
+    // is not a living agent. Each is presentation only, so the save loads
+    // and the walker simply has no stored step.
+    let mut coincident = saved.clone();
+    coincident.walk_steps[0].x = 3.0;
+    coincident.walk_steps[0].y = 2.0;
+    let mut missing = saved.clone();
+    missing.walk_steps[0].person = 999_999;
+    for snapshot in [coincident, missing] {
+        let mut target = SimHandle::new(1, 1);
+        assert!(target.load_bytes(&encode(&snapshot)));
+        assert_eq!(target.world_hash(), source.world_hash());
+        let resaved = decode(&target.save_bytes());
+        assert_eq!(resaved.previous, saved.previous);
+        assert!(resaved.walk_steps.is_empty());
+        assert_eq!(facing_of(&target, person), facing::POSITIVE_Y);
+    }
+
+    // A bad row beside a good one drops only the bad row.
+    let mut extra = saved.clone();
+    extra.walk_steps.push(terri_core::SavedWalkStep {
+        person: 999_999,
+        x: 0.0,
+        y: 0.0,
+    });
+    let mut target = SimHandle::new(1, 1);
+    assert!(target.load_bytes(&encode(&extra)));
+    assert_eq!(decode(&target.save_bytes()).walk_steps, saved.walk_steps);
+    assert_eq!(facing_of(&target, person), facing::POSITIVE_X);
+}
+
+#[test]
+fn malformed_walk_step_rows_refuse_the_save_and_leave_the_game_unchanged() {
+    let (_, _, bytes) = corner_walker_bytes();
+    let saved = decode(&bytes);
+    let step = saved.walk_steps[0];
+
+    let mut repeated = saved.clone();
+    repeated.walk_steps.push(step);
+    let mut not_finite = saved.clone();
+    not_finite.walk_steps[0].x = f32::NAN;
+    let mut infinite = saved.clone();
+    infinite.walk_steps[0].y = f32::INFINITY;
 
     let mut target = SimHandle::new(16, 16);
-    let before = target.world_hash();
-    assert!(!target.load_bytes(&bad));
-    assert_eq!(target.world_hash(), before);
+    let before = target.save_bytes();
+    let hash = target.world_hash();
+    for snapshot in [repeated, not_finite, infinite] {
+        assert!(!target.load_bytes(&encode(&snapshot)));
+        assert_eq!(target.world_hash(), hash);
+        assert_eq!(target.save_bytes(), before);
+    }
     assert!(target.load_bytes(&bytes));
 }

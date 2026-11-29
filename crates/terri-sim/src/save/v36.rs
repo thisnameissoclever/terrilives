@@ -36,27 +36,32 @@ fn validate_shape(rows: &[SavedWalkStep]) -> Result<(), SaveError> {
     Ok(())
 }
 
-fn validate_live(world: &World, rows: &[SavedWalkStep]) -> Result<(), SaveError> {
+/// The rows that still fit the restored world.
+///
+/// A walk step is presentation only, so a row that names somebody who is not
+/// a living agent, or that sits exactly on the walker's shown position, is
+/// dropped instead of refusing the save. That walker then has no stored step
+/// and faces the next path leg, as after a load of an older save. Malformed
+/// rows are refused earlier by [`validate_shape`].
+fn live_rows(world: &World, rows: Vec<SavedWalkStep>) -> Vec<SavedWalkStep> {
     if rows.is_empty() {
-        return Ok(());
+        return rows;
     }
-    let mut query = world
-        .try_query::<(Entity, &Agent, &Position)>()
-        .ok_or(SaveError::InvalidEntityReference)?;
+    let Some(mut query) = world.try_query::<(Entity, &Agent, &Position)>() else {
+        return Vec::new();
+    };
     let agents: BTreeMap<u32, (Entity, Position)> = query
         .iter(world)
         .map(|(entity, _, position)| (entity.index_u32(), (entity, *position)))
         .collect();
-    for step in rows {
-        let Some((entity, position)) = agents.get(&step.person) else {
-            return Err(SaveError::InvalidEntityReference);
-        };
-        let shown = portals::crossing_position(world, *entity, *position);
-        if step.x == shown.x && step.y == shown.y {
-            return Err(SaveError::InvalidValue);
-        }
-    }
-    Ok(())
+    rows.into_iter()
+        .filter(|step| {
+            agents.get(&step.person).is_some_and(|(entity, position)| {
+                let shown = portals::crossing_position(world, *entity, *position);
+                step.x != shown.x || step.y != shown.y
+            })
+        })
+        .collect()
 }
 
 pub(crate) fn restore(
@@ -70,10 +75,8 @@ pub(crate) fn restore(
     } = snapshot;
     validate_shape(&walk_steps)?;
     let mut candidate = v35::restore(previous, content, carried)?;
-    validate_live(&candidate.world, &walk_steps)?;
-    candidate
-        .world
-        .insert_resource(WalkSteps { rows: walk_steps });
+    let rows = live_rows(&candidate.world, walk_steps);
+    candidate.world.insert_resource(WalkSteps { rows });
     // The load that adopts this sim syncs again. Syncing here leaves a
     // candidate that is already facing along the saved step.
     candidate.sync_render_buffer_after_commands();
@@ -136,17 +139,49 @@ mod tests {
         );
         rejects(descending);
 
+        let mut not_finite = snapshot.clone();
+        not_finite.walk_steps[0].x = f32::NAN;
+        rejects(not_finite);
+
         let mut infinite = snapshot.clone();
-        infinite.walk_steps[0].x = f32::NAN;
+        infinite.walk_steps[0].y = f32::INFINITY;
         rejects(infinite);
+    }
+
+    /// Loads `snapshot` into a fresh game and returns the stored rows.
+    fn loaded_rows(snapshot: &SaveSnapshotV36, hash: u64) -> Vec<SavedWalkStep> {
+        let mut target = Sim::new_with_lot(1, 1);
+        target
+            .load_snapshot_v36(snapshot.clone())
+            .expect("a walk step that does not fit is dropped, not refused");
+        assert_eq!(target.world_hash(), hash);
+        let loaded = target.save_snapshot_v36();
+        assert_eq!(loaded.previous, snapshot.previous);
+        loaded.walk_steps
+    }
+
+    #[test]
+    fn walk_steps_that_do_not_fit_the_world_are_dropped_on_load() {
+        let (live, snapshot) = corner_snapshot();
+        let hash = live.world_hash();
+        assert_eq!(loaded_rows(&snapshot, hash), snapshot.walk_steps);
 
         let mut missing = snapshot.clone();
         missing.walk_steps[0].person = 999_999;
-        rejects(missing);
+        assert!(loaded_rows(&missing, hash).is_empty());
 
         let mut coincident = snapshot.clone();
         coincident.walk_steps[0].x = 3.0;
         coincident.walk_steps[0].y = 2.0;
-        rejects(coincident);
+        assert!(loaded_rows(&coincident, hash).is_empty());
+
+        // Only the row that does not fit goes.
+        let mut extra = snapshot.clone();
+        extra.walk_steps.push(SavedWalkStep {
+            person: 999_999,
+            x: 0.0,
+            y: 0.0,
+        });
+        assert_eq!(loaded_rows(&extra, hash), snapshot.walk_steps);
     }
 }
