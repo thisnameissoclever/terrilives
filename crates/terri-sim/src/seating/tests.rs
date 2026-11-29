@@ -1776,8 +1776,7 @@ fn read_a_book_on_the_shipped_study_desk_chair_uses_a_study_side() {
         .insert_resource(terri_core::Funds::from_dollars(1000));
     let pack = sim.world().resource::<Content>().0;
     let chair = shipped_model(&mut sim, "desk_chair");
-    let definition =
-        pack.object(sim.world().get::<terri_core::SmartObject>(chair).unwrap().0);
+    let definition = pack.object(sim.world().get::<terri_core::SmartObject>(chair).unwrap().0);
     assert_eq!(
         definition.metadata.as_ref().map(|m| m.type_id.as_str()),
         Some("office_chair")
