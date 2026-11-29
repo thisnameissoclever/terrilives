@@ -23,6 +23,7 @@ Housemates can catch colds and the flu, the warning that a housemate will die no
 - Sit and Read book now work on the office chair at the study desk. Before, neither action could start on that chair.
 - Housemates can now get onto an office chair you place from either side or from behind, not only the front.
 - If you save while a housemate is walking around a corner, they keep facing the way they were walking when you load the game.
-- On phones, the Log button hides while the Log is open, the Sim details tabs fit on one line, and Options scrolls and stops above the household panel.
+- On phones, the Log button hides while the Log is open, the Sim details tabs fit on one line, and Options scrolls and stops above the household panel. Sim details now opens below the controls at the top left, so it no longer covers Build, Options or Player guide.
+- The line under a housemate's name wraps between words, so "Ill", the warning and "Critical" stay readable next to a long activity.
 - Long checkbox labels in Options wrap under their own text, the sliders are evenly spaced, and a career time range stays on one line.
 - The Sim details close button lines up with the tabs, and its "Personality, habits, and bed" heading has its comma.
