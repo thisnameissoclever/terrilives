@@ -144,6 +144,8 @@ fn the_hash_is_unchanged_while_everyone_holds_the_standard_shift() {
 /// 13043348246484619481, and no tree before issue 359 produced the new value.
 /// Higher need mood gains and fading move this pin from 14572578620981545019
 /// with topic memory removed.
+/// The study desk chair's new side and back seat approaches then moved it from
+/// 12894667997858068098; measured in a debug build from the failing assertion.
 #[test]
 fn the_standard_only_hash_without_topic_memory() {
     let mut sim = Sim::new_from_shipped_lot();
@@ -154,7 +156,7 @@ fn the_standard_only_hash_without_topic_memory() {
     for _ in 0..600 {
         sim.tick();
     }
-    assert_eq!(sim.world_hash(), 12894667997858068098);
+    assert_eq!(sim.world_hash(), 17769801976932232805);
 }
 /// Computed at fead3700b, before the shift section of the hash existed, as
 /// 6850362082045180278. Issue 339 moved it on purpose: Tim now shelves his
@@ -180,13 +182,15 @@ fn the_standard_only_hash_without_topic_memory() {
 /// chores for Sims without a job and the active hobby lift change Monday
 /// morning's choices (that change alone gives 15994824286922952861), and
 /// autonomy no longer scores a wait for a seat it cannot reach. The shipped desk
-/// chair's one seat approach is across the study wall, so its Sit was never
-/// admissible, yet it used to add a waiting row to choices; without that
-/// row the first tick's choices differ, so a
+/// chair's one seat approach was the desk tile in front of it, which is not
+/// walkable, so its Sit was never admissible, yet it used to add a waiting
+/// row to choices; without that row the first tick's choices differ, so a
 /// lift is fading at tick 600. The careers encoding check still holds.
 /// Higher need mood gains and fading move the pin from 18368880661169495683.
 /// The careers block still matches the pre-shift checksum above.
-const STANDARD_ONLY_HASH: u64 = 18367267315573449020;
+/// The study desk chair's new side and back seat approaches then moved it from
+/// 18367267315573449020; measured in a debug build from the failing assertion.
+const STANDARD_ONLY_HASH: u64 = 2950070645233148523;
 
 /// [WS-determinism] item 3: the hash sees a chosen shift, a drawn one, and
 /// which shift a person holds.

@@ -86,10 +86,11 @@ fn making_a_feeling_neutral_while_paused_clears_its_lingering_comfort() {
     let ids = people(&mut sim);
     let (from, to) = (ids[0], ids[1]);
     let (subject, companion) = (entity_of(&sim, from), entity_of(&sim, to));
-    sim.world_mut()
-        .get_mut::<Relationships>(subject)
-        .unwrap()
-        .set(terri_core::SimId(to), 1.0);
+    // A shipped household member holds no feelings at the start, so the
+    // feeling is inserted as the company tests do.
+    let mut feelings = Relationships::default();
+    feelings.set(terri_core::SimId(to), 1.0);
+    sim.world_mut().entity_mut(subject).insert(feelings);
     let subject_position = *sim.world().get::<Position>(subject).unwrap();
     let original_position = *sim.world().get::<Position>(companion).unwrap();
     *sim.world_mut().get_mut::<Position>(companion).unwrap() = subject_position;

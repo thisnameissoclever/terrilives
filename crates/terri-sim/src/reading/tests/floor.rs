@@ -549,18 +549,25 @@ fn a_save_mid_walk_and_mid_return_continues_identically() {
     }
 }
 
-/// The traced case (`docs/specs/2026-11-19-late-book-returns-verification.md`):
-/// in the shipped household at world seed 11 Casey is reading across the
-/// house when her shift starts at tick 9960, walks the book back for an hour
-/// and, before this change, left 66 minutes late. She now leaves on the
-/// start plus the limit with the book on the floor, and a housemate shelves
-/// it. Manual, like the other long shipped-household runs: about ten
-/// thousand ticks. Run with `--release --ignored`.
+/// This test was written for the case traced in
+/// `docs/specs/2026-11-19-late-book-returns-verification.md`: in the shipped
+/// household at world seed 11, Casey was reading across the house when her
+/// shift started at tick 9960, walked the book back for an hour and, before
+/// the book return cap, left 66 minutes late.
+///
+/// Main's mood changes and then the study desk chair's new seat approaches
+/// moved the household, so seed 11 no longer has Casey carrying a book back
+/// at a shift start. Of seeds 0 to 39, seed 12 is the first where she is, at
+/// her start at tick 7080. She leaves at 7140, the start plus the limit, with
+/// the book on the floor, and a housemate shelves it at tick 7198. On this
+/// tree, with the cap forced false, seed 12 fails because she leaves at 7141
+/// instead. Manual, like the other long shipped-household runs: about 7,200
+/// ticks, five game days. Run with `--release --ignored`.
 #[test]
-#[ignore = "manual check: about a game week; run with --release and --ignored"]
-fn seed_11_casey_leaves_at_the_limit_and_her_book_is_shelved() {
-    const CASEY_START: u64 = 9960;
-    let mut sim = Sim::new_from_shipped_lot_with_seed(11);
+#[ignore = "manual check: about five game days; run with --release and --ignored"]
+fn seed_12_casey_leaves_at_the_limit_and_her_book_is_shelved() {
+    const CASEY_START: u64 = 7080;
+    let mut sim = Sim::new_from_shipped_lot_with_seed(12);
     let casey = sim
         .world_mut()
         .query::<(Entity, &SimName)>()
