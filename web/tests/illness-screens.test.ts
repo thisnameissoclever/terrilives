@@ -361,9 +361,18 @@ describe('the page', () => {
     expect(css).toMatch(/#household-roster-members \.household-member\[data-death-warning='true'\] \{[^}]*border-color: var\(--hud-danger\)/);
     expect(css).toContain('#sim-dock > #dock-alert {');
     expect(css).toContain('bottom: calc(100% + 13px);');
-    // A long activity ends in an ellipsis on a desktop and wraps between words on a phone.
-    expect(css).toMatch(/#sim-dock #dock-activity \{ flex: 0 1 auto; min-width: min-content; white-space: normal;/);
-    expect(css).not.toMatch(/^#dock-activity \{ flex: none; \}/m);
+  });
+
+  it('lays the statuses out so none shrinks into a narrow column and no bar starts a line', () => {
+    // Desktop: a wrapping row whose items keep their words together, with each bar drawn in the gap and clipped at the row's edge.
+    expect(css).toMatch(/#sim-dock \.dock-activity-line \{ display: flex; flex-wrap: wrap;[^}]*overflow-x: clip;/);
+    expect(css).toMatch(/#sim-dock #dock-critical \{ position: relative; flex: 0 1 auto; min-width: min-content; \}/);
+    expect(css).toMatch(/#dock-critical:not\(:empty\)::before \{\s*content: '\|';\s*position: absolute;\s*left: -7px;/);
+    // Phone: one inline run; the activity is plain text in it and each bar ends the text before it.
+    expect(css).toMatch(/#sim-dock \.dock-activity-line \{ display: block; flex: 1 1 auto; \}/);
+    expect(css).toMatch(/#sim-dock #dock-activity \{ display: contents;/);
+    expect(css).toContain("content: '"+'\\'+"a0| ';");
+    expect(css).not.toContain('text-indent: -');
   });
 
   it('keeps the phone Sim details sheet below the measured controls at the top left', () => {

@@ -221,17 +221,6 @@
   #sim-sheet-header nav { flex-wrap: nowrap; }
   #sim-sheet-close { margin-left: auto; }
 }
-/* Household panel: while the selected housemate is ill, an illness status
-   follows the activity, before any critical status, in the same style as the
-   shipped "Critical: Hunger" (a muted "|", 11-pixel text, one line that ends
-   in an ellipsis when it runs out of room), in the thermometer's amber, with
-   a small thermometer before the text. It never shrinks (it is at most
-   "Ill: cold", about 55 pixels); when the line runs out of room, the critical
-   status wraps instead (see below). */
-#dock-illness { flex: none; color: #f0c36b; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#dock-illness::before { content: '|'; color: var(--hud-muted); margin-right: 6px; }
-#dock-illness .dock-illness-mark { display: inline-block; width: 6.9px; height: 11px; margin-right: 3px; vertical-align: -1px; color: #f0c36b; }
-
 /* Household warning box: a close button at its top right, in the box's own
    colours. 32 pixels square with a mouse and 44 with touch. The first line
    leaves room for it so text never runs under it. */
@@ -260,40 +249,84 @@
   #dock-alert .dock-alert-close:hover { background: #4c3537; }
 }
 #dock-alert .dock-alert-close:focus-visible { outline: 2px solid var(--need-fill); outline-offset: -2px; }
-/* Household panel, the activity line: a word never breaks. The illness
-   status keeps its full width, and the critical status wraps between words
-   onto further lines, because hiding a critical need is worse than a taller
-   panel. Its minimum width is its longest word, so a word never breaks;
-   with wrapping on, the shipped ellipsis never applies. On a desktop the
-   line has its own row under the name, and a long activity still ends in
-   its shipped ellipsis (its tooltip has the full text), so it never runs
-   under the Edit button. On a phone the name and the line share a row while
-   they fit; when they do not, the whole line moves to its own row under the
-   name, at the panel's full width (a wrapping row, not a grid, so the move
-   needs no measuring). A very long activity wraps between words there, like
-   the critical status, and its minimum width is its longest word. */
-#sim-dock #dock-critical { flex: 0 1 auto; min-width: min-content; white-space: normal; overflow-wrap: normal; }
-/* Further lines start under "Critical", not under the "|": a hanging
-   indent as wide as the bar and its 6-pixel margin (2.63 + 6 pixels at
-   11 pixels). The first line starts where it always did. */
-#sim-dock #dock-critical { padding-left: 8.63px; text-indent: -8.63px; }
+/* Household panel, the status line: the activity and the illness, danger and
+   critical statuses. A status never shrinks into a narrow column: it keeps
+   its words together and wraps between words across the whole line, and a
+   "|" never starts a line. The statuses take the same 11-pixel text as the shipped
+   "Critical: Hunger". Desktop and phone lay the line out differently, below. */
+.dock-activity-line { min-width: 0; }
+#sim-dock #dock-illness, #sim-dock #dock-danger, #sim-dock #dock-critical {
+  font-size: 11px;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: normal;
+  text-indent: 0;
+  padding: 0;
+}
+/* The shipped bar before the critical status gives way to the bars below. */
+#sim-dock #dock-critical:not(:empty)::before { content: none; margin: 0; }
+
+/* Household panel, the status line on a desktop: a wrapping row. The
+   activity is the first item and ends in its shipped ellipsis (its tooltip
+   has the full text) when it fills the row, and the statuses then follow on
+   the next row; a short activity leaves room for them beside it. Each status
+   is an item that keeps its own words together until it is wider than the
+   row, and then wraps between words. A status draws its "|" in the 12-pixel
+   gap before it, and the row clips what lies left of its own edge, so a
+   status that starts a row has no bar. The clip keeps 4 pixels so the
+   activity's focus ring shows. */
+@media (min-width: 601px) and (min-height: 481px) {
+  #sim-dock .dock-activity-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; overflow-x: clip; overflow-clip-margin: 4px; }
+  #sim-dock #dock-activity { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+  #sim-dock #dock-illness, #sim-dock #dock-danger, #sim-dock #dock-critical { position: relative; flex: 0 1 auto; min-width: min-content; }
+  #sim-dock #dock-illness::before, #sim-dock #dock-danger::before, #sim-dock #dock-critical:not(:empty)::before {
+    content: '|';
+    position: absolute;
+    left: -7px;
+    color: var(--hud-muted);
+  }
+}
+
+/* Household panel, the status line on a phone: one run of text that wraps
+   between words. The name and the line share a row while they fit; when they
+   do not, the whole line moves to its own row under the name, at the panel's
+   full width (a wrapping row, not a grid, so the move needs no measuring).
+   The activity becomes plain text in the run (display: contents), so a long
+   activity wraps between words and the statuses follow its last word. It
+   stays a button for the keyboard and a screen reader, but a phone never
+   clips it, so it needs no tooltip and no focus stop, and a keyboard focus
+   outlines the whole run. Each "|" ends the text before it, after a
+   no-break space, so it never starts a line. */
 @media (max-width: 600px), (max-height: 480px) {
   #sim-dock #sim-identity { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
   #sim-dock #needs-caption { flex: 0 1 auto; min-width: 0; }
-  #sim-dock .dock-activity-line { flex: 1 1 auto; }
-  #sim-dock #dock-activity { flex: 0 1 auto; min-width: min-content; white-space: normal; overflow: visible; overflow-wrap: normal; }
+  #sim-dock .dock-activity-line { display: block; flex: 1 1 auto; }
+  #sim-dock #dock-activity { display: contents; white-space: normal; overflow-wrap: normal; }
+  #sim-dock .dock-activity-line:has(> #dock-activity:focus-visible) { outline: 2px solid var(--need-fill); outline-offset: 2px; border-radius: 2px; }
+  #sim-dock #dock-activity:is(:has(~ #dock-illness:not([hidden])), :has(~ #dock-danger:not([hidden])), :has(~ #dock-critical:not(:empty)))::after,
+  #sim-dock #dock-illness:not([hidden]):is(:has(~ #dock-danger:not([hidden])), :has(~ #dock-critical:not(:empty)))::after,
+  #sim-dock #dock-danger:not([hidden]):has(~ #dock-critical:not(:empty))::after {
+    content: '\a0| ';
+    color: var(--hud-muted);
+  }
 }
+
+/* Household panel: while the selected housemate is ill, an illness status
+   follows the activity, before any critical status, in the thermometer's
+   amber, with a small thermometer before the text. */
+#dock-illness { color: #f0c36b; }
+#dock-illness .dock-illness-mark { display: inline-block; width: 6.9px; height: 11px; margin-right: 3px; vertical-align: -1px; color: #f0c36b; }
+
 /* Household panel: while the selected housemate is in danger and the
    warning box is closed, a danger status follows any illness status: the
    warning triangle, then "Will die if hunger stays empty", in the warning
    red. While the box is open it is hidden, since the box says the same
    thing right above it. Open or closed, "Critical:" leaves out the empty
    need, since the box or this status names it, and disappears when no other
-   need is critical. Like the illness status it never
-   shrinks or wraps; only the critical status after it can wrap. */
-#dock-danger { flex: none; color: var(--hud-danger); font-size: 11px; white-space: nowrap; }
-#dock-danger::before { content: '|'; color: var(--hud-muted); margin-right: 6px; }
+   need is critical. */
+#dock-danger { color: var(--hud-danger); }
 #dock-danger .dock-danger-mark { display: inline-block; width: 11px; height: 11px; margin-right: 3px; vertical-align: -1px; color: var(--hud-danger); }
+
 /* Phone household panel: the roster buttons sat 5 pixels below the mood and
    life satisfaction bars, against 8 to 9 pixels between the panel's other
    rows (name to buttons, buttons to the Mood label). A 6-pixel margin above
