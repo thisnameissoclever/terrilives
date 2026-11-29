@@ -11530,9 +11530,14 @@ mod social_boundary_regressions {
         assert!(source.enqueue_command(&[5, 2, 0, 0]));
         assert!(source.enqueue_command(&[6, 3, 2, 0]));
         // A casual chat is cancelled once its recipient is asleep, and the
-        // recipient here reaches the bed and falls asleep on tick 16. Check
-        // admission after one tick, as the web twin does.
+        // recipient here reaches the bed and is asleep after the 17th tick.
+        // Check admission after one tick, as the web twin does, and that the
+        // talk still waits after the 16th, the last tick of the walk to bed.
         source.tick();
+        assert_eq!(source.queued_orders_of(3), 1);
+        for _ in 1..16 {
+            source.tick();
+        }
         assert_eq!(source.queued_orders_of(3), 1);
     }
 }

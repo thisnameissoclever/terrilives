@@ -84,7 +84,7 @@ fn memories_cross_the_boundary_through_a_save() {
     let saved = decode_current(&bytes);
     assert!(
         !saved.topic_memory.is_empty(),
-        "two days of chats leave memories"
+        "three days of chats leave memories"
     );
     let mut reloaded = SimHandle::from_lot();
     assert!(reloaded.load_bytes(&bytes));
