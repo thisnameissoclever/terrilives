@@ -1,10 +1,16 @@
 import { createMoodHelp } from './mood-help.js';
+import { illnessRow, simulationMoodRow } from './household-words.js';
 import { setTextIfChanged } from './set-text-if-changed.js';
+import type { IllnessStatus } from '../bridge.js';
 
 export interface MoodPanelSource {
   selectedIndex(): number | null;
   moodSnapshotOf(entity: number): Float32Array;
   moodSummaryOf(entity: number): string[];
+  /** The selected housemate's illness, or null when they are well (issue 380). */
+  illnessOf?(entity: number): IllnessStatus | null;
+  /** The kind label of the housemate's illness, such as "Cold", or '' when they are well. */
+  illnessLabelOf?(entity: number): string;
 }
 
 export type MoodTone = 'negative' | 'neutral' | 'positive';
@@ -101,6 +107,8 @@ export function moodPanelState(source: MoodPanelSource, selected = source.select
     return { kind: 'unavailable' };
   }
   const summaries = Array.from(source.moodSummaryOf(selected));
+  const illness = source.illnessOf?.(selected) ?? null;
+  const illnessLabel = illness === null ? '' : source.illnessLabelOf?.(selected) ?? '';
 
   if (scores.length !== summaries.length) {
     return { kind: 'unavailable' };
@@ -112,6 +120,12 @@ export function moodPanelState(source: MoodPanelSource, selected = source.select
       return { kind: 'unavailable' };
     }
     labels.push(summary.trim());
+  }
+  // The simulation's row for the ill housemate says only "Has a cold". The
+  // Overview says how far along it is: "Cold, day 3, at its worst".
+  if (illness !== null && illnessLabel !== '') {
+    const row = labels.indexOf(simulationMoodRow(illnessLabel), 1);
+    if (row > 0) labels[row] = illnessRow(illnessLabel, illness.daysSoFar, illness.stage);
   }
 
   if (scores.some((score) => !Number.isFinite(score))) {
