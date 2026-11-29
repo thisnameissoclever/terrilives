@@ -317,7 +317,10 @@ fn the_shipped_household_hash_and_draws_through_thursday() {
 /// Higher need mood gains and fading change the balance in the world hash,
 /// moving it from 6355534044410395913. The seven career draws, two shift
 /// draws, and each person's job and held shift still match.
-const SHIPPED_THURSDAY: (u64, u64, u64) = (3273814965864314832, 7, 2);
+/// The study desk chair's new side and back seat approaches then moved the hash
+/// from 3273814965864314832; draws, jobs and shifts are unchanged. Measured in
+/// a debug build from the failing assertion.
+const SHIPPED_THURSDAY: (u64, u64, u64) = (6247834648342030042, 7, 2);
 const SHIPPED_THURSDAY_JOBS: [(u32, Option<&str>, Option<&str>); 3] = [
     (0, Some("office_job"), Some("standard")),
     (1, Some("kitchen_porter"), Some("standard")),

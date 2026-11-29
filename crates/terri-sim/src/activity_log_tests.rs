@@ -537,7 +537,10 @@ fn assert_log_never_changes_the_world(days: usize) -> (Vec<u64>, Vec<LogRecord>)
 /// Higher need mood gains change the fold from 0x102e_e8bc_9a92_2172. The
 /// hashed balance moves on the first tick, and fading changes later balances.
 /// Both logging modes and the run with the work settings off still agree.
-const TWO_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x3d5e_8842_c5c1_4ae3;
+/// The study desk chair's new side and back seat approaches then moved it from
+/// 0x3d5e_8842_c5c1_4ae3, because Sit there can start and the household's
+/// choices change; measured in a debug build from the failing assertion.
+const TWO_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0xb9e7_db98_51c9_82f6;
 
 /// The same fold over twenty game days, measured the same way. Main at
 /// 6d92fc561 measured 0x8381_918c_1bdb_58be; issue 296 moved it for the
@@ -594,7 +597,10 @@ const TWO_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x3d5e_8842_c5c1_4ae3;
 /// modes over all 28,800 ticks, with no divergence.
 /// Higher need mood gains and fading move the fold from 0x3fd1_46a7_2310_ce6a.
 /// Both logging modes still agree on every tick and the final random state.
-const TWENTY_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x011b_f1a7_91d5_79f3;
+/// The study desk chair's new side and back seat approaches then moved it from
+/// 0x011b_f1a7_91d5_79f3, for the reason given for the two-day fold; measured
+/// in a release build from the failing assertion.
+const TWENTY_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0xcd63_3ce7_556f_e66e;
 
 /// Issue 309: the two-day fold with the log off, the work lateness limit at
 /// 0 and the work Bladder relief at 0 is the shipped two-day value above
@@ -635,7 +641,10 @@ fn the_twenty_day_fold_without_the_work_knobs_is_unchanged() {
     // The November 25 needs, hobby and availability changes moved the
     // work-knobs-off run too.
     // Higher need mood gains and fading move it again from 0x120f_6ae8_e6fe_bc55.
-    assert_eq!(fold_without_the_work_knobs(20), 0x9a0a_3c9b_8e8d_3a26);
+    // The study desk chair's new side and back seat approaches then moved it
+    // from 0x9a0a_3c9b_8e8d_3a26; measured in a release build from the
+    // failing assertion.
+    assert_eq!(fold_without_the_work_knobs(20), 0xb140_dec7_fc68_93bf);
 }
 
 /// The fold of the shipped household's per-tick hashes over `days` game
