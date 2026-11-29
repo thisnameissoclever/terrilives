@@ -454,7 +454,7 @@ describe('illness lines', () => {
     });
     const text = (record: number[]) => lines(storeOf(record), D);
     expect(text(mood(23))).toEqual(['Casey: Mood fell 4.6 points to 9.2 (Okay)\nIllness: decreased over 700 game minutes.']);
-    expect(text(mood(24, BILL))).toEqual(["Casey: Mood fell 4.6 points to 9.2 (Okay)\nWorried about Bill's illness: decreased over 700 game minutes."]);
+    expect(text(mood(24, BILL))).toEqual(["Casey: Mood fell 4.6 points to 9.2 (Okay)\nWorried about Bill: decreased over 700 game minutes."]);
     expect(text(mood(24))).toEqual(['Casey: Mood fell 4.6 points to 9.2 (Okay)\nWorried about an ill housemate: decreased over 700 game minutes.']);
   });
 });

@@ -186,7 +186,7 @@ export function moodChange(actor: string, delta: number, result: number, cause: 
     13: 'Overdue bills', 14: 'Waiting', 15: 'Grief', 16: 'Condition', 17: 'Mess', 18: 'Bed assignment',
     19: 'Repetition', 20: 'Chores', 21: 'Disliked object use', 22: 'Enjoying a hobby',
     // The record names no kind for either, so the words stay general.
-    23: 'Illness', 24: other ? `Worried about ${other}'s illness` : 'Worried about an ill housemate',
+    23: 'Illness', 24: other ? `Worried about ${other}` : 'Worried about an ill housemate',
   };
   const label = labels[cause] ?? labels[0];
   const effect = causeDelta < 0 ? 'decreased' : 'increased';
