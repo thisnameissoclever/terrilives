@@ -141,14 +141,14 @@ fn buying_land_behind_the_house_keeps_an_active_pool_swim() {
     confirm(&mut sim);
 
     active.approach.0 += pack.tuning.land_strip_depth as i32;
-    let saved = sim.save_snapshot_v35();
+    let saved = sim.save_snapshot_v36();
     assert_eq!(
         saved.pools.iter().find(|row| row.actor == actor),
         Some(&active)
     );
     assert_eq!(saved.topic_memory, memories);
-    sim.load_snapshot_v35(saved.clone()).unwrap();
-    assert_eq!(sim.save_snapshot_v35(), saved);
+    sim.load_snapshot_v36(saved.clone()).unwrap();
+    assert_eq!(sim.save_snapshot_v36(), saved);
 }
 
 fn wall_refusal(
@@ -1366,6 +1366,96 @@ fn the_common_illness_setting_is_refused_in_build_mode() {
     );
     assert_eq!(save::v17::capture(&sim), before);
     assert!(sim.common_illness_enabled());
+}
+
+/// A shipped household with money to spend whose first housemate has a
+/// seven-day flu that began at tick 0.
+fn ill_household() -> (Sim, terri_core::SimId) {
+    let mut sim = Sim::new_from_shipped_lot();
+    sim.world_mut()
+        .insert_resource(terri_core::Funds::from_dollars(100_000));
+    let mut people: Vec<terri_core::SimId> = sim
+        .world_mut()
+        .query_filtered::<&terri_core::SimId, bevy_ecs::query::With<terri_core::Agent>>()
+        .iter(sim.world())
+        .copied()
+        .collect();
+    people.sort_unstable();
+    crate::illness::start(sim.world_mut(), people[0], 2, 0, 7);
+    sim.tick();
+    (sim, people[0])
+}
+
+fn illness_state(sim: &Sim) -> crate::illness::Illnesses {
+    sim.world().resource::<crate::illness::Illnesses>().clone()
+}
+
+/// [IL-tests] item 15 and [P15]: every path that rebuilds the world from a
+/// snapshot keeps the illness. Build Cancel and an admin edit taken back
+/// with Undo leave the world exactly as a world that never took the path;
+/// Build Confirm and an ordinary purchase change the lot but keep the
+/// illness, its severity and the setting.
+#[test]
+fn an_illness_survives_build_cancel_confirm_purchase_and_admin_undo() {
+    let (control, who) = ill_household();
+    assert!(crate::illness::view(control.world(), who).is_some());
+    let same_illness = |sim: &Sim, path: &str| {
+        assert_eq!(illness_state(sim), illness_state(&control), "{path}");
+        assert_eq!(
+            crate::illness::view(sim.world(), who),
+            crate::illness::view(control.world(), who),
+            "{path}"
+        );
+    };
+
+    let (mut cancelled, _) = ill_household();
+    cancelled.begin_build().unwrap();
+    pave(&mut cancelled, 4);
+    cancelled.cancel_build().unwrap();
+    same_illness(&cancelled, "Build Cancel");
+    assert_eq!(cancelled.world_hash(), control.world_hash(), "Build Cancel");
+
+    let (mut confirmed, _) = ill_household();
+    confirmed.begin_build().unwrap();
+    pave(&mut confirmed, 4);
+    confirm(&mut confirmed);
+    same_illness(&confirmed, "Build Confirm");
+
+    let (mut bought, _) = ill_household();
+    let pack = bought.world().resource::<Content>().0;
+    let definition = pack.find("pool_above_ground_3x4").unwrap();
+    issue(
+        &mut bought,
+        SimCommand::BuyObject {
+            definition: definition.0,
+            x: 4,
+            y: 12,
+            facing: terri_core::Facing::SouthEast,
+        },
+    );
+    assert!(
+        bought
+            .world()
+            .resource::<crate::placement::LotEditState>()
+            .last_purchase_result
+            .unwrap()
+            .object
+            .is_some(),
+        "the purchase went through"
+    );
+    same_illness(&bought, "ordinary purchase");
+
+    let (mut undone, _) = ill_household();
+    undone.begin_admin().unwrap();
+    undone
+        .admin_apply(terri_core::admin::AdminChange {
+            edits: vec![terri_core::admin::AdminEdit::SetFunds { cents: 123_456 }],
+        })
+        .expect("applies");
+    undone.admin_undo().expect("undoes");
+    undone.end_admin();
+    same_illness(&undone, "admin Undo");
+    assert_eq!(undone.world_hash(), control.world_hash(), "admin Undo");
 }
 
 #[test]

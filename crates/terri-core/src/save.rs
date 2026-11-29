@@ -13,7 +13,7 @@ pub const SAVE_MAGIC: [u8; 8] = *b"TERRISAV";
 /// The current payload schema. The prefix is decoded before postcard so an
 /// incompatible future payload is reported as incompatible, not merely corrupt.
 /// V34 is reserved for an unpublished WALK preview and has no public decoder.
-pub const SAVE_SCHEMA_VERSION: u16 = 35;
+pub const SAVE_SCHEMA_VERSION: u16 = 36;
 
 /// Frozen V5 envelope - [RC-save] in `docs/specs/2026-09-22-colourways.md`: the
 /// V4 envelope with each placed object's colourway appended, for the objects

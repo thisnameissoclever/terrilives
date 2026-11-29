@@ -2291,10 +2291,10 @@ mod editable_return_tests {
                 .iter(sim.world())
                 .any(|c| *c == Commuting::Inbound)
             {
-                let saved = sim.save_snapshot_v35();
+                let saved = sim.save_snapshot_v36();
                 let hash = sim.world_hash();
-                sim.load_snapshot_v35(saved.clone()).unwrap();
-                assert_eq!(sim.save_snapshot_v35(), saved);
+                sim.load_snapshot_v36(saved.clone()).unwrap();
+                assert_eq!(sim.save_snapshot_v36(), saved);
                 assert_eq!(sim.world_hash(), hash);
                 return;
             }

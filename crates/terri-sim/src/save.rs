@@ -176,6 +176,9 @@ pub(crate) mod v28;
 pub(crate) mod v31;
 pub(crate) mod v33;
 pub(crate) mod v35;
+pub(crate) mod v36;
+#[cfg(test)]
+mod v36_tests;
 #[cfg(test)]
 mod v3_tests;
 #[cfg(test)]

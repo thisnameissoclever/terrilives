@@ -64,10 +64,38 @@ impl Illnesses {
         self.rows.remove(&sim);
     }
 
+    /// Replaces the setting and every row with validated saved state.
+    pub(crate) fn install(world: &mut World, common_off: bool, rows: Vec<(SimId, Illness)>) {
+        world.insert_resource(Self {
+            common_off,
+            rows: rows.into_iter().collect(),
+        });
+    }
+
     pub(crate) fn class_enabled(&self, class: IllnessClass) -> bool {
         match class {
             IllnessClass::Common => !self.common_off,
         }
+    }
+}
+
+/// The illness block of the world hash: nothing while common illnesses
+/// are on and nobody is ill, so every older world hashes as it did.
+pub(crate) fn hash(world: &World, hash: &mut terri_core::FnvHasher) {
+    let Some(illnesses) = world.get_resource::<Illnesses>() else {
+        return;
+    };
+    if !illnesses.common_off && illnesses.rows.is_empty() {
+        return;
+    }
+    hash.write_bytes(b"illness-v1");
+    hash.write_u64(u64::from(illnesses.common_off));
+    hash.write_u64(illnesses.rows.len() as u64);
+    for (sim, illness) in &illnesses.rows {
+        hash.write_u64(u64::from(sim.0));
+        hash.write_u64(u64::from(illness.kind));
+        hash.write_u64(illness.start);
+        hash.write_u64(u64::from(illness.length_days));
     }
 }
 

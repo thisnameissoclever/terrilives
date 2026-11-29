@@ -234,6 +234,22 @@ describe('Import save', () => {
     expect(backend.saves).toHaveLength(1);
   });
 
+  it('makes version 36 current and still imports a version 35 save', async () => {
+    // Issue 380: version 36 adds illness. A version 35 save has none and
+    // still loads; the slot then receives the current version.
+    expect(CURRENT_SAVE_VERSION).toBe(36);
+    const backend = store(null);
+    const game = sim();
+    const controller = new PersistenceController(backend, game, status());
+    await controller.restoreAtStartup();
+    const file = saveBytes(35);
+
+    expect(controller.acceptImportFile(file)).toBe(true);
+    expect(await controller.importSave(file)).toBe(true);
+    expect(game.loaded).toEqual([file]);
+    expect(backend.saves).toEqual([saveBytes(36, [1, 2, 3])]);
+  });
+
   it('resumes saving after replacing a protected slot', async () => {
     const backend = store(saveBytes());
     const game = sim(false);

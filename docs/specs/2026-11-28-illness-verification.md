@@ -8,6 +8,7 @@ This record holds the measurements, mutation checks and changed pinned values fo
 1. [Task 3: the course, recovery and origin rolls](#task-3-the-course-recovery-and-origin-rolls)
 1. [Task 4: mood, worry and life satisfaction](#task-4-mood-worry-and-life-satisfaction)
 1. [Task 5: the common illness setting](#task-5-the-common-illness-setting)
+1. [Task 6: schema 36, the hash block, Build mode and Undo](#task-6-schema-36-the-hash-block-build-mode-and-undo)
 
 ## Measurement 1: the mood total before the limit
 
@@ -61,7 +62,7 @@ Each check applied one edit, ran one test filter, restored the original bytes an
 | The `SimId` sort deleted | `onsets_are_logged_in_sim_id_order_after_archetype_churn` | `left: [1, 0]`, `right: [0, 1]` |
 | The `forget` call deleted from `remove_person` | `a_housemate_who_dies_in_the_onset_minute_leaves_no_row` | The row was still present after the death. |
 
-The first run of the live-draw mutation passed, which exposed a weak test. The test compared the stream after a whole tick with a control world without kinds. Later systems in the minute draw a varying number of times, depending on the values they draw. With the extra draw, the ill world made one fewer draw later in the minute and ended at the same place in the sequence as the control. The test now first calls `illness::tick` on its own at the roll minute and requires the stream to be unchanged across it, then keeps the whole-tick comparison. The rerun failed as shown above.
+The first run of the live-draw mutation passed, which exposed a weak test. The test compared the stream after a whole tick with a control world without kinds. Later systems in the minute draw a varying number of times, depending on the values they draw. With the extra draw, the ill world ended the minute with exactly the control's generator state. That is consistent with one fewer draw later in the minute; the draws were not counted. The test now first calls `illness::tick` on its own at the roll minute and requires the stream to be unchanged across it, then keeps the whole-tick comparison. The rerun failed as shown above.
 
 Logs: `.local-build/illness/mutations-t3/` and `.local-build/illness/mutations-t3b/` (local, ignored).
 
@@ -109,3 +110,48 @@ The older-writer test reads Go to work's position from the schema 24 capture, be
 | The illness filter in `save/v24.rs` deleted | `older_writers_leave_a_queued_common_illness_setting_out` | The schema 24 capture differed with the settings waiting. |
 
 Both files were restored byte for byte, checked by SHA-256. Logs: `.local-build/illness/mutations-t5/` (local, ignored).
+
+## Task 6: schema 36, the hash block, Build mode and Undo
+
+Checked 2026-11-28 on the uncommitted Task 6 tree over commit `8e39f30cf`.
+
+| Command | Result |
+| --- | --- |
+| `save::v36_tests` inside the full `terri-sim` run | All 9 passed. |
+| `cargo test -j 2 -p terri-core` | 172 passed, exit 0. |
+| `cargo test -j 2 -p terri-sim` | 2576 passed, 1 failed, exit 101. The failure is `admin_relationship_tests::making_a_feeling_neutral_while_paused_clears_its_lingering_comfort`, which also fails on main. |
+| `cargo test -j 2 -p terri-wasm` | First run: 427 passed, 10 failed, exit 101. Nine failures were byte boundary tests that read the current save as schema 35 (Step 4, below). After the fix, the nine tests' modules passed: 40 passed, exit 0. The tenth, `social_boundary_regressions::front_talk_waits_for_healthy_recipient_bed_order`, also fails on main. |
+| `npm test -- --maxWorkers=1 tests/save-worker.test.ts tests/persistence-controller.test.ts tests/file-save-backend.test.ts tests/save-export-import.test.ts tests/bridge.test.ts` in `web/`, after `npm ci` and the wasm build | 410 passed in 5 files, exit 0. |
+
+**Continuation length.** `a_save_mid_illness_continues_identically_until_after_recovery` saves a 2-day cold 1 day and 60 minutes after onset, then compares the hash every minute until 2 days after recovery. The plan saved at onset plus 3 days; a 2-day course keeps the run within the two-day continuation the other save tests use while still crossing recovery.
+
+**Step 4: byte boundary tests.** These tests cut or decode the current save at a field boundary, so each moved by one `previous` or gained the illness fields:
+
+1. `company_mood_boundary_tests::company_fade_round_trips_and_replays_each_remaining_minute`: the current header is 36.
+1. `hobby_mood_boundary_tests::{v31_payload_loads_with_empty_hobby_mood_and_rejects_a_hobby_tail, private_v32_keeps_accumulated_hobby_mood_and_continues_in_current_saves, v32_refuses_truncated_trailing_or_invalid_hobby_rows_without_loading_the_prefix}`: the schema 31 payload is one `previous` deeper. The third test still passed before the fix, because its prefix then carried an empty hobby tail; it now builds the payload it names.
+1. `job_search_tests::{the_exports_read_and_set_each_persons_search_and_current_schema_keeps_it, older_saves_give_every_living_person_the_household_setting, main_schema_seventeen_saves_move_to_current_with_their_setting}`: the current payload is `SaveSnapshotV36`.
+1. `need_mood_boundary_tests::v28_preserves_the_private_editable_payload_and_admits_published_v27`: the expected tail ends with the flag, the illness rows and the waiting settings.
+1. `pool_save_tests::shared_pool_save_keeps_both_slots_and_refuses_impossible_claims` and `save_v3_tests::current_rotated_geometry_and_ordered_pending_commands_survive_the_public_envelope`: one `previous` deeper.
+
+**Step 5: what still names schema 35.** `rg -n "v35::|save_snapshot_v35|load_snapshot_v35" crates` lists, outside `crates/terri-sim/src/save/`:
+
+1. The schema 35 projections and loader in `crates/terri-sim/src/lib.rs`.
+1. `crates/terri-sim/src/admin/edits.rs`, whose post-condition runs the schema 35 checks and then the schema 36 checks.
+1. The explicit schema 35 branch of `SimHandle::load_bytes` in `crates/terri-wasm/src/lib.rs`.
+1. Tests that pin schema 35 on purpose: `go_to_work_tests::older_writers_leave_a_queued_common_illness_setting_out`, the schema 35 load test in `save/v36_tests.rs`, and the company mood tests in `crates/terri-wasm/src/company_mood_boundary_tests.rs`, which build schema 35 envelopes and compare the schema 35 projection through Admin Undo.
+
+Other installs were classified rather than moved: the reading placement check builds a schema 6 candidate only to validate, and the historical loaders keep `Illnesses::default()`, as [L-current-adoption-is-not-migration] requires.
+
+**Diagnostics.** The onset counters reset on every restore, so a count that spans a load, a purchase, Build mode or Undo starts again there. Task 9's studies must count within one run.
+
+### Mutation checks
+
+| Mutation | Test that failed | Failure |
+| --- | --- | --- |
+| `illness::hash` removed from `world_hash` | `the_illness_hash_block_sees_each_field` | The hash did not move with the flag: both sides `9952495210361219100`. |
+| The Build session baseline restored with `v35::restore` | `an_illness_survives_build_cancel_confirm_purchase_and_admin_undo` | The illness was gone after Build Cancel. |
+| The ordinary purchase restored with `v35::restore` | `an_illness_survives_build_cancel_confirm_purchase_and_admin_undo` | The illness was gone after the purchase. |
+| The complete-stream limit check in `v18::place_by_position` deleted | `the_complete_command_stream_is_bounded` | `Ok(())` against `Err(TooManyCommands)`. |
+| The waiting settings left out of the capture | `a_queued_common_illness_setting_returns_to_its_place_after_a_load` | `[]` against `[(1, false), (3, true)]`. |
+
+Every mutated file was restored byte for byte, checked by SHA-256. Logs: `.local-build/illness/mutations-t6/` (local, ignored).
