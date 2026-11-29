@@ -906,6 +906,7 @@ impl From<PublishedContentPack> for ContentPack {
             topics: Vec::new(),
             company_mood: crate::pack::CompanyMoodTuning::HISTORICAL,
             hobby_mood: crate::pack::HobbyMoodTuning::HISTORICAL,
+            illness: crate::pack::IllnessTable::HISTORICAL,
             reading: None,
             career_paths,
             // Bills (issue 298): the shipped charges, and no usage, because
@@ -1091,6 +1092,7 @@ impl From<Published2fContentPack> for ContentPack {
             topics: Vec::new(),
             company_mood: crate::pack::CompanyMoodTuning::HISTORICAL,
             hobby_mood: crate::pack::HobbyMoodTuning::HISTORICAL,
+            illness: crate::pack::IllnessTable::HISTORICAL,
             reading: None,
             career_paths,
             // Bills (issue 298): the shipped charges, and no usage, because

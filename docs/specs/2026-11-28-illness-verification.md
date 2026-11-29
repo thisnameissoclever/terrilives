@@ -5,6 +5,7 @@ This record holds the measurements, mutation checks and changed pinned values fo
 ## Contents
 
 1. [Measurement 1: the mood total before the limit](#measurement-1-the-mood-total-before-the-limit)
+1. [Task 3: the course, recovery and origin rolls](#task-3-the-course-recovery-and-origin-rolls)
 
 ## Measurement 1: the mood total before the limit
 
@@ -25,3 +26,39 @@ The study runs `Sim::new_from_shipped_lot()` for four game weeks (40,320 game mi
 | Tim | 40,320 | 0 | 0.0000 | 1.671 |
 
 **Decision under [P6].** The rule adopts the ordering in [IL-mood] item 4 only if some well housemate's total is above 85 in at least 10 percent of the measured minutes. No housemate's total came near 85, so the rule is not met. The existing single limit stays: illness and concern rows are added to the other rows and the sum is limited once.
+
+## Task 3: the course, recovery and origin rolls
+
+Checked 2026-11-28 on the uncommitted Task 3 tree over commit `c59a0edfc`.
+
+### Test runs
+
+| Command | Result |
+| --- | --- |
+| `cargo test -j 2 -p terri-data` | Passed, including the three new illness tests and `a_compiled_pack_serialises_to_a_stable_golden_vector`. |
+| `cargo test -j 2 -p terri-sim --lib illness::` | 12 passed. |
+| `cargo test -j 2 -p terri-sim` | 2,553 passed, 1 failed: `admin_relationship_tests::making_a_feeling_neutral_while_paused_clears_its_lingering_comfort`. |
+| `cargo test -j 2 -p terri-wasm` | 435 passed in the library tests, 1 failed: `social_boundary_regressions::front_talk_waits_for_healthy_recipient_bed_order`. |
+
+Both failures are present on unchanged main. Each was run on a detached checkout of `f27417d9b` and failed the same way: the first unwraps `None` at line 91 of its test file, and the second fails `assert_eq!(source.queued_orders_of(3), 1)` with 0 against 1. The second also fails on this branch with `illness::tick` taken out of the schedule. Neither is caused by illness, and neither was changed here.
+
+Step 10 asks for the tests that run shipped content across a roll minute and change because of an illness. At the provisional chances, no shipped-content test in `terri-sim` or `terri-wasm` changed. The list for Task 10 is empty so far. Task 10's tripwire run remains the authority.
+
+### Pinned value changed
+
+`crates/terri-data/tests/fixtures/inherited-runtime.pack` grew from 26,824 to 26,826 bytes. It was regenerated with `TERRI_WRITE_RUNTIME_FIXTURE=1`. The pack's tail gained an empty illness table (a roll minute of 0 and no kinds). The inherited household's content is otherwise unchanged.
+
+### Mutation checks
+
+Each check applied one edit, ran one test filter, restored the original bytes and compared SHA-256 hashes. All four files were restored byte for byte.
+
+| Mutation | Test that failed | Failure |
+| --- | --- | --- |
+| The origin roll takes `next_u32` from the shared stream instead of the digest | `the_origin_roll_draws_nothing_from_the_shared_stream` | `left: SimRng { state: 13194505013586335713, .. }`, `right: SimRng { state: 2018458737030628016, .. }` |
+| `illness::tick` moved after `mood::accrue_satisfaction` | `the_origin_roll_reads_the_stream_where_the_minute_begins` | `left: 174`, `right: 128` (the length drawn) |
+| The `SimId` sort deleted | `onsets_are_logged_in_sim_id_order_after_archetype_churn` | `left: [1, 0]`, `right: [0, 1]` |
+| The `forget` call deleted from `remove_person` | `a_housemate_who_dies_in_the_onset_minute_leaves_no_row` | The row was still present after the death. |
+
+The first run of the live-draw mutation passed, which exposed a weak test. The test compared the stream after a whole tick with a control world without kinds. Later systems in the minute draw a varying number of times, depending on the values they draw. With the extra draw, the ill world made one fewer draw later in the minute and ended at the same place in the sequence as the control. The test now first calls `illness::tick` on its own at the roll minute and requires the stream to be unchanged across it, then keeps the whole-tick comparison. The rerun failed as shown above.
+
+Logs: `.local-build/illness/mutations-t3/` and `.local-build/illness/mutations-t3b/` (local, ignored).

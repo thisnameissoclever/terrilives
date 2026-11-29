@@ -173,6 +173,8 @@ pub fn compile(
     let bills = compile_bills(&tuning.bills)?;
     let company_mood = tuning.company_mood;
     let hobby_mood = tuning.hobby_mood;
+    // Compiled after the day length is checked, below.
+    let (illness_def, day_ticks) = (tuning.illness.clone(), tuning.day_ticks);
     if !(0.0..=100.0).contains(&company_mood.positive_strength)
         || company_mood.fade_units_per_minute > crate::pack::CompanyMoodTuning::MAX_PROXIMITY
     {
@@ -661,6 +663,7 @@ pub fn compile(
         &sprite_index,
     )?;
     let (tuning, circadian, sleep_tag, affinity) = compile_tuning(tuning)?;
+    let illness = compile_illness(&illness_def, day_ticks)?;
     for object in &compiled {
         check_sleep_places(object, &sleep_tag)?;
         check_single_user_actions(object, &sleep_tag)?;
@@ -774,6 +777,7 @@ pub fn compile(
         topics: Vec::new(),
         company_mood,
         hobby_mood,
+        illness,
         reading,
         career_paths,
         decay_per_tick: decay,
@@ -3449,6 +3453,94 @@ const BILL_CENTS_MAX: i64 = 1_000_000;
 /// panel's lines fit ([WB-tuning]).
 const BILL_LABEL_MAX_CHARS: usize = 32;
 
+/// Validates and compiles the `[illness]` table ([IL-save] item 10 in
+/// `docs/specs/2026-11-28-illness.md`). Each course's rise and fall are at
+/// least one minute and fit inside its shortest length, so severity never
+/// divides by zero and the two phases never overlap.
+fn compile_illness(
+    def: &crate::schema::IllnessTuningDef,
+    day_ticks: u32,
+) -> Result<crate::pack::IllnessTable, ContentError> {
+    use crate::pack::{IllnessClass, IllnessKind, IllnessTable, MAX_ILLNESS_DAYS};
+    let invalid = || ContentError::InvalidIllnessTuning;
+    if def.roll_minute >= day_ticks {
+        return Err(invalid());
+    }
+    let mut labels = std::collections::BTreeSet::new();
+    let mut mood_labels = std::collections::BTreeSet::new();
+    let mut kinds = Vec::with_capacity(def.kinds.len());
+    for (at, kind) in def.kinds.iter().enumerate() {
+        if at > 0 && def.kinds[at - 1].code >= kind.code {
+            return Err(invalid());
+        }
+        let label = kind.label.trim();
+        let mood_label = kind.mood_label.trim();
+        if label.is_empty()
+            || mood_label.is_empty()
+            || !labels.insert(label)
+            || !mood_labels.insert(mood_label)
+        {
+            return Err(invalid());
+        }
+        let class = match kind.class.as_str() {
+            "common" => IllnessClass::Common,
+            _ => return Err(invalid()),
+        };
+        if kind.min_days == 0 || kind.min_days > kind.max_days || kind.max_days > MAX_ILLNESS_DAYS
+        {
+            return Err(invalid());
+        }
+        let permille = |share: f32| {
+            (share.is_finite() && share > 0.0 && share <= 1.0)
+                .then(|| (f64::from(share) * 1000.0).round() as u16)
+                .filter(|value| *value >= 1)
+        };
+        let (Some(rise_permille), Some(fall_permille)) =
+            (permille(kind.rise_share), permille(kind.fall_share))
+        else {
+            return Err(invalid());
+        };
+        let shortest = u64::from(kind.min_days) * u64::from(day_ticks);
+        if rise_permille + fall_permille > 1000
+            || shortest * u64::from(rise_permille.min(fall_permille)) < 1000
+        {
+            return Err(invalid());
+        }
+        let chance_ok = (0.0..=1.0).contains(&kind.daily_chance)
+            && kind.shift_multiplier.is_finite()
+            && kind.shift_multiplier >= 1.0
+            && kind.daily_chance * kind.shift_multiplier <= 1.0;
+        let amount_ok = |value: f32| value.is_finite() && value >= 0.0;
+        if !chance_ok
+            || !amount_ok(kind.mood_penalty)
+            || !amount_ok(kind.concern_strength)
+            || !amount_ok(kind.satisfaction_loss_per_day)
+        {
+            return Err(invalid());
+        }
+        kinds.push(IllnessKind {
+            code: kind.code,
+            label: label.to_owned(),
+            mood_label: mood_label.to_owned(),
+            class,
+            min_days: kind.min_days,
+            max_days: kind.max_days,
+            rise_permille,
+            fall_permille,
+            daily_chance: kind.daily_chance,
+            shift_multiplier: kind.shift_multiplier,
+            mood_penalty: kind.mood_penalty,
+            concern_strength: kind.concern_strength,
+            concern_build_days: kind.concern_build_days,
+            satisfaction_loss_per_day: kind.satisfaction_loss_per_day,
+        });
+    }
+    Ok(IllnessTable {
+        roll_minute: def.roll_minute,
+        kinds,
+    })
+}
+
 /// Compiles `[bills]` ([WB-tuning] in
 /// `docs/specs/2026-10-18-wages-and-bills.md`): every range checked, and
 /// the two kind tables flattened into lists in id order, which the
@@ -6037,6 +6129,10 @@ mod tests {
         TuningFile {
             company_mood: crate::pack::CompanyMoodTuning::HISTORICAL,
             hobby_mood: crate::pack::HobbyMoodTuning::HISTORICAL,
+            illness: crate::schema::IllnessTuningDef {
+                roll_minute: 0,
+                kinds: Vec::new(),
+            },
             reading: None,
             choice_comfort_temperature: 1.0,
             choice_exploration: 0.005,
@@ -6320,6 +6416,211 @@ mod tests {
             test_atlas(),
             tuning,
         )
+    }
+
+    /// A valid two-kind `[illness]` table with distinct values, so a value
+    /// copied from the wrong field is visible.
+    fn two_illness_kinds() -> crate::schema::IllnessTuningDef {
+        use crate::schema::{IllnessKindDef, IllnessTuningDef};
+        IllnessTuningDef {
+            roll_minute: 1381,
+            kinds: vec![
+                IllnessKindDef {
+                    code: 1,
+                    label: "Cold".into(),
+                    mood_label: "Has a cold".into(),
+                    class: "common".into(),
+                    min_days: 3,
+                    max_days: 6,
+                    rise_share: 0.3,
+                    fall_share: 0.4,
+                    daily_chance: 0.005,
+                    shift_multiplier: 2.0,
+                    mood_penalty: 15.0,
+                    concern_strength: 3.0,
+                    concern_build_days: 1,
+                    satisfaction_loss_per_day: 0.2,
+                },
+                IllnessKindDef {
+                    code: 4,
+                    label: "Flu".into(),
+                    mood_label: "Has the flu".into(),
+                    class: "common".into(),
+                    min_days: 7,
+                    max_days: 14,
+                    rise_share: 0.25,
+                    fall_share: 0.375,
+                    daily_chance: 0.002,
+                    shift_multiplier: 1.5,
+                    mood_penalty: 30.0,
+                    concern_strength: 6.0,
+                    concern_build_days: 2,
+                    satisfaction_loss_per_day: 0.35,
+                },
+            ],
+        }
+    }
+
+    #[test]
+    fn illness_tuning_compiles_shares_to_permille_and_copies_kinds() {
+        use crate::pack::{IllnessClass, IllnessKind, IllnessTable};
+        let pack = compile_tuned(tuning_where(|t| {
+            t.day_ticks = 1440;
+            t.illness = two_illness_kinds();
+        }))
+        .unwrap();
+        assert_eq!(
+            pack.illness,
+            IllnessTable {
+                roll_minute: 1381,
+                kinds: vec![
+                    IllnessKind {
+                        code: 1,
+                        label: "Cold".into(),
+                        mood_label: "Has a cold".into(),
+                        class: IllnessClass::Common,
+                        min_days: 3,
+                        max_days: 6,
+                        rise_permille: 300,
+                        fall_permille: 400,
+                        daily_chance: 0.005,
+                        shift_multiplier: 2.0,
+                        mood_penalty: 15.0,
+                        concern_strength: 3.0,
+                        concern_build_days: 1,
+                        satisfaction_loss_per_day: 0.2,
+                    },
+                    IllnessKind {
+                        code: 4,
+                        label: "Flu".into(),
+                        mood_label: "Has the flu".into(),
+                        class: IllnessClass::Common,
+                        min_days: 7,
+                        max_days: 14,
+                        rise_permille: 250,
+                        fall_permille: 375,
+                        daily_chance: 0.002,
+                        shift_multiplier: 1.5,
+                        mood_penalty: 30.0,
+                        concern_strength: 6.0,
+                        concern_build_days: 2,
+                        satisfaction_loss_per_day: 0.35,
+                    },
+                ],
+            }
+        );
+        assert_eq!(pack.illness.kind(4).map(|k| k.max_days), Some(14));
+        assert!(pack.illness.kind(2).is_none());
+        // The historical table compiles to itself.
+        let empty = compile_tuned(full_tuning()).unwrap();
+        assert_eq!(empty.illness, IllnessTable::HISTORICAL);
+    }
+
+    #[test]
+    fn illness_tuning_refuses_bad_values() {
+        use crate::schema::{IllnessKindDef, IllnessTuningDef};
+        let refused = |change: &dyn Fn(&mut IllnessTuningDef)| {
+            let mut illness = two_illness_kinds();
+            change(&mut illness);
+            compile_tuned(tuning_where(|t| {
+                t.day_ticks = 1440;
+                t.illness = illness;
+            }))
+            .unwrap_err()
+        };
+        let first = |change: fn(&mut IllnessKindDef)| {
+            move |illness: &mut IllnessTuningDef| change(&mut illness.kinds[0])
+        };
+        let cases: Vec<(&str, Box<dyn Fn(&mut IllnessTuningDef)>)> = vec![
+            ("roll minute at day length", Box::new(|i| i.roll_minute = 1440)),
+            ("codes repeated", Box::new(|i| i.kinds[1].code = 1)),
+            ("codes descending", Box::new(|i| i.kinds[0].code = 5)),
+            ("blank label", Box::new(first(|k| k.label = "  ".into()))),
+            ("duplicate label", Box::new(|i| i.kinds[1].label = "Cold".into())),
+            ("blank mood label", Box::new(first(|k| k.mood_label = String::new()))),
+            (
+                "duplicate mood label",
+                Box::new(|i| i.kinds[1].mood_label = "Has a cold".into()),
+            ),
+            ("unknown class", Box::new(first(|k| k.class = "serious".into()))),
+            ("zero shortest course", Box::new(first(|k| k.min_days = 0))),
+            ("shortest above longest", Box::new(first(|k| k.min_days = 7))),
+            (
+                "longest above the limit",
+                Box::new(|i| i.kinds[1].max_days = 256),
+            ),
+            ("zero rise", Box::new(first(|k| k.rise_share = 0.0))),
+            ("zero fall", Box::new(first(|k| k.fall_share = 0.0))),
+            (
+                "a share below one thousandth",
+                Box::new(first(|k| k.rise_share = 0.0004)),
+            ),
+            ("rise above one", Box::new(first(|k| k.rise_share = 1.5))),
+            (
+                "shares above one",
+                Box::new(first(|k| {
+                    k.rise_share = 0.6;
+                    k.fall_share = 0.5;
+                })),
+            ),
+            ("non-finite share", Box::new(first(|k| k.fall_share = f32::NAN))),
+            ("negative chance", Box::new(first(|k| k.daily_chance = -0.1))),
+            ("chance above one", Box::new(first(|k| k.daily_chance = 1.1))),
+            ("multiplier below one", Box::new(first(|k| k.shift_multiplier = 0.5))),
+            (
+                "chance times multiplier above one",
+                Box::new(first(|k| {
+                    k.daily_chance = 0.6;
+                    k.shift_multiplier = 2.0;
+                })),
+            ),
+            ("non-finite penalty", Box::new(first(|k| k.mood_penalty = f32::INFINITY))),
+            ("negative penalty", Box::new(first(|k| k.mood_penalty = -1.0))),
+            ("negative strength", Box::new(first(|k| k.concern_strength = -1.0))),
+            (
+                "non-finite strength",
+                Box::new(first(|k| k.concern_strength = f32::NAN)),
+            ),
+            (
+                "negative loss",
+                Box::new(first(|k| k.satisfaction_loss_per_day = -0.1)),
+            ),
+            (
+                "non-finite loss",
+                Box::new(first(|k| k.satisfaction_loss_per_day = f32::INFINITY)),
+            ),
+        ];
+        for (name, change) in cases {
+            assert_eq!(
+                refused(&*change),
+                ContentError::InvalidIllnessTuning,
+                "{name}"
+            );
+        }
+    }
+
+    /// Packs published before illness compile, and convert, with no kinds,
+    /// so a world built from one never produces an illness.
+    #[test]
+    fn historical_packs_have_no_illness_kinds() {
+        use crate::pack::IllnessTable;
+        assert_eq!(crate::latest_pre_books_pack().illness, IllnessTable::HISTORICAL);
+        assert_eq!(
+            crate::contextual_pre_books_pack().illness,
+            IllnessTable::HISTORICAL
+        );
+        let (published, _) = postcard::take_from_bytes::<
+            crate::published_pack_wire::Published2fContentPack,
+        >(GOLDEN_PACK_BYTES)
+        .unwrap();
+        assert_eq!(ContentPack::from(published).illness, IllnessTable::HISTORICAL);
+        let (old, _) = postcard::take_from_bytes::<
+            crate::published_pack_wire::PublishedContentPack,
+        >(PRE_NEEDS_GOLDEN_PACK_BYTES)
+        .unwrap();
+        assert_eq!(ContentPack::from(old).illness, IllnessTable::HISTORICAL);
+        assert_eq!(crate::shipped_without_illness().illness, IllnessTable::HISTORICAL);
+        assert!(!crate::pack().illness.kinds.is_empty());
     }
 
     #[test]

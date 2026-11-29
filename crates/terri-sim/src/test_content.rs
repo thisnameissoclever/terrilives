@@ -377,6 +377,9 @@ pub fn pack_tuned(objects: Vec<CompiledObject>, tuning: Tuning) -> &'static Cont
         topics: without_subjects(&terri_data::pack().topics),
         company_mood: terri_data::pack().company_mood,
         hobby_mood: terri_data::pack().hobby_mood,
+        // No illness kinds: a test about illness installs its own through
+        // `pack_with_illness`.
+        illness: terri_data::pack::IllnessTable::HISTORICAL,
         reading: None,
         traits: Vec::new(),
         decay_per_tick: terri_data::pack().decay_per_tick,
@@ -458,6 +461,17 @@ pub fn pack_tuned(objects: Vec<CompiledObject>, tuning: Tuning) -> &'static Cont
         // affinities installs its own kinds.
         affinities: Vec::new(),
     }))
+}
+
+/// The fixture pack with these illness kinds, rolled at 23:00, for tests
+/// about illness (issue 380).
+pub fn pack_with_illness(kinds: Vec<terri_data::pack::IllnessKind>) -> &'static ContentPack {
+    let mut pack = pack(Vec::new()).clone();
+    pack.illness = terri_data::pack::IllnessTable {
+        roll_minute: 1380,
+        kinds,
+    };
+    Box::leak(Box::new(pack))
 }
 
 /// The knobs the simulation actually runs on, read from the same content

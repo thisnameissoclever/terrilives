@@ -79,6 +79,7 @@ mod facing_tests;
 pub mod family;
 mod hobby_mood;
 pub mod household;
+pub mod illness;
 mod media;
 mod mood;
 pub mod mortality;
@@ -2351,6 +2352,9 @@ impl Sim {
         // remembered, and out of the hash until then. An old save loads
         // with this empty list, so nothing is remembered.
         world.insert_resource(topic_memory::TopicMemory::default());
+        // Issue 380: nobody is ill and common illnesses are on.
+        world.insert_resource(illness::Illnesses::default());
+        world.insert_resource(illness::IllnessDiagnostics::default());
         world.insert_resource(player_actions::PlayerActions::default());
         world.insert_resource(player_actions::ActionDiagnostics::default());
         world.insert_resource(privacy::BoundaryDecisions::default());
@@ -2530,7 +2534,12 @@ impl Sim {
                 // after the clock and before anything this tick counts a use
                 // or a trip, so a use on a month's first tick belongs to the
                 // new month ([WB-usage]).
-                (advance_clock, bills::begin_day).chain(),
+                // Illness recoveries and the daily origin roll, directly
+                // after the clock so they read this minute and the stream as
+                // it stands when the minute begins, and after the command
+                // drain so a setting change governs this minute's roll.
+                // Before every mood read in the minute.
+                (advance_clock, bills::begin_day, illness::tick).chain(),
                 systems::needs::decay_needs,
                 // Immediately after decay, because it reads the energy
                 // decay just produced. Before selection, because
