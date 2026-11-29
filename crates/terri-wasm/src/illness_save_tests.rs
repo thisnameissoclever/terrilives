@@ -89,7 +89,11 @@ fn schema_35_saves_load_with_common_illness_on_and_no_illness() {
         assert!(handle.load_bytes(bytes), "{name} loads");
         assert!(!housemates_are_ill(&handle), "{name} leaves nobody ill");
         let current = handle.save_bytes();
-        assert_eq!(version(&current), 36, "{name} saves as 36");
+        assert_eq!(
+            version(&current),
+            terri_core::SAVE_SCHEMA_VERSION,
+            "{name} saves as the current schema"
+        );
         let mut resumed = SimHandle::from_lot();
         assert!(resumed.load_bytes(&current), "{name} reloads");
         let mut fresh = SimHandle::from_lot();
