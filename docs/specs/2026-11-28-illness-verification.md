@@ -11,6 +11,7 @@ This record holds the measurements, mutation checks and changed pinned values fo
 1. [Task 6: schema 36, the hash block, Build mode and Undo](#task-6-schema-36-the-hash-block-build-mode-and-undo)
 1. [Task 7: the admin edits and read](#task-7-the-admin-edits-and-read)
 1. [Task 8: the browser reads and the setting](#task-8-the-browser-reads-and-the-setting)
+1. [Task 9: measurements 2, 3 and 5, and the proposed tuning](#task-9-measurements-2-3-and-5-and-the-proposed-tuning)
 
 ## Measurement 1: the mood total before the limit
 
@@ -189,3 +190,65 @@ Checked 2026-11-28 on the uncommitted Task 8 tree over commit `37d48088f`.
 | `npm run typecheck` in `web/` | Exit 0. |
 
 The web stage test runs one game a week forward, then starts the flu three times in one admin session, because each start replaces the last. Running a fresh week for each case took longer than the 20 second test limit, so this test has a 60 second limit.
+
+## Task 9: measurements 2, 3 and 5, and the proposed tuning
+
+Measured 2026-11-28 and 2026-11-29 with `crates/terri-sim/examples/satisfaction_study.rs`, built in release with `-j 2`. Every command below is `cargo run -j 2 --release -q -p terri-sim --example satisfaction_study --` followed by the arguments shown. Output: `.local-build/illness/t9-*.csv` (local, ignored).
+
+**Status: proposed, awaiting the coordinator's approval.** The values are in `content/tuning.toml`, marked as proposed. Only the two daily chances and the flu's life satisfaction loss were measured. The shift multiplier, the stage shares, the concern values and the cold's life satisfaction loss remain unmeasured starting values from [P4].
+
+| Value | Before | Proposed | From |
+| --- | --- | --- | --- |
+| Cold `daily_chance` | 0.005 | 0.0054 | Measurement 3 |
+| Flu `daily_chance` | 0.002 | 0.0021 | Measurement 3 |
+| Flu `satisfaction_loss_per_day` | 0.35 | 0.334 | Measurement 2 |
+
+### Measurement 2: life satisfaction over a flu
+
+`--mode flu --subject N`: the shipped household. Both arms set housemate N (in `SimId` order: 0 Tim, 1 Bill, 2 Casey) to life satisfaction 100 through the admin panel at tick 0, and the ill arm also starts the illness there. Neither arm can roll an illness: the study zeroes both daily chances. Each run takes about 2 minutes.
+
+**The plan's condition does not hold.** The plan asks for a housemate whose mood stays above 15. No housemate in the shipped household does. Over a two-week control run, Tim's mean mood is about -15, and Bill's and Casey's are 4 to 6. The difference therefore includes the ordinary loss for mood below -15, which the illness makes more frequent. I tuned on Casey, whose mood is highest, and report all three.
+
+The loss is linear in the daily loss. For Casey's 14-day flu, a daily loss of 0.25 gives 2.710 and 0.35 gives 3.648: 9.38 points per unit of daily loss, plus 0.37 from the low-mood loss. A daily loss of 0.334 is predicted to give 3.50.
+
+Flagless rerun on the proposed tuning, difference against the control at recovery (two days later in brackets):
+
+| Housemate | Flu, 14 days | Flu, 7 days | Cold, 3 days | Cold, 6 days | Control mood, mean (minimum) | Ill mood, mean (minimum) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Tim | 4.810 (4.815) | 2.388 (2.388) | 0.559 (0.540) | 1.093 (1.073) | -14.9 (-35.0) | -35.0 (-64.9) |
+| Bill | 3.451 (3.428) | 1.739 (1.706) | 0.349 (0.331) | 0.717 (0.695) | 4.6 (-18.2) | -15.7 (-48.2) |
+| Casey | 3.468 (3.453) | 1.715 (1.702) | 0.362 (0.350) | 0.735 (0.715) | 5.4 (-22.4) | -14.9 (-52.4) |
+
+The mood columns are for the 14-day flu. All three two-week flus fall inside the spec's 2 to 5. The spec sets no target for the 7-day flu or the colds, so these results are for the owner, and the cold's loss is unchanged.
+
+### Measurement 3: first cases per game year
+
+**Analytic part.** `--mode shift-days` (38 seconds): the [P7] household, with Bill and Casey given the office job at tick 0 beside Tim, run for one game year (28 days) with no illness. At each roll minute it applies the roll's own shift-day test.
+
+| Housemate | Shift days | Off days |
+| --- | --- | --- |
+| Tim | 20 | 8 |
+| Bill | 20 | 8 |
+| Casey | 20 | 8 |
+
+With the shift multiplier of 2, the year's roll weight is 3 x (8 + 20 x 2) = 144. A first case takes an expected 6.21 housemate-days out of the rolls, so one first case a year needs a combined daily chance of 1 / (144 - 6.21 x 144 / 84) = 0.0075. In the current ratio of 5 to 2, that is 0.00536 for a cold and 0.00214 for a flu. Rounded: 0.0054 and 0.0021.
+
+**Seeded check.** `--mode first-cases --seeds 30` on the proposed tuning, seeds 0 to 29. One seed took 36 seconds, so 30 seeds fit under 20 minutes; the run took 1035 seconds. Different seeds give different onset minutes, so the seeds vary for real.
+
+| Household | Mean first cases per year | Standard error | Within two standard errors of 1 | Days ill per housemate per year |
+| --- | --- | --- | --- | --- |
+| [P7], three workers | 1.133 | 0.190 | Yes | 1.95 |
+| Shipped, `--household shipped` (1227 seconds) | 1.333 | 0.188 | Yes | 2.20 |
+
+The shipped household also reaches three workers, because the job search hires Bill and Casey by the middle of the first week.
+
+### Measurement 5: days ill per housemate
+
+From the same seeded runs: 1.95 days per housemate per game year in the three-worker household, and 2.20 in the shipped household.
+
+### Step 6
+
+| Command | Result |
+| --- | --- |
+| `cargo test -j 2 -p terri-data` | 450 passed across its test groups, exit 0. |
+| `cargo test -j 2 -p terri-sim --lib illness` | 38 passed, exit 0. |
