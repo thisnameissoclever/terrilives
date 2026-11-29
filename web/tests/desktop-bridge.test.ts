@@ -145,6 +145,8 @@ describe("the installed game's Export save", () => {
     expect(branch).toBeGreaterThanOrEqual(0);
     expect(throughApp).toBeGreaterThan(branch);
     expect(throughSite).toBeGreaterThan(throughApp);
+    expect(exporting).toContain('.exportFile(saveFileName(new Date()), bytes)');
+    expect(exporting).toContain('downloadSaveFile(bytes, saveFileName(new Date()))');
     expect(exporting).toContain("(result) => result === 'saved'");
   });
 });

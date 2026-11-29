@@ -56,9 +56,11 @@ function presentedScene() {
     getAttribute: () => null,
   };
   const hint = { hidden: true, textContent: '' };
-  const presentation = new PersistenceSceneFeedback(new SceneFeedback(element as unknown as HTMLElement), hint);
+  const scene = new SceneFeedback(element as unknown as HTMLElement);
+  const presentation = new PersistenceSceneFeedback(scene, hint);
   return {
     element,
+    scene,
     present: (event: PersistenceFeedbackEvent) => presentation.present(event),
   };
 }
@@ -200,6 +202,27 @@ describe('Export save', () => {
     backend.save = async () => {};
     expect(await controller.saveAutomatically()).toBe(true);
     expect(slot.element.textContent).toBe('');
+
+    dialog.finish(true);
+    expect(await exporting).toBe(true);
+    expect(slot.element.textContent).toBe('Game exported');
+  });
+
+  it('shows Game exported when an order note covered the failure during the wait', async () => {
+    const slot = presentedScene();
+    const backend = store(null);
+    const controller = new PersistenceController(backend, sim(), status(), () => {}, undefined, slot.present);
+    await controller.restoreAtStartup();
+    const dialog = openExportDialog();
+    const exporting = controller.exportSave(dialog.deliver);
+    await Promise.resolve();
+
+    backend.save = async () => { throw new Error('disk full'); };
+    expect(await controller.saveAutomatically()).toBe(false);
+    expect(slot.element.textContent).toBe('Save failed. Try again.');
+    // Orders and Build write to the same surface while the dialog is open.
+    slot.scene.status.textContent = 'No route to the fridge';
+    expect(slot.element.textContent).toBe('No route to the fridge');
 
     dialog.finish(true);
     expect(await exporting).toBe(true);
