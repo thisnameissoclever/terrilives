@@ -56,4 +56,4 @@ The tests are in `crates/terri-sim/src/reading/tests/floor.rs`:
 6. A book whose bookcase cannot be reached from it is never picked up, and a book on a tile nobody can reach is never claimed.
 7. A save on the way to the book and a save on the way back each load into a second world that runs beside an uninterrupted one with equal hashes every tick until after the book is shelved.
 8. A reader cut off mid-reading at the limit keeps the satisfaction the reading earned.
-9. The manual release test `seed_11_casey_leaves_at_the_limit_and_her_book_is_shelved` replays the traced case.
+9. The manual release test `seed_12_casey_leaves_at_the_limit_and_her_book_is_shelved` checks the same rule on world seed 12, where Casey is carrying a book back at a shift start. It no longer replays the traced case: later changes to the household moved seed 11 away from it.
