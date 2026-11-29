@@ -18,8 +18,8 @@
     },
     "sim-personality": {
       "title": "Personality",
-      "desktop": "images/guide/sim-personality-desktop.png",
-      "mobile": "images/guide/sim-personality-mobile.png"
+      "desktop": "images/guide/illness-personality-desktop.png",
+      "mobile": "images/guide/illness-personality-mobile.png"
     },
     "sim-queue": {
       "title": "Queue",
@@ -268,9 +268,9 @@
       "mobile": "images/ui-admin-household-mobile.png"
     },
     "dock-no-selection": {
-      "title": "Expanded dock with nobody selected",
-      "desktop": "images/guide/dock-no-selection-desktop.png",
-      "mobile": "images/guide/dock-no-selection-mobile.png"
+      "title": "Dock with nobody selected",
+      "desktop": "images/guide/illness-no-selection-desktop.png",
+      "mobile": "images/guide/illness-no-selection-mobile.png"
     },
     "floor-retry": {
       "title": "Floor material failure and Retry",
