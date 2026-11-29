@@ -1240,7 +1240,7 @@
         "web/src/ui/mood-panel.ts"
       ],
       "review": {
-        "basis": "A well housemate rolls once a day late in the evening, more often after a shift. A cold lasts 3 to 6 days and the flu 7 to 14. Severity rises, holds and falls. It lowers the ill housemate's mood and life satisfaction and worries housemates who like them and do not hate them. The setting ends every current illness when switched off. Needs, walking, sleep and work are not changed yet, and housemates do not pass illness on yet. The roster thermometer, status line, Overview mood line and Log lines show it."
+        "basis": "A well housemate rolls once a day late in the evening, more often after a shift. A cold lasts 3 to 6 days and the flu 7 to 14. Severity rises, holds and falls. It lowers the ill housemate's mood and life satisfaction and worries housemates who do not hate them. The setting ends every current illness when switched off. Needs, walking, sleep and work are not changed yet, and housemates do not pass illness on yet. The roster thermometer, status line, Overview mood line and Log lines show it."
       }
     }
   ],

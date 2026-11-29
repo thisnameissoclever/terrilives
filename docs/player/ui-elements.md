@@ -28,7 +28,7 @@ If the activity beside the selected name is clipped, hover over it, focus it wit
 
 While Sims can die if hunger or energy stays empty is ticked in [Options](#options), a warning box appears above the dock when a housemate's hunger or energy has stayed empty long enough to put them in danger. With one person in danger it gives a full sentence, such as Bill's hunger is empty. They will die if it stays empty. With several it lists each person and the empty need, such as Bill: hunger, under the heading These Sims will die if a need stays empty. Each row is a button that selects that person; the selected person's own row is plain. A warning goes away when that need is no longer empty or when the setting is turned off.
 
-The × button, named Close warnings, closes the box. It stays closed until the set of warnings changes, such as a second housemate coming into danger, and then it opens again. Whether it is closed is not saved, so Load, New game and reloading open it again while the danger lasts. While it is closed and the selected person is in danger, the status line says Will die if hunger stays empty, with a warning triangle. The empty need is left out of Critical, since the box or this status already names it.
+The × button, named Close warnings, closes the box. It stays closed until the set of warnings changes, such as a second housemate coming into danger, and then it opens again. Whether it is closed is not saved with the game, so reloading the page opens it again while the danger lasts. While it is closed and the selected person is in danger, the status line says Will die if hunger stays empty, with a warning triangle. The empty need is left out of Critical, since the box or this status already names it.
 
 :::illustration household-warnings
 
@@ -265,7 +265,7 @@ Choose Options in the top world controls. The panel contains the game version, C
 
 Report bug opens an email draft to Tim with the game version, recorded error and newest logs that fit. Review the draft and describe the problem before sending it. To copy or download the larger retained report, open [Startup report](https://natural-causes.life/startup-report.html) in the same browser. In the installed game, that link opens the website's report, which holds none of the installed game's details. See [loading failures](start-here/#loading-failure).
 
-Sims can catch colds and flu, below the death checkbox, lets housemates fall ill. Untick it to end every current illness and stop new ones. Like the death checkbox, it is disabled in Build mode. Light: auto follows the clock; Light: flat removes the changing light cycle. Sound mutes all sound. Effects changes the overall effects mix; Voices adjusts conversations within that mix. Opening Options does not pause the household. Escape, Close Options or a press outside closes it.
+The checkbox named Sims can catch colds and flu, below the death checkbox, lets housemates fall ill. Untick it to end every current illness and stop new ones. Like the death checkbox, it is disabled in Build mode. Light: auto follows the clock; Light: flat removes the changing light cycle. Sound mutes all sound. Effects changes the overall effects mix; Voices adjusts conversations within that mix. Opening Options does not pause the household. Escape, Close Options or a press outside closes it.
 
 Queue new orders and Clear orders are in the selected person's Queue panel, not in Options. Automatic job search belongs to each person's Career panel. See [Options and accessibility](home-and-controls/#options).
 

@@ -68,18 +68,18 @@ These conditions also lower a new person's starting life satisfaction. Managing 
 
 ## Colds and flu {#illness}
 
-Housemates can catch a cold or the flu. A cold lasts 3 to 6 game days and the flu 7 to 14. Each illness runs its course: it gets worse over its first part, holds at its worst, then eases until the housemate recovers. A housemate has one illness at a time and cannot catch another until it ends. Illness is on in new games and in older saves. [Options](ui-elements/#options) has a Sims can catch colds and flu checkbox; unticking it ends every current illness at once and stops new ones, and it cannot be changed during [Build mode](home-and-controls/#build).
+Housemates can catch a cold or the flu. A cold lasts 3 to 6 game days and the flu 7 to 14. Each illness runs its course: it gets worse over its first part, holds at its worst, then eases until the housemate recovers. A housemate has one illness at a time and cannot catch another until it ends. Illness is on in new games and in older saves. [Options](ui-elements/#options) has a checkbox named Sims can catch colds and flu; unticking it ends every current illness at once and stops new ones, and it cannot be changed during [Build mode](home-and-controls/#build).
 
-Once a day, late in the evening, each well housemate has a small chance of falling ill. The chance is higher after a day when they worked a shift. Housemates do not pass an illness to each other, and nothing treats or speeds one up yet. An illness does not yet change how fast needs fall, how quickly the person walks, or whether they go to work. It lowers mood and life satisfaction and worries the people who like them.
+Once a day, late in the evening, each well housemate has a small chance of falling ill. The chance is higher after a day when they worked a shift. Housemates do not pass an illness to each other, and nothing treats or speeds one up yet. An illness does not yet change how fast needs fall, how quickly the person walks, or whether they go to work. It lowers mood and life satisfaction and worries housemates who do not hate the ill person.
 
 :::illustration household
 
 The roster shows who is ill with a thermometer after their name, and the dock's status line adds Ill: cold or Ill: flu for the selected person. In [Sim details](ui-elements/#sim-details), the Overview mood reasons include one illness line, such as Cold, day 3, at its worst, which ends with getting worse, at its worst or easing. The [Log](ui-elements/#log) lists Caught the flu and Recovered from a cold under Social.
 
-An ill housemate's mood falls as the illness gets worse and recovers as it eases. A housemate who likes them gets a Worried about reason, such as Worried about Bill's cold. It grows over the first day or two of the illness, grows with how close the two are, and fades as the illness eases. Someone who hates the ill housemate does not worry about them. Illness also lowers life satisfaction a little each day, more for the flu than for a cold, in proportion to how bad the illness is. The Log's Details + mood filter names illness and worry as the cause of a mood change.
+An ill housemate's mood falls as the illness gets worse and recovers as it eases. A housemate who does not hate them gets a Worried about reason, such as Worried about Bill's cold. It grows over the first day or two of the illness, grows with how close the two are, and fades as the illness eases. Someone who hates the ill housemate does not worry about them. Illness also lowers life satisfaction a little each day, more for the flu than for a cold, in proportion to how bad the illness is. The Log's Details + mood filter names illness and worry as the cause of a mood change.
 
 :::numbers How much illness lowers mood
-At its worst, a cold lowers its own housemate's mood by up to 15 points and the flu by up to 30. The Worried about reason from a housemate who likes them most is at most 3 points for a cold and 6 for the flu. Both are smaller when the illness is milder, and the worry also depends on how close the two are.
+At its worst, a cold lowers its own housemate's mood by up to 15 points and the flu by up to 30. The penalty is smaller when the illness is milder. The Worried about reason is smaller than the penalty itself and depends on how close the two housemates are.
 :::
 
 ## Hobbies and skills {#hobbies-and-skills}
