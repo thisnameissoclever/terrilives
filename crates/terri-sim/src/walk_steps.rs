@@ -8,7 +8,7 @@
 //! equal, so a live corner still turns when the body reaches it.
 
 use bevy_ecs::prelude::Resource;
-use terri_core::save_v34::SavedWalkStep;
+use terri_core::save_v36::SavedWalkStep;
 
 use crate::render_buffer::{visual_action, RenderBuffer};
 
@@ -172,7 +172,7 @@ mod tests {
             "the path cursor already points along the next leg"
         );
 
-        let snapshot = sim.save_snapshot_v34();
+        let snapshot = sim.save_snapshot_v36();
         assert!(
             snapshot
                 .walk_steps
@@ -183,7 +183,7 @@ mod tests {
         let hash = sim.world_hash();
         let mut restored = Sim::new_with_lot(1, 1);
         restored
-            .load_snapshot_v34(snapshot.clone())
+            .load_snapshot_v36(snapshot.clone())
             .expect("corner walk save");
         assert_eq!(restored.world_hash(), hash);
         assert_eq!(samples(restored.render_buffer(), agent), (current, current));
@@ -192,13 +192,13 @@ mod tests {
             (visual_action::WALK, incoming, activity::WALKING),
             "a load on the corner keeps the direction just walked"
         );
-        assert_eq!(restored.save_snapshot_v34(), snapshot);
+        assert_eq!(restored.save_snapshot_v36(), snapshot);
 
         let mut older = Sim::new_with_lot(1, 1);
         older
-            .load_snapshot_v33(sim.save_snapshot_v33())
-            .expect("schema 33 still loads");
-        assert!(older.save_snapshot_v34().walk_steps.is_empty());
+            .load_snapshot_v35(sim.save_snapshot_v35())
+            .expect("schema 35 still loads");
+        assert!(older.save_snapshot_v36().walk_steps.is_empty());
         assert_eq!(
             projection(older.render_buffer(), agent),
             (visual_action::WALK, exported, activity::WALKING),
@@ -207,13 +207,13 @@ mod tests {
         // Saving again while both samples are still equal does not invent
         // the step. The incoming direction appears only after a later tick
         // sees the body move.
-        let resaved = older.save_snapshot_v34();
+        let resaved = older.save_snapshot_v36();
         assert!(resaved.walk_steps.is_empty());
         let mut again = Sim::new_with_lot(1, 1);
         again
-            .load_snapshot_v34(resaved)
+            .load_snapshot_v36(resaved)
             .expect("a resave of an older corner load");
-        assert!(again.save_snapshot_v34().walk_steps.is_empty());
+        assert!(again.save_snapshot_v36().walk_steps.is_empty());
         assert_eq!(
             projection(again.render_buffer(), agent),
             (visual_action::WALK, exported, activity::WALKING),
@@ -251,23 +251,23 @@ mod tests {
         let (previous, current) = samples(sim.render_buffer(), straight);
         let incoming = crate::facing_between(previous.0, previous.1, current.0, current.1).unwrap();
         assert_eq!(projection(sim.render_buffer(), straight).1, incoming);
-        let snapshot = sim.save_snapshot_v34();
+        let snapshot = sim.save_snapshot_v36();
         let mut restored = Sim::new_with_lot(1, 1);
-        restored.load_snapshot_v34(snapshot).unwrap();
+        restored.load_snapshot_v36(snapshot).unwrap();
         assert_eq!(projection(restored.render_buffer(), straight).1, incoming);
 
         let mut held = Sim::new_with_lot(16, 16);
         let paused = walker(&mut held, Position { x: 8.0, y: 8.0 }, vec![(9, 8)]);
         held.sync_render_buffer();
         held.sync_render_buffer_after_commands();
-        assert!(held.save_snapshot_v34().walk_steps.is_empty());
+        assert!(held.save_snapshot_v36().walk_steps.is_empty());
         assert_eq!(
             projection(held.render_buffer(), paused),
             (visual_action::WALK, facing::POSITIVE_X, activity::WALKING)
         );
-        let held_snapshot = held.save_snapshot_v34();
+        let held_snapshot = held.save_snapshot_v36();
         let mut loaded = Sim::new_with_lot(1, 1);
-        loaded.load_snapshot_v34(held_snapshot).unwrap();
+        loaded.load_snapshot_v36(held_snapshot).unwrap();
         assert_eq!(
             projection(loaded.render_buffer(), paused).1,
             facing::POSITIVE_X
@@ -303,7 +303,7 @@ mod tests {
             assert_eq!(samples(sim.render_buffer(), agent), (shifted, shifted));
             assert_eq!(projection(sim.render_buffer(), agent).1, incoming);
             let stored = sim
-                .save_snapshot_v34()
+                .save_snapshot_v36()
                 .walk_steps
                 .into_iter()
                 .find(|step| step.person == agent.index_u32())
@@ -313,10 +313,10 @@ mod tests {
                 Some((previous.0 + dx as f32, previous.1 + dy as f32))
             );
 
-            let snapshot = sim.save_snapshot_v34();
+            let snapshot = sim.save_snapshot_v36();
             let hash = sim.world_hash();
             let mut loaded = Sim::new_with_lot(1, 1);
-            loaded.load_snapshot_v34(snapshot).unwrap();
+            loaded.load_snapshot_v36(snapshot).unwrap();
             assert_eq!(loaded.world_hash(), hash);
             assert_eq!(samples(loaded.render_buffer(), agent), (shifted, shifted));
             assert_eq!(projection(loaded.render_buffer(), agent).1, incoming);

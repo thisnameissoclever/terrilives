@@ -1,25 +1,25 @@
 use std::collections::BTreeMap;
 
 use bevy_ecs::prelude::World;
-use terri_core::{save_v34::SavedWalkStep, Agent, Entity, Position, SaveSnapshotV34};
+use terri_core::{save_v36::SavedWalkStep, Agent, Entity, Position, SaveSnapshotV36};
 
-use super::{v33, Carried, SaveError, MAX_ENTITIES};
+use super::{v35, Carried, SaveError, MAX_ENTITIES};
 use crate::{portals, walk_steps::WalkSteps, Sim};
 
 fn rows(sim: &Sim) -> Vec<SavedWalkStep> {
     sim.world().resource::<WalkSteps>().rows.clone()
 }
 
-pub(crate) fn capture(sim: &Sim) -> SaveSnapshotV34 {
-    SaveSnapshotV34 {
-        previous: v33::capture(sim),
+pub(crate) fn capture(sim: &Sim) -> SaveSnapshotV36 {
+    SaveSnapshotV36 {
+        previous: v35::capture(sim),
         walk_steps: rows(sim),
     }
 }
 
-pub(crate) fn capture_without_commands(sim: &Sim) -> SaveSnapshotV34 {
-    SaveSnapshotV34 {
-        previous: v33::capture_without_commands(sim),
+pub(crate) fn capture_without_commands(sim: &Sim) -> SaveSnapshotV36 {
+    SaveSnapshotV36 {
+        previous: v35::capture_without_commands(sim),
         walk_steps: rows(sim),
     }
 }
@@ -60,16 +60,16 @@ fn validate_live(world: &World, rows: &[SavedWalkStep]) -> Result<(), SaveError>
 }
 
 pub(crate) fn restore(
-    snapshot: SaveSnapshotV34,
+    snapshot: SaveSnapshotV36,
     content: &'static terri_data::ContentPack,
     carried: Carried,
 ) -> Result<Sim, SaveError> {
-    let SaveSnapshotV34 {
+    let SaveSnapshotV36 {
         previous,
         walk_steps,
     } = snapshot;
     validate_shape(&walk_steps)?;
-    let mut candidate = v33::restore(previous, content, carried)?;
+    let mut candidate = v35::restore(previous, content, carried)?;
     validate_live(&candidate.world, &walk_steps)?;
     candidate
         .world
@@ -86,7 +86,7 @@ mod tests {
     use crate::Sim;
     use terri_core::{Agent, Path, Position};
 
-    fn corner_snapshot() -> (Sim, SaveSnapshotV34) {
+    fn corner_snapshot() -> (Sim, SaveSnapshotV36) {
         let mut sim = Sim::new_with_lot(16, 16);
         sim.world_mut().spawn((
             Agent,
@@ -101,19 +101,19 @@ mod tests {
             sim.tick();
             sim.sync_render_buffer();
         }
-        let snapshot = sim.save_snapshot_v34();
+        let snapshot = sim.save_snapshot_v36();
         assert!(!snapshot.walk_steps.is_empty());
         (sim, snapshot)
     }
 
-    fn rejects(snapshot: SaveSnapshotV34) {
+    fn rejects(snapshot: SaveSnapshotV36) {
         let (live, _) = corner_snapshot();
         let hash = live.world_hash();
-        let before = live.save_snapshot_v34();
+        let before = live.save_snapshot_v36();
         let mut target = live;
-        assert!(target.load_snapshot_v34(snapshot).is_err());
+        assert!(target.load_snapshot_v36(snapshot).is_err());
         assert_eq!(target.world_hash(), hash);
-        assert_eq!(target.save_snapshot_v34(), before);
+        assert_eq!(target.save_snapshot_v36(), before);
     }
 
     #[test]

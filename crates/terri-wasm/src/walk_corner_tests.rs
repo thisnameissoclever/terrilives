@@ -65,9 +65,10 @@ fn public_save_bytes_keep_a_corner_walkers_incoming_direction() {
     assert_eq!(loaded.save_bytes(), bytes);
     assert_eq!(loaded.world_hash(), source.world_hash());
 
-    let older = source.sim.save_snapshot_v33();
+    // A V35 file has no walk steps, so the corner faces the next leg.
+    let older = source.sim.save_snapshot_v35();
     let mut older_bytes = SAVE_MAGIC.to_vec();
-    older_bytes.extend(33u16.to_le_bytes());
+    older_bytes.extend(35u16.to_le_bytes());
     older_bytes.extend(postcard::to_allocvec(&older).unwrap());
     assert!(loaded.load_bytes(&older_bytes));
     assert_eq!(loaded.world_hash(), source.world_hash());
@@ -76,7 +77,7 @@ fn public_save_bytes_keep_a_corner_walkers_incoming_direction() {
     // still uses the next leg.
     let resaved = loaded.save_bytes();
     let (snapshot, tail) =
-        postcard::take_from_bytes::<terri_core::SaveSnapshotV34>(&resaved[SAVE_HEADER_BYTES..])
+        postcard::take_from_bytes::<terri_core::SaveSnapshotV36>(&resaved[SAVE_HEADER_BYTES..])
             .unwrap();
     assert!(tail.is_empty());
     assert!(snapshot.walk_steps.is_empty());
@@ -102,7 +103,7 @@ fn a_walk_step_that_matches_the_saved_position_does_not_load() {
     }
     let bytes = source.save_bytes();
     let (mut snapshot, tail) =
-        postcard::take_from_bytes::<terri_core::SaveSnapshotV34>(&bytes[SAVE_HEADER_BYTES..])
+        postcard::take_from_bytes::<terri_core::SaveSnapshotV36>(&bytes[SAVE_HEADER_BYTES..])
             .unwrap();
     assert!(tail.is_empty());
     snapshot.walk_steps[0].x = 3.0;

@@ -71,7 +71,7 @@ pub(crate) fn install(sim: &mut Sim, candidate: Sim) -> Result<(), SaveError> {
         .world
         .get_resource::<crate::player_actions::ActionDiagnostics>()
         .cloned();
-    let result = sim.adopt_restored(candidate, false, false);
+    let result = sim.adopt_native_transaction(candidate);
     sim.render = render;
     sim.portals = portals;
     if result.is_ok() {

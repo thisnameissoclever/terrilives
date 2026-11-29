@@ -8,10 +8,12 @@ The dock shows the selected person's current mood: Miserable, Low, Okay, Good or
 
 Needs, conditions, nearby people, grief, dirt, dishes, waiting and recent events can all contribute. A pleasant activity does not guarantee a good overall mood when several other things are wrong. Read the named reasons before trying to fix the meter by repeating one favorite action.
 
-Each game minute, every empty need lowers mood a little and every need above {{number:need_mood.high_level}}% raises it a little. These changes add together. If someone finishes a shower with a little Energy left, that Energy level contributes zero points for the minute. Sim details shows the accumulated effect under Mood from needs. The game keeps it when you save and load. Households from older versions start counting from the time you resume playing.
+When mood changes during play, open the [Log](ui-elements/#log) and turn on **Details + mood** to see significant changes and their causes. For example, the Log can show that a housemate's mood fell as the comfort of nearby company faded.
+
+Each game minute, every empty need lowers mood a little and every need at {{number:need_mood.high_level}}% or higher raises it a little. Needs above {{number:need_mood.very_high_level}}% raise it faster. Needs above 0% and below {{number:need_mood.high_level}}% contribute zero. Sim details shows the accumulated effect under Mood from needs. Past effects gradually fade even as current needs add their own effects. Pausing holds the current amount, and saving and loading preserves it. Older saves keep any contribution they already contain.
 
 :::numbers How quickly needs change mood
-Each need at zero costs {{number:need_mood.loss_per_hour}} mood points per game hour. Each need above {{number:need_mood.high_level}}% adds {{number:need_mood.gain_per_hour}} points per game hour. The game applies a fraction each minute. Five healthy needs held above that level for ten hours earn one mood point.
+Each empty need costs {{number:need_mood.loss_per_hour}} mood points per game hour. Each need from {{number:need_mood.high_level}}% through {{number:need_mood.very_high_level}}% adds {{number:need_mood.gain_per_hour}} points per game hour. Each need above {{number:need_mood.very_high_level}}% adds {{number:need_mood.very_high_gain_per_hour}} points per game hour in total. The game adds these rates together and applies a fraction each game minute. The existing contribution loses about half its strength over {{number:need_mood.balance_half_life_hours}} game hours. Current needs continue to change it during that time, so the displayed total may rise or fall. This contribution stays between -100 and +100.
 :::
 
 Waiting for an occupied item lowers mood more when the activity could help a pressing need. Walking, working and talking are not the same waiting state. Removing dirt or dishes can improve mood without adding personal Hygiene, and nearby liked company can improve mood without adding Social.
@@ -69,7 +71,7 @@ These conditions also lower a new person's starting life satisfaction. Managing 
 Hobbies identify kinds of activities the person finds particularly rewarding. Each game minute they spend doing something they love adds a little mood under Enjoying a hobby in Overview. The lift ends when they stop doing the activity. Walking there, waiting and putting a book back don't earn mood. You can save during a hobby and resume with the same lift.
 
 :::numbers How quickly hobbies lift mood
-An active hobby adds 0.05 mood points per game minute. The lift tops out at 2 mood points.
+An active hobby adds {{number:hobby_mood.points_per_minute}} mood points per game minute. The lift tops out at {{number:hobby_mood.max_points}} mood points.
 :::
 
 Completing a loved activity also increases any life-satisfaction reward it normally gives. Conditions can separately scale what the person earns. Activities still give their usual need benefits.
@@ -90,7 +92,11 @@ Books also have title-specific familiarity. A new physical copy does not reset a
 
 People can like or dislike object kinds. Some reactions concern an object present in the room; others concern active use. Being near a plant or an aquarium they like lifts a person's mood, and the lift does not end when they leave the room. It fades slowly: one plant's lift is gone within about two game hours after they leave, and the biggest lift, from several plants, within about four. While it fades the mood list reads "Enjoyed the plants" or "Enjoyed the aquarium" instead of "Likes the plants here", and going back to things they like lifts the mood up to what the room gives, but never higher. Being near something they dislike never lowers mood. Strong dislike of another person's TV or radio use in the same room does lower the observer's mood, and can also reduce their feeling toward the user.
 
-Relationships create their own nearby mood effects. Compatibility is based on interests, dispositions and hobbies. It is not the same as current friendship, and changing a preference does not directly set a new opinion. See [relationship causes](relationships/#causes).
+A liked person less than {{number:tuning.mood_relationship_radius}} tiles away can provide comfort based on how the observer feels about them and how close they are. As they move apart, the comfort fades gradually. It ends immediately if the observer no longer likes them or they die. Disliked people can make someone uneasy nearby. These feelings belong to the observer and need not be mutual. Compatibility is based on interests, dispositions and hobbies. It is not the same as current friendship, and changing a preference does not directly set a new opinion. See [relationship causes](relationships/#causes).
+
+:::numbers How long company lifts mood
+One person can provide up to {{number:company_mood.positive_strength}} mood points. As they move apart, that full lift takes up to {{number:company_mood.full_fade_minutes}} game minutes to fade once they are out of range. A Sim gets fewer points from a housemate they like less.
+:::
 
 ## Work and mood {#work}
 

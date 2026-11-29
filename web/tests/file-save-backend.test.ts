@@ -94,6 +94,18 @@ describe('FileSaveBackend', () => {
     expect(folder.calls.indexOf(`write ${DAMAGED}`)).toBeLessThan(folder.calls.indexOf(`write ${SLOT}`));
   });
 
+  it('protects a V34 slot from both a current save and recovery', async () => {
+    const preview = save(34, 7);
+    const folder = fakeFolder({ [SLOT]: preview, [PREVIOUS]: first });
+    const backend = new FileSaveBackend(folder.saves);
+    expect(await backend.load()).toEqual(preview);
+    await expect(backend.save(second)).rejects.toThrow();
+    expect(await backend.restoreLastGood(preview, first)).toBe(false);
+    expect(folder.files.get(SLOT)).toEqual(preview);
+    expect(folder.files.get(PREVIOUS)).toEqual(first);
+    expect(folder.calls.filter((call) => call.startsWith('write'))).toEqual([]);
+  });
+
   it('refuses to restore when the slot changed since the caller read it', async () => {
     const folder = fakeFolder({ [SLOT]: second, [PREVIOUS]: first });
     const backend = new FileSaveBackend(folder.saves);

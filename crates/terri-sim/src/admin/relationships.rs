@@ -56,6 +56,14 @@ pub(super) fn apply(world: &mut World, change: &AdminEdit) {
                 .unwrap_or_default();
             feelings.set(SimId(to), value);
             world.entity_mut(entity).insert(feelings);
+            let minimum_affinity = world
+                .resource::<Content>()
+                .0
+                .tuning
+                .mood_relationship_min_affinity;
+            if !crate::company_mood::qualifying_feeling(value, minimum_affinity) {
+                crate::company_mood::forget(world, SimId(from), SimId(to));
+            }
         }
         AdminEdit::StartFight { from, to } => {
             let actor = person(world, from).expect("validated");

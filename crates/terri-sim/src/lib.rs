@@ -63,6 +63,7 @@ pub use recipe_actions::{
     recipe_buying_requirements, usable_buying_role, usable_catalogue_needs, usable_recipe_role,
 };
 pub use save::books_migration::{LegacySnapshot, PreBookSource};
+mod company_mood;
 mod compatibility;
 #[cfg(test)]
 mod completion_sound_tests;
@@ -1648,7 +1649,7 @@ impl Sim {
     }
 
     /// Historical typed projection for inspection and fixtures whose state fits V24.
-    /// Use V33 for full continuation.
+    /// Use V36 for full continuation.
     pub fn save_snapshot_v24(&self) -> terri_core::SaveSnapshotV24 {
         build_transaction::committed(&self.world)
             .map(|snapshot| snapshot.editable.previous.clone())
@@ -1709,23 +1710,32 @@ impl Sim {
 
     /// The current household, including the previous position of each walker
     /// whose samples differed.
-    pub fn save_snapshot_v34(&self) -> terri_core::SaveSnapshotV34 {
+    pub fn save_snapshot_v36(&self) -> terri_core::SaveSnapshotV36 {
         build_transaction::committed(&self.world)
             .cloned()
-            .unwrap_or_else(|| save::v34::capture(self))
+            .unwrap_or_else(|| save::v36::capture(self))
     }
 
-    /// The V33 projection: shared swimming and active hobby mood, without
+    /// The published V35 projection carries lingering company mood, without
     /// walker steps.
-    pub fn save_snapshot_v33(&self) -> terri_core::SaveSnapshotV33 {
+    pub fn save_snapshot_v35(&self) -> terri_core::SaveSnapshotV35 {
         build_transaction::committed(&self.world)
             .map(|snapshot| snapshot.previous.clone())
+            .unwrap_or_else(|| save::v35::capture(self))
+    }
+
+    /// The published V33 projection carries active hobby mood.
+    pub fn save_snapshot_v33(&self) -> terri_core::SaveSnapshotV33 {
+        build_transaction::committed(&self.world)
+            .map(|snapshot| snapshot.previous.previous.clone())
             .unwrap_or_else(|| save::v33::capture(self))
     }
 
     /// The published V32 projection keeps shared swimming and remembered topics.
     pub fn save_snapshot_v32(&self) -> terri_core::SaveSnapshotV31 {
-        self.save_snapshot_v33().previous
+        build_transaction::committed(&self.world)
+            .map(|snapshot| snapshot.previous.previous.previous.clone())
+            .unwrap_or_else(|| save::v31::capture(self))
     }
 
     /// Unchecked field view of the V31 layout. Use its checked projection
@@ -1745,24 +1755,28 @@ impl Sim {
         pool::EXIT_TICKS
     }
 
-    /// [`Sim::save_snapshot_v34`], refusing a queue that
+    /// [`Sim::save_snapshot_v36`], refusing a queue that
     /// holds an admin command, and a world a broken admin session left with
     /// edits that would not load ([AP-save-queue] in
     /// `docs/specs/2026-11-20-admin-panel.md`): no save can record one, so a
     /// save that met one would otherwise leave it out. The command paths
     /// never leave one queued; this is the check that proves it at the save
     /// boundary.
-    pub fn try_save_snapshot_v34(&self) -> Result<terri_core::SaveSnapshotV34, SaveError> {
+    pub fn try_save_snapshot_v36(&self) -> Result<terri_core::SaveSnapshotV36, SaveError> {
         save::refuse_queued_admin(&self.world)?;
         if admin::world_broken(&self.world) {
             return Err(SaveError::AdminSessionBroken);
         }
-        Ok(self.save_snapshot_v34())
+        Ok(self.save_snapshot_v36())
     }
 
-    /// [`Sim::save_snapshot_v33`], with the same refusal as the current save.
+    /// [`Sim::save_snapshot_v35`], with the same refusal as the current save.
+    pub fn try_save_snapshot_v35(&self) -> Result<terri_core::SaveSnapshotV35, SaveError> {
+        Ok(self.try_save_snapshot_v36()?.previous)
+    }
+
     pub fn try_save_snapshot_v33(&self) -> Result<terri_core::SaveSnapshotV33, SaveError> {
-        Ok(self.try_save_snapshot_v34()?.previous)
+        Ok(self.try_save_snapshot_v35()?.previous)
     }
 
     pub fn try_save_snapshot_v32(&self) -> Result<terri_core::SaveSnapshotV31, SaveError> {
@@ -1890,16 +1904,28 @@ impl Sim {
         self.adopt_complete_activity_state(candidate)
     }
 
-    pub fn load_snapshot_v34(
+    pub fn load_snapshot_v36(
         &mut self,
-        snapshot: terri_core::SaveSnapshotV34,
+        snapshot: terri_core::SaveSnapshotV36,
     ) -> Result<(), SaveError> {
-        let candidate = save::v34::restore(
+        let candidate = save::v36::restore(
             snapshot,
             self.world.resource::<Content>().0,
             save::Carried::for_load(&self.world),
         )?;
-        self.adopt_complete_activity_state(candidate)
+        self.adopt_with_activity_policy(candidate, false, false, false, false)
+    }
+
+    pub fn load_snapshot_v35(
+        &mut self,
+        snapshot: terri_core::SaveSnapshotV35,
+    ) -> Result<(), SaveError> {
+        let candidate = save::v35::restore(
+            snapshot,
+            self.world.resource::<Content>().0,
+            save::Carried::for_load(&self.world),
+        )?;
+        self.adopt_with_activity_policy(candidate, false, false, false, false)
     }
 
     pub fn load_snapshot_v33(
@@ -2207,11 +2233,22 @@ impl Sim {
         infer_legacy_state: bool,
         adopt_legacy_conflicts: bool,
     ) -> Result<(), SaveError> {
-        self.adopt_with_activity_policy(restored, infer_legacy_state, adopt_legacy_conflicts, true)
+        self.adopt_with_activity_policy(
+            restored,
+            infer_legacy_state,
+            adopt_legacy_conflicts,
+            true,
+            true,
+        )
     }
 
     fn adopt_complete_activity_state(&mut self, restored: Sim) -> Result<(), SaveError> {
-        self.adopt_with_activity_policy(restored, false, false, false)
+        self.adopt_with_activity_policy(restored, false, false, false, true)
+    }
+
+    /// Native candidates already carry the company state of their current snapshot.
+    fn adopt_native_transaction(&mut self, restored: Sim) -> Result<(), SaveError> {
+        self.adopt_with_activity_policy(restored, false, false, true, false)
     }
 
     fn adopt_with_activity_policy(
@@ -2220,6 +2257,7 @@ impl Sim {
         infer_legacy_state: bool,
         adopt_legacy_conflicts: bool,
         infer_legacy_bath: bool,
+        seed_company: bool,
     ) -> Result<(), SaveError> {
         rooms::migration::migrate(&mut restored)?;
         let migrated_geometry = !world_geometry::current(&restored.world)
@@ -2254,6 +2292,9 @@ impl Sim {
         // The current format already requires a complete current bath continuation.
         if infer_legacy_bath {
             bath::adopt_legacy(&mut restored.world);
+        }
+        if seed_company {
+            company_mood::bootstrap(&mut restored.world);
         }
         // Restoration attaches activity state in stages; seed interpolation from the final snapshot.
         restored.render_rows.clear();
@@ -2689,6 +2730,7 @@ impl Sim {
                 (
                     need_mood::accrue,
                     hobby_mood::prune,
+                    company_mood::accrue,
                     mood::accrue_satisfaction,
                     privacy::maintain,
                 )
@@ -6080,6 +6122,7 @@ impl Sim {
         careers::hash_input_sources(&self.world, &mut hasher);
         need_mood::hash(&self.world, &mut hasher);
         hobby_mood::hash(&self.world, &mut hasher);
+        company_mood::hash(&self.world, &mut hasher);
         // Remembered topic preferences (issue 359): last, and only while
         // somebody remembers something, so every older world hashes as it
         // did.
@@ -8268,7 +8311,9 @@ mod determinism_tests {
         // topics, and remembered topics join the digest. With the memory
         // resource removed the old value comes back. The published control
         // above does not move.
-        const GOLDEN: u64 = 16348041807635976343;
+        // The current need rates and fading change the accumulated need
+        // mood rows in the digest. Native and release WebAssembly agree.
+        const GOLDEN: u64 = 4738772603668028247;
 
         let mut sim = build_scenario();
         let mut published = build_scenario_with_historical_layout(

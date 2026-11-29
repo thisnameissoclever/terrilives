@@ -1090,7 +1090,20 @@
         "crates/terri-sim/src/mood.rs"
       ],
       "review": {
-        "basis": "Each completed game minute counts empty needs and needs strictly above 80%. Their combined rate changes the saved contribution to overall mood."
+        "basis": "Each completed game minute counts empty needs, needs from 80% through 90%, and needs above 90% at their respective rates; other needs add zero. The existing saved contribution independently loses about half its strength over 12 game hours. Pausing holds it, and loading preserves it."
+      }
+    },
+    {
+      "id": "nearby-company-mood",
+      "article": "mood-and-personality",
+      "section": "likes-and-dislikes",
+      "sources": [
+        "content/tuning.toml",
+        "crates/terri-sim/src/company_mood.rs",
+        "crates/terri-sim/src/mood.rs"
+      ],
+      "review": {
+        "basis": "Directional positive feelings and proximity give comfort, which fades gradually after separation and ends when liking or the other person's life ends. Nearby dislike retains its immediate effect; proximity alone does not refill Social."
       }
     },
     {
@@ -1159,7 +1172,7 @@
         "crates/terri-sim/src/systems/satisfaction.rs"
       ],
       "review": {
-        "basis": "Completed attempts teach. Hobbies scale any completion satisfaction and give a separate capped mood lift that grows during active hobby minutes. Travel, waiting and book returns earn no lift. The lift ends when the activity stops and survives saving during the activity. Skill does not universally accelerate or increase physical benefits."
+        "basis": "Completed attempts teach. Hobbies scale any completion satisfaction and give a separate mood lift that grows by 0.10 points per active game minute to a maximum of 4 points. Travel, waiting and book returns earn no lift. The lift ends when the activity stops and survives saving during the activity. Skill does not universally accelerate or increase physical benefits."
       }
     },
     {

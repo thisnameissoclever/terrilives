@@ -142,6 +142,8 @@ fn the_hash_is_unchanged_while_everyone_holds_the_standard_shift() {
 /// chores for Sims without a job, the active hobby lift and the removed wait
 /// for an unreachable seat (see [`STANDARD_ONLY_HASH`]) moved it from
 /// 13043348246484619481, and no tree before issue 359 produced the new value.
+/// Higher need mood gains and fading move this pin from 14572578620981545019
+/// with topic memory removed.
 #[test]
 fn the_standard_only_hash_without_topic_memory() {
     let mut sim = Sim::new_from_shipped_lot();
@@ -152,7 +154,7 @@ fn the_standard_only_hash_without_topic_memory() {
     for _ in 0..600 {
         sim.tick();
     }
-    assert_eq!(sim.world_hash(), 14572578620981545019);
+    assert_eq!(sim.world_hash(), 12894667997858068098);
 }
 /// Computed at fead3700b, before the shift section of the hash existed, as
 /// 6850362082045180278. Issue 339 moved it on purpose: Tim now shelves his
@@ -182,7 +184,9 @@ fn the_standard_only_hash_without_topic_memory() {
 /// admissible, yet it used to add a waiting row to choices; without that
 /// row the first tick's choices differ, so a
 /// lift is fading at tick 600. The careers encoding check still holds.
-const STANDARD_ONLY_HASH: u64 = 18368880661169495683;
+/// Higher need mood gains and fading move the pin from 18368880661169495683.
+/// The careers block still matches the pre-shift checksum above.
+const STANDARD_ONLY_HASH: u64 = 18367267315573449020;
 
 /// [WS-determinism] item 3: the hash sees a chosen shift, a drawn one, and
 /// which shift a person holds.

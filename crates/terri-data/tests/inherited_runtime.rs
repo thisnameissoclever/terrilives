@@ -18,9 +18,15 @@ fn compile_fixture(
     let mut tuning: TuningFile =
         toml::from_str(include_str!("../../../content/tuning.toml")).unwrap();
     tuning.duration_variance = 0.0;
-    // The retained pack predates swimming and the faster mood loss at zero.
-    // Restore its authored inputs before compiling the inheritance fixtures.
+    tuning.company_mood = terri_data::pack::CompanyMoodTuning::HISTORICAL;
+    tuning.hobby_mood = terri_data::pack::HobbyMoodTuning::HISTORICAL;
+    // Preserve the retained pack's original need mood balance in both gain tiers.
+    tuning.need_mood.high_level = 80.0;
+    tuning.need_mood.high_gain_units = 2;
     tuning.need_mood.empty_loss_units = 500;
+    tuning.need_mood.very_high_level = 90.0;
+    tuning.need_mood.very_high_gain_units = 2;
+    tuning.need_mood.balance_half_life_minutes = 0;
     let mut objects: ObjectsFile = toml::from_str(&source).unwrap();
     objects
         .model

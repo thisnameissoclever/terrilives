@@ -466,13 +466,13 @@ mod tests {
             sim.tick();
         }
         assert!(active(&sim), "the sit order is active when saved");
-        let saved = sim.save_snapshot_v33();
+        let saved = sim.save_snapshot_v36();
         let hash = sim.world_hash();
         let (mut restored, ..) = reversed_table();
         restored
-            .load_snapshot_v33(saved.clone())
+            .load_snapshot_v36(saved.clone())
             .expect("an active sit order restores");
-        assert_eq!(restored.save_snapshot_v33(), saved);
+        assert_eq!(restored.save_snapshot_v36(), saved);
         assert_eq!(restored.world_hash(), hash);
         assert_eq!(
             restored

@@ -2769,10 +2769,10 @@ impl SimHandle {
     /// and the shell's `saveBytes` turns it into a thrown error so no caller
     /// stores it.
     pub fn save_bytes(&self) -> Vec<u8> {
-        let Ok(snapshot) = self.sim.try_save_snapshot_v34() else {
+        let Ok(snapshot) = self.sim.try_save_snapshot_v36() else {
             return Vec::new();
         };
-        let payload = postcard::to_allocvec(&snapshot).expect("SaveSnapshotV34 serializes");
+        let payload = postcard::to_allocvec(&snapshot).expect("SaveSnapshotV36 serializes");
         let mut bytes = Vec::with_capacity(SAVE_HEADER_BYTES + payload.len());
         bytes.extend_from_slice(&SAVE_MAGIC);
         bytes.extend_from_slice(&SAVE_SCHEMA_VERSION.to_le_bytes());
@@ -2801,9 +2801,20 @@ impl SimHandle {
         let version_start = SAVE_MAGIC.len();
         let version = u16::from_le_bytes([bytes[version_start], bytes[version_start + 1]]);
         let payload = &bytes[SAVE_HEADER_BYTES..];
+        // The unpublished walk preview wrote V34. It has no public decoder;
+        // its walk steps now ride on V35 as V36.
+        if version == 34 {
+            return false;
+        }
         if version == SAVE_SCHEMA_VERSION {
-            return match postcard::take_from_bytes::<terri_core::SaveSnapshotV34>(payload) {
-                Ok((snapshot, [])) => self.sim.load_snapshot_v34(snapshot).is_ok(),
+            return match postcard::take_from_bytes::<terri_core::SaveSnapshotV36>(payload) {
+                Ok((snapshot, [])) => self.sim.load_snapshot_v36(snapshot).is_ok(),
+                _ => false,
+            };
+        }
+        if version == 35 {
+            return match postcard::take_from_bytes::<terri_core::SaveSnapshotV35>(payload) {
+                Ok((snapshot, [])) => self.sim.load_snapshot_v35(snapshot).is_ok(),
                 _ => false,
             };
         }
@@ -5340,7 +5351,7 @@ mod boundary_tests {
         let bytes = uninterrupted.save_bytes();
         assert_eq!(
             decode_current(&bytes),
-            uninterrupted.sim.save_snapshot_v34()
+            uninterrupted.sim.save_snapshot_v36()
         );
         assert_eq!(&bytes[..SAVE_MAGIC.len()], &SAVE_MAGIC);
         assert_eq!(
@@ -9885,7 +9896,7 @@ mod boundary_tests {
             ]
         );
         assert_eq!(scores.len(), labels.len(), "the boundary columns align");
-        let expected = [-73.5, -37.0, -18.0, -6.0, 7.5, -20.0];
+        let expected = [-75.0, -37.0, -18.0, -6.0, 6.0, -20.0];
         for (index, (actual, expected)) in scores.iter().zip(expected).enumerate() {
             assert!(
                 (*actual - expected).abs() < 1e-5,
@@ -9926,7 +9937,7 @@ mod boundary_tests {
         );
         assert_eq!(
             handle.mood_snapshot_of(subject.index_u32()),
-            vec![-0.1, -0.1]
+            vec![-25.0 / 6000.0; 2]
         );
         assert!(handle.mood_summary_of(non_sim.index_u32()).is_empty());
         assert!(handle.mood_snapshot_of(non_sim.index_u32()).is_empty());
@@ -11580,6 +11591,8 @@ mod bills_boundary_tests;
 mod career_inputs_v23_tests;
 #[cfg(test)]
 mod career_tab_boundary_tests;
+#[cfg(test)]
+mod company_mood_boundary_tests;
 #[cfg(test)]
 mod hobby_mood_boundary_tests;
 #[cfg(test)]
