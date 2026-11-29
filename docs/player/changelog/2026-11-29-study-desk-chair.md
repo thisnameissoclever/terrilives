@@ -4,17 +4,17 @@ Housemates can catch colds and the flu, the warning that a housemate will die no
 
 ## New
 
-- Housemates can catch a cold or the flu. A cold lasts 3 to 6 days and the flu 7 to 14. Each gets worse, holds at its worst, then eases until the housemate recovers. A housemate is more likely to catch one after a day they worked a shift.
-- An ill housemate is less happy, and their life satisfaction slowly falls while they are ill. Housemates who like them worry, which shows in their mood as "Worried about Bill's cold".
-- A thermometer beside a housemate's name shows who is ill. Hover over it to read, for example, "Bill has a cold". The status line under the roster adds "Ill: cold" for the selected housemate.
-- Sim details shows one illness line, such as "Cold, day 3, at its worst". It says whether the illness is getting worse, at its worst, or easing.
+- Housemates can catch a cold or the flu. A cold lasts 3 to 6 days and the flu 7 to 14. Each gets worse, holds at its worst, then eases until the housemate recovers. A housemate is more likely to catch one after a day they worked a shift. Illness is on in new games and in older saves.
+- An ill housemate is less happy, and their life satisfaction slowly falls while they are ill. Housemates who do not hate them worry, which shows in their mood as "Worried about Bill's cold".
+- A thermometer beside a housemate's name shows who is ill. Hover over it to read, for example, "Bill has a cold". The status line under the selected name adds "Ill: cold" for that housemate.
+- Sim details lists one illness line among the mood reasons, such as "Cold, day 3, at its worst". It says whether the illness is getting worse, at its worst, or easing.
 - The Log lists "Casey: Caught the flu" and "Bill: Recovered from a cold" under Social. Its mood explanations name illness and worry as causes.
 - Options has a "Sims can catch colds and flu" checkbox. Turning it off ends every current illness and stops new ones. It is unavailable in Build mode, like the death setting.
 
 ## Improved
 
 - The death warning is now a separate box above the household panel. With one housemate in danger it gives a full sentence. With several it lists each housemate and the need that is empty, and each row selects that housemate.
-- The warning box has a close button. Once closed, it stays closed until the set of warnings changes, and it is not saved with the game. While it is closed, the status line shows "Will die if hunger stays empty".
+- The warning box has a close button. Once closed, it stays closed until the set of warnings changes. Whether it is closed is not saved with the game. While it is closed, the status line shows "Will die if hunger stays empty".
 - A housemate in danger now has a red outline and a warning triangle on their roster button, instead of a sentence in place of their name. An ill housemate in danger shows both marks.
 - Sim details no longer repeats the "Doing" line, since the status line already shows the activity.
 
