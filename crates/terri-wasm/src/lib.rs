@@ -1091,6 +1091,43 @@ impl SimHandle {
         self.sim.death_warning(index).unwrap_or_default()
     }
 
+    /// Whether colds and flu can begin, on by default (issue 380).
+    pub fn common_illness_enabled(&self) -> bool {
+        self.sim.common_illness_enabled()
+    }
+
+    /// Stages the common illness setting. True means the command was
+    /// queued; the drain applies it, and Build mode refuses it there.
+    pub fn set_common_illness_enabled(&mut self, enabled: bool) -> bool {
+        let bytes = postcard::to_allocvec(&SimCommand::SetCommonIllness { enabled })
+            .expect("common illness setting serializes");
+        self.enqueue_command(&bytes)
+    }
+
+    /// `[kind code, whole days since onset, stage code]` for the living
+    /// housemate at `entity_index`, with stage 0 worsening, 1 peak and 2
+    /// easing; empty for a well housemate and anything else. The length is
+    /// left out on purpose ([IL-calls] item 16).
+    pub fn illness_of(&self, entity_index: u32) -> Vec<f64> {
+        self.sim
+            .illness_of(entity_index)
+            .map_or_else(Vec::new, |view| {
+                vec![
+                    f64::from(view.kind),
+                    view.days_so_far as f64,
+                    f64::from(view.stage as u8),
+                ]
+            })
+    }
+
+    /// The label of the housemate's illness, such as "Flu", or an empty
+    /// string when they are well or are not a living housemate.
+    pub fn illness_label_of(&self, entity_index: u32) -> String {
+        self.sim
+            .illness_of(entity_index)
+            .map_or_else(String::new, |view| view.label)
+    }
+
     /// Stages recording that the sim at entity index `who` is `relation` to
     /// the sim at index `to`, with 4 for no relation at all - [FM-tie].
     /// False when the numbers are not two indices and a relation.
@@ -11591,6 +11628,8 @@ mod career_tab_boundary_tests;
 mod company_mood_boundary_tests;
 #[cfg(test)]
 mod hobby_mood_boundary_tests;
+#[cfg(test)]
+mod illness_boundary_tests;
 #[cfg(test)]
 mod illness_save_tests;
 #[cfg(test)]

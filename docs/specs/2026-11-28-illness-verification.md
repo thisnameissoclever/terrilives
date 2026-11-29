@@ -10,6 +10,7 @@ This record holds the measurements, mutation checks and changed pinned values fo
 1. [Task 5: the common illness setting](#task-5-the-common-illness-setting)
 1. [Task 6: schema 36, the hash block, Build mode and Undo](#task-6-schema-36-the-hash-block-build-mode-and-undo)
 1. [Task 7: the admin edits and read](#task-7-the-admin-edits-and-read)
+1. [Task 8: the browser reads and the setting](#task-8-the-browser-reads-and-the-setting)
 
 ## Measurement 1: the mood total before the limit
 
@@ -176,3 +177,15 @@ Checked 2026-11-28 on the uncommitted Task 7 tree over commit `c37e368a8`.
 **Moodlet sources.** The admin moodlet read already reports code 50 for the housemate's illness and 51 for worry about an ill housemate. The web decoder reads both as `other`, because the panel has no explanation for them yet; describing them belongs to the screens plan.
 
 **Formatting.** `cargo fmt --all` reformatted 17 files that this branch changed in Tasks 3 to 7, including `crates/terri-data/src/compile.rs`. No file outside the branch's changes was touched.
+
+## Task 8: the browser reads and the setting
+
+Checked 2026-11-28 on the uncommitted Task 8 tree over commit `37d48088f`.
+
+| Command | Result |
+| --- | --- |
+| `cargo test -j 2 -p terri-wasm --lib illness` | Before the exports existed, it failed to compile (no `illness_of`, `illness_label_of`, `common_illness_enabled` or `set_common_illness_enabled`). Afterwards, 6 passed. |
+| `npm test -- --maxWorkers=1 tests/illness-wasm.test.ts` in `web/`, after the wasm build | 3 passed, exit 0. |
+| `npm run typecheck` in `web/` | Exit 0. |
+
+The web stage test runs one game a week forward, then starts the flu three times in one admin session, because each start replaces the last. Running a fresh week for each case took longer than the 20 second test limit, so this test has a 60 second limit.

@@ -144,6 +144,21 @@ export interface CareerResult {
  * the coming week and every other state leave what they do not know null,
  * and at work keeps only the end of the shift.
  */
+/** The stage of an illness's course (issue 380): it worsens, peaks, then eases. */
+export type IllnessStage = 'worsening' | 'peak' | 'easing';
+
+/** Stage codes as `illness_of` writes them. */
+const ILLNESS_STAGES: readonly IllnessStage[] = ['worsening', 'peak', 'easing'];
+
+/** A housemate's illness as the screens read it; the length stays hidden. */
+export interface IllnessStatus {
+  /** The tuning's kind code. */
+  readonly kind: number;
+  /** Whole game days since it began, 0 on the first day. */
+  readonly daysSoFar: number;
+  readonly stage: IllnessStage;
+}
+
 export type GoToWorkState = 'none' | 'due' | 'late' | 'early' | 'atWork' | 'outbound' | 'inbound';
 
 export interface GoToWorkStatus {
@@ -1943,6 +1958,32 @@ export class SimBridge {
   setDeathEnabled(enabled: boolean): boolean { return this.handle.set_death_enabled(enabled); }
 
   deathWarning(index: number): string { return this.handle.death_warning(index); }
+
+  /** Whether colds and flu can begin (issue 380). */
+  commonIllnessEnabled(): boolean { return this.handle.common_illness_enabled(); }
+
+  /** Stages the common illness setting; true means it was queued, and the drain applies it. */
+  setCommonIllnessEnabled(enabled: boolean): boolean { return this.handle.set_common_illness_enabled(enabled); }
+
+  /**
+   * A living housemate's illness: the kind code, whole days since it began
+   * (0 on the first day) and its stage; null when they are well or are not
+   * a living housemate.
+   */
+  illnessOf(entityIndex: number): IllnessStatus | null {
+    if (!isU32(entityIndex)) return null;
+    const values = this.handle.illness_of(entityIndex);
+    if (values.length !== 3 || !isU32(values[0]) || !isU32(values[1])) return null;
+    const stage = ILLNESS_STAGES[values[2]];
+    if (stage === undefined) return null;
+    return { kind: values[0], daysSoFar: values[1], stage };
+  }
+
+  /** The label of the housemate's illness, such as "Flu", or '' when they are well. */
+  illnessLabelOf(entityIndex: number): string {
+    if (!isU32(entityIndex)) return '';
+    return this.handle.illness_label_of(entityIndex);
+  }
 
   familyTies(): Uint32Array {
     return this.handle.family_ties();
