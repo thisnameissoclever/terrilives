@@ -1,5 +1,5 @@
 //! Schema 35 saves from before illness (issue 380, [IL-save] in
-//! `docs/specs/2026-11-28-illness.md`), read from bytes the schema 36
+//! `docs/specs/2026-11-28-illness.md`), read from bytes the schema 37
 //! writer did not produce. The fixtures and their producer are described in
 //! `tests/fixtures/illness-v35/README.md`.
 use super::*;
@@ -45,7 +45,7 @@ fn housemates_are_ill(handle: &SimHandle) -> bool {
 fn ill_handle() -> SimHandle {
     let mut handle = SimHandle::from_lot();
     let first = SimId(handle.sim_id_of(housemate_indices(&handle)[0]));
-    let mut snapshot = handle.sim.save_snapshot_v36();
+    let mut snapshot = handle.sim.save_snapshot_v37();
     snapshot.illnesses = vec![SavedIllness {
         sim: first,
         kind: 2,
@@ -54,7 +54,7 @@ fn ill_handle() -> SimHandle {
     }];
     handle
         .sim
-        .load_snapshot_v36(snapshot)
+        .load_snapshot_v37(snapshot)
         .expect("an ill household loads");
     assert!(housemates_are_ill(&handle));
     handle
@@ -73,7 +73,7 @@ fn handle_with_the_setting_off() -> SimHandle {
 
 /// [IL-tests] item 12: each schema 35 fixture loads with common illnesses
 /// on and nobody ill, even into a world that had either, then saves as
-/// schema 36 and continues for two game days exactly like a fresh load of
+/// schema 37 and continues for two game days exactly like a fresh load of
 /// the same fixture.
 #[test]
 fn schema_35_saves_load_with_common_illness_on_and_no_illness() {

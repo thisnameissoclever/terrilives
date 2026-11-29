@@ -1,139 +1,67 @@
-//! Schema 36: the common illness setting, the illness rows and a waiting
-//! setting command (issue 380, [IL-save] in
-//! `docs/specs/2026-11-28-illness.md`).
-//!
-//! A row naming a kind the current tuning no longer has is dropped; a row
-//! whose length is outside its kind's current range keeps its stored length
-//! and runs its course. A schema-35 save loads with common illnesses on and
-//! nobody ill, because a fresh world starts that way and nothing fills it.
+use std::collections::BTreeMap;
+
 use bevy_ecs::prelude::World;
-use std::collections::BTreeSet;
-use terri_core::{Agent, CommandQueue, SaveSnapshotV36, SavedIllness, SimClock, SimCommand, SimId};
-use terri_data::pack::{IllnessClass, MAX_ILLNESS_DAYS};
+use terri_core::{save_v36::SavedWalkStep, Agent, Entity, Position, SaveSnapshotV36};
 
-use super::{v18, v35, Carried, SaveError, MAX_LIST_ENTRIES};
-use crate::illness::{Illness, Illnesses};
-use crate::{Content, Sim};
+use super::{v35, Carried, SaveError, MAX_ENTITIES};
+use crate::{portals, walk_steps::WalkSteps, Sim};
 
-fn rows(world: &World) -> (bool, Vec<SavedIllness>) {
-    let illnesses = world.resource::<Illnesses>();
-    let rows = illnesses
-        .rows()
-        .map(|(sim, illness)| SavedIllness {
-            sim,
-            kind: illness.kind,
-            start_tick: illness.start,
-            length_days: illness.length_days,
-        })
-        .collect();
-    (illnesses.common_off, rows)
-}
-
-/// Each waiting illness setting beside its position in the whole queue.
-fn queued(sim: &Sim) -> Vec<(u32, bool)> {
-    sim.world()
-        .resource::<CommandQueue>()
-        .as_slice()
-        .iter()
-        .enumerate()
-        .filter_map(|(position, command)| match *command {
-            SimCommand::SetCommonIllness { enabled } => Some((position as u32, enabled)),
-            _ => None,
-        })
-        .collect()
+fn rows(sim: &Sim) -> Vec<SavedWalkStep> {
+    sim.world().resource::<WalkSteps>().rows.clone()
 }
 
 pub(crate) fn capture(sim: &Sim) -> SaveSnapshotV36 {
-    let (common_illness_off, illnesses) = rows(sim.world());
     SaveSnapshotV36 {
         previous: v35::capture(sim),
-        common_illness_off,
-        illnesses,
-        queued_common_illness: queued(sim),
+        walk_steps: rows(sim),
     }
 }
 
-/// Capture a transaction baseline while leaving the live input queue intact.
 pub(crate) fn capture_without_commands(sim: &Sim) -> SaveSnapshotV36 {
-    let (common_illness_off, illnesses) = rows(sim.world());
     SaveSnapshotV36 {
         previous: v35::capture_without_commands(sim),
-        common_illness_off,
-        illnesses,
-        queued_common_illness: Vec::new(),
+        walk_steps: rows(sim),
     }
 }
 
-/// The checks that need only the rows: order, uniqueness and lengths.
-fn validate_shape(rows: &[SavedIllness]) -> Result<(), SaveError> {
-    if rows.len() > MAX_LIST_ENTRIES
-        || rows.windows(2).any(|pair| pair[0].sim >= pair[1].sim)
+fn validate_shape(rows: &[SavedWalkStep]) -> Result<(), SaveError> {
+    if rows.len() > MAX_ENTITIES
+        || rows.windows(2).any(|pair| pair[0].person >= pair[1].person)
         || rows
             .iter()
-            .any(|row| !(1..=MAX_ILLNESS_DAYS).contains(&row.length_days))
+            .any(|step| !step.x.is_finite() || !step.y.is_finite())
     {
         return Err(SaveError::InvalidValue);
     }
     Ok(())
 }
 
-/// The rows the current world and content keep: every row must name a
-/// living housemate and still be running at the saved tick, and none may
-/// name a common kind while common illnesses are off. A row whose kind the
-/// tuning no longer has is dropped.
-fn compatible_rows(
-    world: &World,
-    common_off: bool,
-    rows: &[SavedIllness],
-) -> Result<Vec<(SimId, Illness)>, SaveError> {
+/// The rows that still fit the restored world.
+///
+/// A walk step is presentation only, so a row that names somebody who is not
+/// a living agent, or that sits exactly on the walker's shown position, is
+/// dropped instead of refusing the save. That walker then has no stored step
+/// and faces the next path leg, as after a load of an older save. Malformed
+/// rows are refused earlier by [`validate_shape`].
+fn live_rows(world: &World, rows: Vec<SavedWalkStep>) -> Vec<SavedWalkStep> {
     if rows.is_empty() {
-        return Ok(Vec::new());
+        return rows;
     }
-    let living: BTreeSet<SimId> = world
-        .try_query_filtered::<&SimId, bevy_ecs::query::With<Agent>>()
-        .ok_or(SaveError::InvalidEntityReference)?
+    let Some(mut query) = world.try_query::<(Entity, &Agent, &Position)>() else {
+        return Vec::new();
+    };
+    let agents: BTreeMap<u32, (Entity, Position)> = query
         .iter(world)
-        .copied()
+        .map(|(entity, _, position)| (entity.index_u32(), (entity, *position)))
         .collect();
-    let pack = world.resource::<Content>().0;
-    let now = world.resource::<SimClock>().tick;
-    let day_ticks = u64::from(pack.tuning.day_ticks);
-    let mut kept = Vec::with_capacity(rows.len());
-    for row in rows {
-        if !living.contains(&row.sim) {
-            return Err(SaveError::InvalidEntityReference);
-        }
-        if row.start_tick > now || now - row.start_tick >= u64::from(row.length_days) * day_ticks {
-            return Err(SaveError::InvalidValue);
-        }
-        let Some(kind) = pack.illness.kind(row.kind) else {
-            continue;
-        };
-        if common_off && kind.class == IllnessClass::Common {
-            return Err(SaveError::InvalidValue);
-        }
-        kept.push((
-            row.sim,
-            Illness {
-                kind: row.kind,
-                start: row.start_tick,
-                length_days: row.length_days,
-            },
-        ));
-    }
-    Ok(kept)
-}
-
-/// The live world's illness state passes the load checks, so a save taken
-/// now loads ([AP-e-post] for admin edits).
-pub(crate) fn validate_live(world: &World) -> Result<(), SaveError> {
-    let (common_off, rows) = rows(world);
-    validate_shape(&rows)?;
-    let kept = compatible_rows(world, common_off, &rows)?;
-    if kept.len() != rows.len() {
-        return Err(SaveError::InvalidValue);
-    }
-    Ok(())
+    rows.into_iter()
+        .filter(|step| {
+            agents.get(&step.person).is_some_and(|(entity, position)| {
+                let shown = portals::crossing_position(world, *entity, *position);
+                step.x != shown.x || step.y != shown.y
+            })
+        })
+        .collect()
 }
 
 pub(crate) fn restore(
@@ -143,18 +71,152 @@ pub(crate) fn restore(
 ) -> Result<Sim, SaveError> {
     let SaveSnapshotV36 {
         previous,
-        common_illness_off,
-        illnesses,
-        queued_common_illness,
+        walk_steps,
     } = snapshot;
-    validate_shape(&illnesses)?;
+    validate_shape(&walk_steps)?;
     let mut candidate = v35::restore(previous, content, carried)?;
-    let kept = compatible_rows(candidate.world(), common_illness_off, &illnesses)?;
-    Illnesses::install(candidate.world_mut(), common_illness_off, kept);
-    let settings = queued_common_illness
-        .into_iter()
-        .map(|(position, enabled)| (position, SimCommand::SetCommonIllness { enabled }))
-        .collect();
-    v18::place_by_position(&mut candidate, settings, content)?;
+    let rows = live_rows(&candidate.world, walk_steps);
+    candidate.world.insert_resource(WalkSteps { rows });
+    // The load that adopts this sim syncs again. Syncing here leaves a
+    // candidate that is already facing along the saved step.
+    candidate.sync_render_buffer_after_commands();
     Ok(candidate)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Sim;
+    use terri_core::{Agent, Path, Position};
+
+    fn corner_snapshot() -> (Sim, SaveSnapshotV36) {
+        let mut sim = Sim::new_with_lot(16, 16);
+        sim.world_mut().spawn((
+            Agent,
+            Position { x: 2.0, y: 2.0 },
+            Path {
+                steps: vec![(3, 2), (3, 3)],
+                cursor: 0,
+            },
+        ));
+        sim.sync_render_buffer();
+        for _ in 0..4 {
+            sim.tick();
+            sim.sync_render_buffer();
+        }
+        let snapshot = sim.save_snapshot_v36();
+        assert!(!snapshot.walk_steps.is_empty());
+        (sim, snapshot)
+    }
+
+    fn rejects(snapshot: SaveSnapshotV36) {
+        let (live, _) = corner_snapshot();
+        let hash = live.world_hash();
+        let before = live.save_snapshot_v36();
+        let mut target = live;
+        assert!(target.load_snapshot_v36(snapshot).is_err());
+        assert_eq!(target.world_hash(), hash);
+        assert_eq!(target.save_snapshot_v36(), before);
+    }
+
+    #[test]
+    fn malformed_walk_steps_leave_the_running_game_unchanged() {
+        let (_, snapshot) = corner_snapshot();
+        let step = snapshot.walk_steps[0];
+
+        let mut duplicate = snapshot.clone();
+        duplicate.walk_steps.push(step);
+        rejects(duplicate);
+
+        let mut descending = snapshot.clone();
+        descending.walk_steps.insert(
+            0,
+            SavedWalkStep {
+                person: step.person.saturating_add(1),
+                x: 0.0,
+                y: 0.0,
+            },
+        );
+        rejects(descending);
+
+        let mut not_finite = snapshot.clone();
+        not_finite.walk_steps[0].x = f32::NAN;
+        rejects(not_finite);
+
+        let mut infinite = snapshot.clone();
+        infinite.walk_steps[0].y = f32::INFINITY;
+        rejects(infinite);
+    }
+
+    #[test]
+    fn more_walk_steps_than_the_entity_cap_are_refused() {
+        let (_, mut snapshot) = corner_snapshot();
+        snapshot.walk_steps = (0..=MAX_ENTITIES as u32)
+            .map(|person| SavedWalkStep {
+                person,
+                x: 0.0,
+                y: 0.0,
+            })
+            .collect();
+        rejects(snapshot);
+    }
+
+    #[test]
+    fn stored_walk_steps_do_not_change_what_the_simulation_does_next() {
+        let (_, snapshot) = corner_snapshot();
+        let mut bare = snapshot.clone();
+        bare.walk_steps.clear();
+        let mut with_steps = Sim::new_with_lot(1, 1);
+        with_steps
+            .load_snapshot_v36(snapshot)
+            .expect("a save with walk steps loads");
+        let mut without_steps = Sim::new_with_lot(1, 1);
+        without_steps
+            .load_snapshot_v36(bare)
+            .expect("a save without walk steps loads");
+        for _ in 0..12 {
+            with_steps.tick();
+            with_steps.sync_render_buffer();
+            without_steps.tick();
+            without_steps.sync_render_buffer();
+            assert_eq!(with_steps.world_hash(), without_steps.world_hash());
+        }
+    }
+
+    /// Loads `snapshot` into a fresh game and returns the stored rows.
+    fn loaded_rows(snapshot: &SaveSnapshotV36, hash: u64) -> Vec<SavedWalkStep> {
+        let mut target = Sim::new_with_lot(1, 1);
+        target
+            .load_snapshot_v36(snapshot.clone())
+            .expect("a walk step that does not fit is dropped, not refused");
+        assert_eq!(target.world_hash(), hash);
+        let loaded = target.save_snapshot_v36();
+        assert_eq!(loaded.previous, snapshot.previous);
+        loaded.walk_steps
+    }
+
+    #[test]
+    fn walk_steps_that_do_not_fit_the_world_are_dropped_on_load() {
+        let (live, snapshot) = corner_snapshot();
+        let hash = live.world_hash();
+        assert_eq!(loaded_rows(&snapshot, hash), snapshot.walk_steps);
+
+        let mut missing = snapshot.clone();
+        missing.walk_steps[0].person = 999_999;
+        assert!(loaded_rows(&missing, hash).is_empty());
+
+        let mut coincident = snapshot.clone();
+        coincident.walk_steps[0].x = 3.0;
+        coincident.walk_steps[0].y = 2.0;
+        assert!(loaded_rows(&coincident, hash).is_empty());
+
+        // Only the row that does not fit goes.
+        let mut extra = snapshot.clone();
+        extra.walk_steps.push(SavedWalkStep {
+            person: 999_999,
+            x: 0.0,
+            y: 0.0,
+        });
+        assert_eq!(loaded_rows(&extra, hash), snapshot.walk_steps);
+    }
 }

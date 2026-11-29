@@ -2806,10 +2806,10 @@ impl SimHandle {
     /// and the shell's `saveBytes` turns it into a thrown error so no caller
     /// stores it.
     pub fn save_bytes(&self) -> Vec<u8> {
-        let Ok(snapshot) = self.sim.try_save_snapshot_v36() else {
+        let Ok(snapshot) = self.sim.try_save_snapshot_v37() else {
             return Vec::new();
         };
-        let payload = postcard::to_allocvec(&snapshot).expect("SaveSnapshotV36 serializes");
+        let payload = postcard::to_allocvec(&snapshot).expect("SaveSnapshotV37 serializes");
         let mut bytes = Vec::with_capacity(SAVE_HEADER_BYTES + payload.len());
         bytes.extend_from_slice(&SAVE_MAGIC);
         bytes.extend_from_slice(&SAVE_SCHEMA_VERSION.to_le_bytes());
@@ -2838,10 +2838,18 @@ impl SimHandle {
         let version_start = SAVE_MAGIC.len();
         let version = u16::from_le_bytes([bytes[version_start], bytes[version_start + 1]]);
         let payload = &bytes[SAVE_HEADER_BYTES..];
+        // The unpublished walk preview wrote V34. It has no public decoder;
+        // its walk steps now ride on V35 as V36.
         if version == 34 {
             return false;
         }
         if version == SAVE_SCHEMA_VERSION {
+            return match postcard::take_from_bytes::<terri_core::SaveSnapshotV37>(payload) {
+                Ok((snapshot, [])) => self.sim.load_snapshot_v37(snapshot).is_ok(),
+                _ => false,
+            };
+        }
+        if version == 36 {
             return match postcard::take_from_bytes::<terri_core::SaveSnapshotV36>(payload) {
                 Ok((snapshot, [])) => self.sim.load_snapshot_v36(snapshot).is_ok(),
                 _ => false,
@@ -5386,7 +5394,7 @@ mod boundary_tests {
         let bytes = uninterrupted.save_bytes();
         assert_eq!(
             decode_current(&bytes),
-            uninterrupted.sim.save_snapshot_v36()
+            uninterrupted.sim.save_snapshot_v37()
         );
         assert_eq!(&bytes[..SAVE_MAGIC.len()], &SAVE_MAGIC);
         assert_eq!(
@@ -11372,6 +11380,8 @@ mod window_boundary_tests {
 
 #[cfg(test)]
 mod save_v6_tests;
+#[cfg(test)]
+mod walk_corner_tests;
 
 impl SimHandle {
     fn enqueue_book(&mut self, command: terri_core::command::BookCommand) -> bool {
@@ -11572,10 +11582,32 @@ mod social_boundary_regressions {
         ));
         assert!(source.enqueue_command(&[5, 2, 0, 0]));
         assert!(source.enqueue_command(&[6, 3, 2, 0]));
-        for _ in 0..20 {
-            source.tick();
-        }
+        // A casual chat is cancelled once its recipient is asleep. Check
+        // admission after one tick, as the web twin does, then that the talk
+        // stays queued on every tick of the recipient's walk to bed, until
+        // the first tick the recipient is asleep.
+        source.tick();
         assert_eq!(source.queued_orders_of(3), 1);
+        let asleep = |source: &SimHandle| {
+            let buffer = source.sim.render_buffer();
+            let row = buffer.ids.iter().position(|id| *id == 2).unwrap();
+            buffer.activities[row] == terri_sim::render_buffer::activity::SLEEPING
+        };
+        let mut slept = false;
+        for tick in 1..40 {
+            source.tick();
+            if asleep(&source) {
+                slept = true;
+                break;
+            }
+            assert_eq!(
+                source.queued_orders_of(3),
+                1,
+                "the talk waits while its recipient walks to bed, after tick {}",
+                tick + 1
+            );
+        }
+        assert!(slept, "the recipient fell asleep within 40 ticks");
     }
 }
 

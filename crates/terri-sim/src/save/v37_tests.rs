@@ -1,9 +1,9 @@
-//! Schema 36: illness rows, the common illness setting and its waiting
+//! Schema 37: illness rows, the common illness setting and its waiting
 //! commands ([IL-save] and [IL-tests] in `docs/specs/2026-11-28-illness.md`).
 use crate::illness::{Illness, Illnesses};
 use crate::{Content, SaveError, Sim};
 use bevy_ecs::prelude::*;
-use terri_core::{Agent, CommandQueue, SaveSnapshotV36, SavedIllness, SimClock, SimCommand, SimId};
+use terri_core::{Agent, CommandQueue, SaveSnapshotV37, SavedIllness, SimClock, SimCommand, SimId};
 
 const DAY: u64 = 1440;
 /// The shipped tuning's codes: a cold, then the flu.
@@ -54,10 +54,10 @@ fn a_save_mid_illness_continues_identically_until_after_recovery() {
     let who = household(&mut live)[0].0;
     fall_ill(&mut live, who, COLD, 0, 2);
     run(&mut live, DAY + 60);
-    let saved = live.try_save_snapshot_v36().expect("saves");
+    let saved = live.try_save_snapshot_v37().expect("saves");
     assert_eq!(saved.illnesses.len(), 1, "the illness is in the save");
     let mut loaded = Sim::new_from_shipped_lot();
-    loaded.load_snapshot_v36(saved).expect("loads");
+    loaded.load_snapshot_v37(saved).expect("loads");
     assert_eq!(illness(&loaded, who), illness(&live, who));
     assert_eq!(loaded.world_hash(), live.world_hash());
     let recovery = 2 * DAY;
@@ -89,7 +89,7 @@ fn a_save_on_the_last_illness_minute_recovers_on_the_same_tick() {
     );
     let mut loaded = Sim::new_from_shipped_lot();
     loaded
-        .load_snapshot_v36(live.try_save_snapshot_v36().expect("saves"))
+        .load_snapshot_v37(live.try_save_snapshot_v37().expect("saves"))
         .expect("loads");
     assert!(illness(&loaded, who).is_some());
     live.tick();
@@ -142,10 +142,10 @@ fn a_queued_common_illness_setting_returns_to_its_place_after_a_load() {
             .push(command);
     }
     let staged = queue(&live);
-    let saved = live.try_save_snapshot_v36().expect("saves");
+    let saved = live.try_save_snapshot_v37().expect("saves");
     assert_eq!(saved.queued_common_illness, vec![(1, false), (3, true)]);
     let mut loaded = Sim::new_from_shipped_lot();
-    loaded.load_snapshot_v36(saved).expect("loads");
+    loaded.load_snapshot_v37(saved).expect("loads");
     assert_eq!(queue(&loaded), staged, "the queue keeps its order");
     assert_eq!(loaded.world_hash(), live.world_hash());
     for tick in 0..10 {
@@ -166,7 +166,7 @@ fn limited(limit: u32) -> Sim {
     sim
 }
 
-fn saved_with(commands: &[SimCommand]) -> SaveSnapshotV36 {
+fn saved_with(commands: &[SimCommand]) -> SaveSnapshotV37 {
     let mut source = Sim::new_from_shipped_lot();
     for command in commands {
         source
@@ -174,7 +174,7 @@ fn saved_with(commands: &[SimCommand]) -> SaveSnapshotV36 {
             .resource_mut::<CommandQueue>()
             .push(command.clone());
     }
-    source.try_save_snapshot_v36().expect("saves")
+    source.try_save_snapshot_v37().expect("saves")
 }
 
 /// [IL-save]: the whole stream, ordinary commands and illness settings
@@ -185,7 +185,7 @@ fn the_complete_command_stream_is_bounded() {
     let setting = |enabled| SimCommand::SetCommonIllness { enabled };
     let at_limit = saved_with(&[setting(false), setting(true), setting(false), setting(true)]);
     let mut live = limited(4);
-    live.load_snapshot_v36(at_limit)
+    live.load_snapshot_v37(at_limit)
         .expect("exactly the limit loads");
     assert_eq!(queue(&live).len(), 4);
     for over in [
@@ -205,13 +205,13 @@ fn the_complete_command_stream_is_bounded() {
         ]),
     ] {
         let mut live = limited(4);
-        let before = live.save_snapshot_v36();
+        let before = live.save_snapshot_v37();
         let hash = live.world_hash();
         assert_eq!(
-            live.load_snapshot_v36(over),
+            live.load_snapshot_v37(over),
             Err(SaveError::TooManyCommands)
         );
-        assert_eq!(live.save_snapshot_v36(), before);
+        assert_eq!(live.save_snapshot_v37(), before);
         assert_eq!(live.world_hash(), hash);
     }
 }
@@ -236,12 +236,12 @@ fn malformed_illness_rows_are_refused_without_touching_the_live_world() {
     fall_ill(&mut source, second, COLD, 0, 3);
     run(&mut source, DAY + 60);
     let tick = now(&source);
-    let good = source.try_save_snapshot_v36().expect("saves");
+    let good = source.try_save_snapshot_v37().expect("saves");
     assert_eq!(
         good.illnesses,
         vec![row(first, FLU, 0, 7), row(second, COLD, 0, 3)]
     );
-    type Edit = fn(&mut SaveSnapshotV36, u64);
+    type Edit = fn(&mut SaveSnapshotV37, u64);
     let cases: [(&str, Edit, SaveError); 9] = [
         (
             "unsorted",
@@ -290,16 +290,16 @@ fn malformed_illness_rows_are_refused_without_touching_the_live_world() {
         ),
     ];
     let mut live = Sim::new_from_shipped_lot();
-    let before = live.save_snapshot_v36();
+    let before = live.save_snapshot_v37();
     let hash = live.world_hash();
     for (name, edit, error) in cases {
         let mut bad = good.clone();
         edit(&mut bad, tick);
-        assert_eq!(live.load_snapshot_v36(bad), Err(error), "{name}");
-        assert_eq!(live.save_snapshot_v36(), before, "{name}");
+        assert_eq!(live.load_snapshot_v37(bad), Err(error), "{name}");
+        assert_eq!(live.save_snapshot_v37(), before, "{name}");
         assert_eq!(live.world_hash(), hash, "{name}");
     }
-    live.load_snapshot_v36(good)
+    live.load_snapshot_v37(good)
         .expect("the unbroken save loads");
     assert_eq!(illness(&live, first).map(|row| row.kind), Some(FLU));
 }
@@ -314,7 +314,7 @@ fn a_row_for_a_removed_kind_is_dropped_and_a_narrowed_range_keeps_its_length() {
     let (first, second) = (people[0].0, people[1].0);
     fall_ill(&mut source, first, COLD, 0, 3);
     fall_ill(&mut source, second, FLU, 0, 14);
-    let saved = source.try_save_snapshot_v36().expect("saves");
+    let saved = source.try_save_snapshot_v37().expect("saves");
     let mut content = terri_data::pack().clone();
     content.illness.kinds.retain(|kind| kind.code != COLD);
     let flu = content
@@ -328,7 +328,7 @@ fn a_row_for_a_removed_kind_is_dropped_and_a_narrowed_range_keeps_its_length() {
     let mut live = Sim::new_from_shipped_lot();
     live.world_mut()
         .insert_resource(Content(Box::leak(Box::new(content))));
-    live.load_snapshot_v36(saved).expect("loads");
+    live.load_snapshot_v37(saved).expect("loads");
     assert_eq!(illness(&live, first), None, "the removed kind is dropped");
     assert_eq!(illness(&live, second).map(|row| row.length_days), Some(14));
 }
@@ -394,18 +394,31 @@ fn a_world_without_illness_hashes_as_before() {
     assert_ne!(sim.world_hash(), hash);
 }
 
-/// [IL-save]: a schema 35 save has no illness state, so it loads with
-/// common illnesses on and nobody ill, even into a world that had both.
+/// [IL-save]: a schema 36 or 35 save has no illness state, so it loads
+/// with common illnesses on and nobody ill, even into a world that had both.
 #[test]
-fn a_schema_35_load_clears_illness_and_turns_the_setting_on() {
-    let old = Sim::new_from_shipped_lot()
-        .try_save_snapshot_v35()
-        .expect("saves");
-    let mut live = Sim::new_from_shipped_lot();
-    let who = household(&mut live)[0].0;
-    fall_ill(&mut live, who, FLU, 0, 7);
-    live.world_mut().resource_mut::<Illnesses>().common_off = true;
-    live.load_snapshot_v35(old).expect("loads");
-    assert!(live.common_illness_enabled());
-    assert_eq!(illness(&live, who), None);
+fn an_older_load_clears_illness_and_turns_the_setting_on() {
+    let source = Sim::new_from_shipped_lot();
+    let v36 = source.try_save_snapshot_v36().expect("saves");
+    let v35 = source.try_save_snapshot_v35().expect("saves");
+    type Load = Box<dyn Fn(&mut Sim) -> Result<(), SaveError>>;
+    let loads: [(&str, Load); 2] = [
+        (
+            "schema 36",
+            Box::new(move |sim| sim.load_snapshot_v36(v36.clone())),
+        ),
+        (
+            "schema 35",
+            Box::new(move |sim| sim.load_snapshot_v35(v35.clone())),
+        ),
+    ];
+    for (name, load) in loads {
+        let mut live = Sim::new_from_shipped_lot();
+        let who = household(&mut live)[0].0;
+        fall_ill(&mut live, who, FLU, 0, 7);
+        live.world_mut().resource_mut::<Illnesses>().common_off = true;
+        load(&mut live).expect(name);
+        assert!(live.common_illness_enabled(), "{name}");
+        assert_eq!(illness(&live, who), None, "{name}");
+    }
 }

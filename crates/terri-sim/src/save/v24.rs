@@ -160,7 +160,7 @@ fn queued_work_commands(sim: &Sim) -> Vec<(u32, SavedQueuedWorkCommand)> {
         .resource::<CommandQueue>()
         .as_slice()
         .iter()
-        // Issue 380: schema thirty-six places illness settings itself, so
+        // Issue 380: schema thirty-seven places illness settings itself, so
         // this list's positions count the queue without them.
         .filter(|command| !super::v18::is_illness_command(command))
         .enumerate()

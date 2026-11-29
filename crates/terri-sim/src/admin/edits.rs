@@ -131,7 +131,7 @@ fn touched(edits: &[AdminEdit]) -> Touched {
             // A fight order waits in the queue; nothing it touches is saved
             // state the loader checks beyond the queue's own rules.
             AdminEdit::StartFight { .. } => {}
-            // Schema thirty-six's illness checks run on every change below.
+            // Schema thirty-seven's illness checks run on every change below.
             AdminEdit::StartIllness { .. } | AdminEdit::EndIllness { .. } => {}
         }
     }
@@ -153,7 +153,7 @@ pub(super) fn post_condition(world: &World, edits: &[AdminEdit]) -> Result<(), (
     crate::save::v31::validate_live(world).map_err(|_| ())?;
     crate::save::v33::validate_live(world).map_err(|_| ())?;
     crate::save::v35::validate_live(world).map_err(|_| ())?;
-    crate::save::v36::validate_live(world).map_err(|_| ())?;
+    crate::save::v37::validate_live(world).map_err(|_| ())?;
     #[cfg(test)]
     super::tests_stub::post_condition(world, edits)?;
     Ok(())

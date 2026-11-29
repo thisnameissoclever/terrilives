@@ -125,7 +125,7 @@ fn set_common_illness_enabled_is_queue_acceptance_only() {
 /// days, in which the origin roll also starts at least one illness.
 /// `web/tests/illness-wasm.test.ts` runs the same scenario through the
 /// release wasm and holds the same constant.
-const ILLNESS_REPLAY_GOLDEN: u64 = 15_056_259_602_446_062_863;
+const ILLNESS_REPLAY_GOLDEN: u64 = 3_325_737_841_328_781_816;
 
 #[test]
 fn shipped_household_illness_replay_matches_its_golden_vector() {

@@ -196,7 +196,7 @@ Slice 1 of [the illness design](specs/2026-11-28-illness.md) (issue 380). Balanc
 
 | Term | Means |
 | --- | --- |
-| **illness** | A housemate's current cold or flu: its kind, the minute it began and its whole length in game days, chosen when it begins. A housemate has at most one. It ends on its own when the length has passed, or through the admin panel. Saved from schema 36. |
+| **illness** | A housemate's current cold or flu: its kind, the minute it began and its whole length in game days, chosen when it begins. A housemate has at most one. It ends on its own when the length has passed, or through the admin panel. Saved from schema 37. |
 | **illness kind** | One `[[illness.kinds]]` entry in the tuning: a code, a label, a mood label, a class, a range of lengths in days, the shape of its course and the strength of each effect. The first kinds are Cold (code 1) and Flu (code 2). |
 | **common illness** | An illness of the `common` class, which every kind in slice 1 is. The household's **common illness** setting, on by default, decides whether they can begin; switching it off ends every current common illness. It is a queued command, `SetCommonIllness`, applied by the drain and refused in Build mode. |
 | **origin roll** | The once-a-day check, at the tuning's `roll_minute`, that can start an illness in a well housemate, for each kind in code order. The chance is higher on a day the housemate worked a shift. The roll is a hash of the minute, the housemate and the kind, so it draws nothing from the shared random stream. |

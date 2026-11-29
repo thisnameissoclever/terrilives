@@ -136,13 +136,16 @@ pub(crate) fn project_reviewed_catalogue_fingerprint(source: u64, captured: &mut
     *captured = source;
 }
 
-/// A schema 35 snapshot as the current schema holds it: common illnesses on,
-/// nobody ill and no waiting illness setting.
+/// A schema 35 snapshot as the current schema holds it: no walk steps,
+/// common illnesses on, nobody ill and no waiting illness setting.
 pub(crate) fn current_from_v35(
     previous: terri_core::SaveSnapshotV35,
-) -> terri_core::SaveSnapshotV36 {
-    terri_core::SaveSnapshotV36 {
-        previous,
+) -> terri_core::SaveSnapshotV37 {
+    terri_core::SaveSnapshotV37 {
+        previous: terri_core::SaveSnapshotV36 {
+            previous,
+            walk_steps: Vec::new(),
+        },
         common_illness_off: false,
         illnesses: Vec::new(),
         queued_common_illness: Vec::new(),
@@ -150,14 +153,14 @@ pub(crate) fn current_from_v35(
 }
 
 /// Decode the complete current envelope without projecting away saved state.
-pub(crate) fn decode_current(bytes: &[u8]) -> terri_core::SaveSnapshotV36 {
+pub(crate) fn decode_current(bytes: &[u8]) -> terri_core::SaveSnapshotV37 {
     assert_eq!(&bytes[..SAVE_MAGIC.len()], SAVE_MAGIC);
     assert_eq!(
         &bytes[SAVE_MAGIC.len()..SAVE_HEADER_BYTES],
         &terri_core::SAVE_SCHEMA_VERSION.to_le_bytes()
     );
     let (snapshot, remaining) =
-        postcard::take_from_bytes::<terri_core::SaveSnapshotV36>(&bytes[SAVE_HEADER_BYTES..])
+        postcard::take_from_bytes::<terri_core::SaveSnapshotV37>(&bytes[SAVE_HEADER_BYTES..])
             .unwrap();
     assert!(remaining.is_empty());
     snapshot
@@ -165,7 +168,7 @@ pub(crate) fn decode_current(bytes: &[u8]) -> terri_core::SaveSnapshotV36 {
 macro_rules! current_view {
     ($view:ident, $payload:ty, $capture:ident, $load:ident, $($field:ident).+) => {
         #[derive(Clone, Debug, PartialEq)]
-        pub(crate) struct $view(pub terri_core::SaveSnapshotV36);
+        pub(crate) struct $view(pub terri_core::SaveSnapshotV37);
         impl std::ops::Deref for $view {
             type Target = $payload;
             fn deref(&self) -> &Self::Target { &self.0.gameplay_v20().legacy.$($field).+ }
@@ -228,24 +231,24 @@ pub(crate) trait CurrentSnapshotViews {
 }
 impl CurrentSnapshotViews for Sim {
     fn current_v17_view(&self) -> CurrentV17View {
-        CurrentV17View(self.save_snapshot_v36())
+        CurrentV17View(self.save_snapshot_v37())
     }
     fn load_current_v17_view(
         &mut self,
         snapshot: CurrentV17View,
     ) -> Result<(), terri_sim::SaveError> {
-        self.load_snapshot_v36(snapshot.0)
+        self.load_snapshot_v37(snapshot.0)
     }
     fn current_v5_view(&self) -> CurrentV5View {
-        CurrentV5View(self.save_snapshot_v36())
+        CurrentV5View(self.save_snapshot_v37())
     }
     fn current_v6_view(&self) -> CurrentV6View {
-        CurrentV6View(self.save_snapshot_v36())
+        CurrentV6View(self.save_snapshot_v37())
     }
     fn load_current_v6_view(
         &mut self,
         snapshot: CurrentV6View,
     ) -> Result<(), terri_sim::SaveError> {
-        self.load_snapshot_v36(snapshot.0)
+        self.load_snapshot_v37(snapshot.0)
     }
 }

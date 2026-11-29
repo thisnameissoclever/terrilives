@@ -113,6 +113,7 @@ mod targeted_cleanup;
 pub mod test_content;
 pub mod topic_memory;
 mod waiting;
+mod walk_steps;
 
 use bevy_ecs::prelude::*;
 use bevy_ecs::schedule::ExecutorKind;
@@ -350,7 +351,12 @@ fn facing_toward_path_step(source: &terri_core::Position, path: &terri_core::Pat
     facing_between(source.x, source.y, target_x as f32, target_y as f32)
 }
 
-fn facing_between(source_x: f32, source_y: f32, target_x: f32, target_y: f32) -> Option<u32> {
+pub(crate) fn facing_between(
+    source_x: f32,
+    source_y: f32,
+    target_x: f32,
+    target_y: f32,
+) -> Option<u32> {
     use render_buffer::facing;
     let dx = target_x - source_x;
     let dy = target_y - source_y;
@@ -1646,7 +1652,7 @@ impl Sim {
     }
 
     /// Historical typed projection for inspection and fixtures whose state fits V24.
-    /// Use V36 for full continuation.
+    /// Use V37 for full continuation.
     pub fn save_snapshot_v24(&self) -> terri_core::SaveSnapshotV24 {
         build_transaction::committed(&self.world)
             .map(|snapshot| snapshot.editable.previous.clone())
@@ -1707,31 +1713,40 @@ impl Sim {
 
     /// The current household, including illness and the common illness
     /// setting.
-    pub fn save_snapshot_v36(&self) -> terri_core::SaveSnapshotV36 {
+    pub fn save_snapshot_v37(&self) -> terri_core::SaveSnapshotV37 {
         build_transaction::committed(&self.world)
             .cloned()
+            .unwrap_or_else(|| save::v37::capture(self))
+    }
+
+    /// The published V36 projection carries the previous position of each
+    /// walker whose samples differed. It has no place for illness or for a
+    /// waiting illness setting.
+    pub fn save_snapshot_v36(&self) -> terri_core::SaveSnapshotV36 {
+        build_transaction::committed(&self.world)
+            .map(|snapshot| snapshot.previous.clone())
             .unwrap_or_else(|| save::v36::capture(self))
     }
 
-    /// The published V35 projection carries lingering company mood. It has
-    /// no place for illness or for a waiting illness setting.
+    /// The published V35 projection carries lingering company mood, without
+    /// walker steps.
     pub fn save_snapshot_v35(&self) -> terri_core::SaveSnapshotV35 {
         build_transaction::committed(&self.world)
-            .map(|snapshot| snapshot.previous.clone())
+            .map(|snapshot| snapshot.previous.previous.clone())
             .unwrap_or_else(|| save::v35::capture(self))
     }
 
     /// The published V33 projection carries active hobby mood.
     pub fn save_snapshot_v33(&self) -> terri_core::SaveSnapshotV33 {
         build_transaction::committed(&self.world)
-            .map(|snapshot| snapshot.previous.previous.clone())
+            .map(|snapshot| snapshot.previous.previous.previous.clone())
             .unwrap_or_else(|| save::v33::capture(self))
     }
 
     /// The published V32 projection keeps shared swimming and remembered topics.
     pub fn save_snapshot_v32(&self) -> terri_core::SaveSnapshotV31 {
         build_transaction::committed(&self.world)
-            .map(|snapshot| snapshot.previous.previous.previous.clone())
+            .map(|snapshot| snapshot.previous.previous.previous.previous.clone())
             .unwrap_or_else(|| save::v31::capture(self))
     }
 
@@ -1752,21 +1767,27 @@ impl Sim {
         pool::EXIT_TICKS
     }
 
-    /// [`Sim::save_snapshot_v36`], refusing a queue that
+    /// [`Sim::save_snapshot_v37`], refusing a queue that
     /// holds an admin command, and a world a broken admin session left with
     /// edits that would not load ([AP-save-queue] in
     /// `docs/specs/2026-11-20-admin-panel.md`): no save can record one, so a
     /// save that met one would otherwise leave it out. The command paths
     /// never leave one queued; this is the check that proves it at the save
     /// boundary.
-    pub fn try_save_snapshot_v36(&self) -> Result<terri_core::SaveSnapshotV36, SaveError> {
+    pub fn try_save_snapshot_v37(&self) -> Result<terri_core::SaveSnapshotV37, SaveError> {
         save::refuse_queued_admin(&self.world)?;
         if admin::world_broken(&self.world) {
             return Err(SaveError::AdminSessionBroken);
         }
-        Ok(self.save_snapshot_v36())
+        Ok(self.save_snapshot_v37())
     }
 
+    /// [`Sim::save_snapshot_v36`], with the same refusal as the current save.
+    pub fn try_save_snapshot_v36(&self) -> Result<terri_core::SaveSnapshotV36, SaveError> {
+        Ok(self.try_save_snapshot_v37()?.previous)
+    }
+
+    /// [`Sim::save_snapshot_v35`], with the same refusal as the current save.
     pub fn try_save_snapshot_v35(&self) -> Result<terri_core::SaveSnapshotV35, SaveError> {
         Ok(self.try_save_snapshot_v36()?.previous)
     }
@@ -1898,6 +1919,18 @@ impl Sim {
             save::Carried::for_load(&self.world),
         )?;
         self.adopt_complete_activity_state(candidate)
+    }
+
+    pub fn load_snapshot_v37(
+        &mut self,
+        snapshot: terri_core::SaveSnapshotV37,
+    ) -> Result<(), SaveError> {
+        let candidate = save::v37::restore(
+            snapshot,
+            self.world.resource::<Content>().0,
+            save::Carried::for_load(&self.world),
+        )?;
+        self.adopt_with_activity_policy(candidate, false, false, false, false)
     }
 
     pub fn load_snapshot_v36(
@@ -2382,6 +2415,10 @@ impl Sim {
         // Issue 380: nobody is ill and common illnesses are on.
         world.insert_resource(illness::Illnesses::default());
         world.insert_resource(illness::IllnessDiagnostics::default());
+        // Previous walker positions (issue 372): presentation only, and out
+        // of the hash. An old save loads with this empty, so a corner that
+        // was saved before the field existed still uses the next path leg.
+        world.insert_resource(walk_steps::WalkSteps::default());
         world.insert_resource(player_actions::PlayerActions::default());
         world.insert_resource(player_actions::ActionDiagnostics::default());
         world.insert_resource(privacy::BoundaryDecisions::default());
@@ -4268,6 +4305,17 @@ impl Sim {
                 .map(|row| row.entity),
         );
         self.socket_projected_entities = previous_socket_projection;
+
+        // Record the step only when interpolation advances. A load or a
+        // pause keeps the restored rows: both samples are equal then, so
+        // recording would erase the step the load still needs.
+        if advance_interpolation {
+            let recorded = walk_steps::record(&self.render);
+            self.world
+                .insert_resource(walk_steps::WalkSteps { rows: recorded });
+        }
+        let steps = self.world.resource::<walk_steps::WalkSteps>().rows.clone();
+        walk_steps::apply_equal_sample_facing(&mut self.render, &steps, facing_between);
     }
 
     pub fn render_buffer(&self) -> &render_buffer::RenderBuffer {

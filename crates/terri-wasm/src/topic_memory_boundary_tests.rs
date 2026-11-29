@@ -78,16 +78,18 @@ fn memories_cross_the_boundary_through_a_save() {
     let mut handle = SimHandle::from_lot();
     crate::illness_boundary_tests::without_illness(&mut handle);
     assert!(handle.load_bytes(SUNDAY));
-    // Two game days: the first after this save, a Monday, happens to leave
-    // no remembered chat.
-    for _ in 0..2 * 1440 {
+    // Three game days. The study desk chair's side and back seat approaches
+    // moved the household's schedule, and the first remembered chat now
+    // comes about four hours into the third day after this save, so two
+    // days no longer leave one; the run was lengthened by a day.
+    for _ in 0..3 * 1440 {
         handle.tick();
     }
     let bytes = handle.save_bytes();
     let saved = decode_current(&bytes);
     assert!(
         !saved.topic_memory.is_empty(),
-        "two days of chats leave memories"
+        "three days of chats leave memories"
     );
     let mut reloaded = SimHandle::from_lot();
     crate::illness_boundary_tests::without_illness(&mut reloaded);
