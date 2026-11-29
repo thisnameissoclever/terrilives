@@ -15,6 +15,7 @@ This record holds the measurements, mutation checks and changed pinned values fo
 1. [Task 10: the tripwire and the cross-target golden](#task-10-the-tripwire-and-the-cross-target-golden)
 1. [Task 11: maintainer documents and the player reference](#task-11-maintainer-documents-and-the-player-reference)
 1. [Task 12: local CI before merging main](#task-12-local-ci-before-merging-main)
+1. [Merging main: schema 37](#merging-main-schema-37)
 
 ## Measurement 1: the mood total before the limit
 
@@ -317,3 +318,28 @@ The three failures also fail on base `f27417d9b` without this branch's changes:
 1. In `web/tests/preparation-error-diagnostics.test.ts`, the test that expects a worker AbortError to read "Compiler aborted its calculation".
 
 Clippy's `type_complexity` warning on the tuning test in `crates/terri-data/src/compile.rs` was fixed with a type alias in `739930a69`, and the player reference fingerprints were refreshed in `c42664fc9`.
+
+## Merging main: schema 37
+
+Merged origin/main at `bf4e48dba` on 2026-11-29, in merge commit `a5ee125b6`. Main's PR 377 took schema 36 for walk steps, and no other remote branch or worktree held 37, so illness moved to schema 37 over main's 36.
+
+**Save layers.** The illness layer became `SaveSnapshotV37` (`crates/terri-core/src/save_v37.rs`, `crates/terri-sim/src/save/v37.rs`), wrapping main's V36. The current save, Build's baseline, the admin baseline and every current-save test moved to 37, and each projection to an older schema gained one layer. Many lines both sides had changed identically merged as a single change, so every file both sides touched was checked for chains one layer short, including four that only serialize bytes and so would not fail to compile. A schema 36 save loads with common illnesses on and nobody ill, checked by `an_older_load_clears_illness_and_turns_the_setting_on` and by the web import test for versions 36 and 35.
+
+**Build drafts.** Main's draft left walk steps out, because they are presentation only and differ between the live world and a replayed candidate; this branch's draft carried illness. Both build paths now compare through `same_apart_from_walk_steps` in `crates/terri-sim/src/build_transaction.rs`, which names every V37 field and leaves only the walk steps out.
+
+**Pinned values changed.** `crates/terri-data/tests/fixtures/inherited-runtime.pack` was regenerated with `TERRI_WRITE_RUNTIME_FIXTURE=1`, and `docs/player/reviewed-sources.json` was refreshed; the generated player reference did not change. The illness golden moved from `15056259602446062863` to `3325737841328781816`, because main changed the shipped content and the study chair seating, which moves the household's schedule. Main itself lengthened a topic memory test by a day for the same reason. With the new constant, `cargo test --release -j 2 -p terri-wasm --lib -- shipped_household_illness_replay_matches_its_golden_vector` passed, exit 0, and `npx vitest run --maxWorkers=1 tests/illness-wasm.test.ts` passed 4 tests, exit 0.
+
+**Tripwire.** With the panic at the top of `illness::start` again, `TERRI_ILLNESS_TRIPWIRE=1 cargo test -j 2 --workspace --no-fail-fast` exited 101 with 3627 passed and 39 failed (`.local-build/merge-tripwire.log`, local, ignored). 31 start an illness on purpose. 8 guard other mechanisms and now reach an illness on shipped content, because main's schedule moved the first roll that starts one. Without the tripwire, four of them failed on main's pinned hashes: `activity_log_tests::activity_log_never_changes_the_world`, `activity_log_tests::the_two_day_fold_without_the_work_knobs_is_unchanged`, `careers::job_search_tests::the_shipped_household_hash_and_draws_through_thursday` and `careers::job_search_tests::without_the_work_lateness_knobs_the_shipped_thursday_is_unchanged`. The other four passed: `admin_relationship_tests::an_edited_world_saved_and_reloaded_continues_identically_for_two_days`, `shifts::shift_tests::a_new_job_after_a_night_shift_starts_the_day_after_it_ends`, `systems::career::tests::the_shipped_worker_leaves_on_day_one_and_stays_home_on_day_six` and `topic_memory::tests::the_same_seed_remembers_the_same_things`. In `be58aa034` all eight run on `shipped_without_illness()` through `crate::test_content::without_illness`. With the tripwire set, all eight passed, exit 0, and main's pinned values held unchanged. The panic was removed and `crates/terri-sim/src/illness.rs` matched its saved SHA-256 each time.
+
+**Version scan.** No code outside the save layers names schema 36 as current, and the only explicit 36 left in the web tests is the import case.
+
+**Measurement 3 on the merged tree.** `--mode first-cases --seeds 30`, seeds 0 to 29, with the approved tuning:
+
+| Household | Mean first cases per year | Standard error | Within two standard errors of 1 | Days ill per housemate per year |
+| --- | --- | --- | --- | --- |
+| [P7], three workers (1006 seconds) | 1.000 | 0.152 | Yes | 1.67 |
+| Shipped, `--household shipped` (992 seconds) | 1.000 | 0.214 | Yes | 1.64 |
+
+Both stay inside the range of about 0.75 to 1.5 cases a year, so the approved tuning stands. Output: `.local-build/illness/merge-first-cases-*.txt` (local, ignored).
+
+**Earlier failures.** In a scratch worktree of origin/main at `bf4e48dba`, since removed, all three tests that failed on base `f27417d9b` passed: `admin_relationship_tests::making_a_feeling_neutral_while_paused_clears_its_lingering_comfort` (exit 0), `social_boundary_regressions::front_talk_waits_for_healthy_recipient_bed_order` (exit 0), and `web/tests/preparation-error-diagnostics.test.ts`, 38 passed, exit 0. Both Rust tests also passed on the merged tree in the tripwire run.
