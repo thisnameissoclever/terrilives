@@ -7,6 +7,20 @@ use super::*;
 use terri_core::admin::{AdminChange, AdminEdit};
 use terri_core::SimClock;
 
+/// Replaces the handle's content with the same pack without illness kinds,
+/// so a test that guards an unrelated mechanism cannot change with the
+/// illness tuning ([IL-save] item 12). This crate cannot name
+/// `terri_data::shipped_without_illness`, so it builds the same pack here.
+/// A load keeps the handle's content, so call it before loading.
+pub(crate) fn without_illness(handle: &mut SimHandle) {
+    let mut pack = handle.sim.world().resource::<Content>().0.clone();
+    pack.illness.kinds.clear();
+    handle
+        .sim
+        .world_mut()
+        .insert_resource(Content(Box::leak(Box::new(pack))));
+}
+
 /// The shipped tuning's flu code.
 const FLU: u32 = 2;
 
@@ -104,4 +118,36 @@ fn set_common_illness_enabled_is_queue_acceptance_only() {
     assert!(handle.set_common_illness_enabled(true));
     handle.flush_commands();
     assert!(handle.common_illness_enabled());
+}
+
+/// The cross-target golden for illness ([L13]): the shipped household with
+/// a seven-day flu started through the admin panel at tick 0, then 28 game
+/// days, in which the origin roll also starts at least one illness.
+/// `web/tests/illness-wasm.test.ts` runs the same scenario through the
+/// release wasm and holds the same constant.
+const ILLNESS_REPLAY_GOLDEN: u64 = 15_056_259_602_446_062_863;
+
+#[test]
+fn shipped_household_illness_replay_matches_its_golden_vector() {
+    let mut handle = SimHandle::from_lot();
+    let (people, _) = housemates_and_furniture(&handle);
+    assert_eq!(handle.admin_begin(), 0);
+    let start = AdminEdit::StartIllness {
+        sim: handle.sim_id_of(people[0]),
+        kind: FLU,
+        length_days: 7,
+        elapsed_minutes: 0,
+    };
+    let bytes = postcard::to_allocvec(&SimCommand::Admin(Box::new(AdminChange {
+        edits: vec![start],
+    })))
+    .unwrap();
+    assert_eq!(handle.admin_apply(&bytes), vec![1, 0, 0, 1]);
+    handle.admin_end();
+    for _ in 0..28 * day_ticks(&handle) {
+        handle.tick();
+    }
+    let onsets = handle.sim.illness_diagnostics().onsets;
+    assert!(onsets >= 1, "the replay also rolls an illness");
+    assert_eq!(handle.world_hash(), ILLNESS_REPLAY_GOLDEN);
 }

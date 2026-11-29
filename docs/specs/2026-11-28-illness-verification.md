@@ -12,6 +12,7 @@ This record holds the measurements, mutation checks and changed pinned values fo
 1. [Task 7: the admin edits and read](#task-7-the-admin-edits-and-read)
 1. [Task 8: the browser reads and the setting](#task-8-the-browser-reads-and-the-setting)
 1. [Task 9: measurements 2, 3 and 5, and the proposed tuning](#task-9-measurements-2-3-and-5-and-the-proposed-tuning)
+1. [Task 10: the tripwire and the cross-target golden](#task-10-the-tripwire-and-the-cross-target-golden)
 
 ## Measurement 1: the mood total before the limit
 
@@ -252,3 +253,32 @@ From the same seeded runs: 1.95 days per housemate per game year in the three-wo
 | --- | --- |
 | `cargo test -j 2 -p terri-data` | 450 passed across its test groups, exit 0. |
 | `cargo test -j 2 -p terri-sim --lib illness` | 38 passed, exit 0. |
+
+## Task 10: the tripwire and the cross-target golden
+
+Checked 2026-11-29 over commit `9b5fd7a4e`, on the proposed tuning.
+
+**Tripwire.** With an uncommitted panic at the top of `illness::start`, `TERRI_ILLNESS_TRIPWIRE=1 cargo test -j 2 --workspace --no-fail-fast` exited 101 (log: `.local-build/illness/tripwire.log`, local, ignored). 37 tests failed:
+
+1. 29 start an illness on purpose: the `illness::` tests, `admin_illness_tests`, `save::v36_tests`, `build_transaction::cases::an_illness_survives_build_cancel_confirm_purchase_and_admin_undo`, `illness_boundary_tests` and `admin_boundary_tests::admin_illness_reads_a_started_illness_and_a_well_housemate`.
+1. 2 fail on main without the tripwire: `admin_relationship_tests::making_a_feeling_neutral_while_paused_clears_its_lingering_comfort` and `social_boundary_regressions::front_talk_waits_for_healthy_recipient_bed_order`.
+1. 6 guard unrelated mechanisms and passed a roll minute on shipped content. Each now runs without illness kinds.
+
+The panic was removed afterwards. The file's SHA-256 then matched the value saved before the edit, and `git diff crates/terri-sim/src/illness.rs` was empty.
+
+| Test | Change | Why |
+| --- | --- | --- |
+| `admin_career_tests::a_career_edited_world_saved_and_reloaded_continues_identically` | Its fixture's pack gets `IllnessTable::HISTORICAL`. | An illness rolled in its two-day continuation. |
+| `bills::tests::a_trip_on_a_months_first_tick_is_billed_to_the_new_month` | Clones `terri_data::shipped_without_illness()` instead of the shipped pack. | An illness rolled in its week. |
+| `save::v22::tests::loading_schemas_fourteen_to_twenty_one_starts_an_empty_prorated_month` | Loads into a household on `shipped_without_illness()`. | An illness rolled before the month's bill. |
+| `career_inputs_v23_tests::the_first_full_week_after_a_mid_week_load_writes_a_row` | The handle's content loses its illness kinds before the load. | An illness rolled in the two weeks it runs. |
+| `topic_memory_boundary_tests::main_schema_thirty_saves_load_with_nothing_remembered_and_save_current` | The same, for both handles. | An illness rolled in the day after the load. |
+| `topic_memory_boundary_tests::memories_cross_the_boundary_through_a_save` | The same, for both handles. | An illness rolled in the two days before the save. |
+
+`terri-wasm` cannot name `terri-data`, so its three tests use `without_illness` in `crates/terri-wasm/src/illness_boundary_tests.rs`, which clones the handle's pack and clears its illness kinds. With the kinds empty, no roll runs and the illness hash block writes nothing, as with `shipped_without_illness()`. All six passed without the tripwire, and passed again with it set (sim and wasm runs both exit 0). None of them pins a hash or a recorded value, so no pinned value changed. The planning scan's other candidates did not trip.
+
+**Web check.** A command guard on this machine refuses an unscoped `npm test` run from this session, and its digest wrapper runs Jest only. The whole web suite therefore runs in Task 12 through `scripts/check-local-ci.py`. Here, `npm test -- --maxWorkers=1 tests/illness-wasm.test.ts` passed 4 tests, exit 0, after the wasm build.
+
+**Cross-target golden.** `shipped_household_illness_replay_matches_its_golden_vector`: `SimHandle::from_lot()` (the shipped seed), a 7-day flu for the first housemate through `admin_apply` at tick 0, then 28 game days. The origin roll started 1 more illness on this seed. The golden is `15056259602446062863`, read from the failure output with a placeholder. `web/tests/illness-wasm.test.ts` runs the same scenario through the release wasm, and each file names the other. The release wasm produced the same hash, and with the constant pinned, `cargo test --release -j 2 -p terri-wasm --lib -- shipped_household_illness_replay_matches_its_golden_vector` passed, exit 0, in 34.5 seconds.
+
+**Cost.** In a debug build the native golden test takes about 11.6 minutes (695 seconds), longer than any other `terri-wasm` test. The web test takes about 50 seconds.

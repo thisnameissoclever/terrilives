@@ -10,6 +10,13 @@ import { SimBridge } from '../src/bridge.js';
 /** The shipped tuning's flu code. */
 const FLU = 2;
 
+/**
+ * The cross-target golden ([L13]): the same scenario and constant as
+ * `shipped_household_illness_replay_matches_its_golden_vector` in
+ * crates/terri-wasm/src/illness_boundary_tests.rs.
+ */
+const ILLNESS_REPLAY_GOLDEN = 15056259602446062863n;
+
 let memory: WebAssembly.Memory;
 beforeAll(async () => {
   memory = (await init({ module_or_path: readFileSync('src/wasm/terri_wasm_bg.wasm') })).memory;
@@ -64,6 +71,17 @@ describe('illness through the released wasm', () => {
       sim.adminEnd();
     });
   }, 60_000);
+
+  it('replays a flu and a rolled illness over 28 days to the native golden hash', () => {
+    withGame(sim => {
+      const person = firstHousemate(sim);
+      expect(sim.adminBegin()).toBe('ok');
+      startFlu(sim, person, 0, 1);
+      sim.adminEnd();
+      for (let minute = 0; minute < 28 * sim.dayTicks(); minute += 1) sim.tick();
+      expect(sim.worldHash()).toBe(ILLNESS_REPLAY_GOLDEN);
+    });
+  }, 180_000);
 
   it('stages the household setting and applies it at the drain', () => {
     withGame(sim => {
