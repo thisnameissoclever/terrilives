@@ -6530,7 +6530,9 @@ mod tests {
         let first = |change: fn(&mut IllnessKindDef)| {
             move |illness: &mut IllnessTuningDef| change(&mut illness.kinds[0])
         };
-        let cases: Vec<(&str, Box<dyn Fn(&mut IllnessTuningDef)>)> = vec![
+        /// A case's name and the change that makes the table invalid.
+        type Case = (&'static str, Box<dyn Fn(&mut IllnessTuningDef)>);
+        let cases: Vec<Case> = vec![
             (
                 "roll minute at day length",
                 Box::new(|i| i.roll_minute = 1440),
