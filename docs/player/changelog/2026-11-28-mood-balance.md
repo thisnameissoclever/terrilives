@@ -1,6 +1,6 @@
-# Gentler moods and household fixes
+# Mood, Export save and the study desk chair
 
-Mood changes more gently when liked housemates go their separate ways. Two fixes round out the day: Export save in the installed game keeps a failure note in view, and the study desk chair can finally be used.
+Mood changes more gently when liked housemates go their separate ways. In the installed game, Export save no longer hides a note about a failed save, and housemates can now sit and read on the study desk chair.
 
 ## Improved
 
@@ -11,4 +11,4 @@ Mood changes more gently when liked housemates go their separate ways. Two fixes
 ## Fixed
 
 - In the installed game, if a save fails while the Export save window is open, the failure note stays on screen after you choose a file. Before, the note that the game was exported replaced it.
-- Housemates can now Sit on the desk chair in the study, and can Read there too. Before, neither action could start on that chair.
+- Housemates can now Sit and Read a book on the desk chair in the study. Before, neither action could start on that chair. The same goes for a desk chair you place: housemates can reach it from either side or from behind.
