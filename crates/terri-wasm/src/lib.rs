@@ -2769,10 +2769,10 @@ impl SimHandle {
     /// and the shell's `saveBytes` turns it into a thrown error so no caller
     /// stores it.
     pub fn save_bytes(&self) -> Vec<u8> {
-        let Ok(snapshot) = self.sim.try_save_snapshot_v35() else {
+        let Ok(snapshot) = self.sim.try_save_snapshot_v36() else {
             return Vec::new();
         };
-        let payload = postcard::to_allocvec(&snapshot).expect("SaveSnapshotV35 serializes");
+        let payload = postcard::to_allocvec(&snapshot).expect("SaveSnapshotV36 serializes");
         let mut bytes = Vec::with_capacity(SAVE_HEADER_BYTES + payload.len());
         bytes.extend_from_slice(&SAVE_MAGIC);
         bytes.extend_from_slice(&SAVE_SCHEMA_VERSION.to_le_bytes());
@@ -2801,10 +2801,18 @@ impl SimHandle {
         let version_start = SAVE_MAGIC.len();
         let version = u16::from_le_bytes([bytes[version_start], bytes[version_start + 1]]);
         let payload = &bytes[SAVE_HEADER_BYTES..];
+        // The unpublished walk preview wrote V34. It has no public decoder;
+        // its walk steps now ride on V35 as V36.
         if version == 34 {
             return false;
         }
         if version == SAVE_SCHEMA_VERSION {
+            return match postcard::take_from_bytes::<terri_core::SaveSnapshotV36>(payload) {
+                Ok((snapshot, [])) => self.sim.load_snapshot_v36(snapshot).is_ok(),
+                _ => false,
+            };
+        }
+        if version == 35 {
             return match postcard::take_from_bytes::<terri_core::SaveSnapshotV35>(payload) {
                 Ok((snapshot, [])) => self.sim.load_snapshot_v35(snapshot).is_ok(),
                 _ => false,
@@ -5343,7 +5351,7 @@ mod boundary_tests {
         let bytes = uninterrupted.save_bytes();
         assert_eq!(
             decode_current(&bytes),
-            uninterrupted.sim.save_snapshot_v35()
+            uninterrupted.sim.save_snapshot_v36()
         );
         assert_eq!(&bytes[..SAVE_MAGIC.len()], &SAVE_MAGIC);
         assert_eq!(
@@ -11329,6 +11337,8 @@ mod window_boundary_tests {
 
 #[cfg(test)]
 mod save_v6_tests;
+#[cfg(test)]
+mod walk_corner_tests;
 
 impl SimHandle {
     fn enqueue_book(&mut self, command: terri_core::command::BookCommand) -> bool {

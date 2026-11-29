@@ -141,14 +141,14 @@ fn buying_land_behind_the_house_keeps_an_active_pool_swim() {
     confirm(&mut sim);
 
     active.approach.0 += pack.tuning.land_strip_depth as i32;
-    let saved = sim.save_snapshot_v35();
+    let saved = sim.save_snapshot_v36();
     assert_eq!(
         saved.pools.iter().find(|row| row.actor == actor),
         Some(&active)
     );
     assert_eq!(saved.topic_memory, memories);
-    sim.load_snapshot_v35(saved.clone()).unwrap();
-    assert_eq!(sim.save_snapshot_v35(), saved);
+    sim.load_snapshot_v36(saved.clone()).unwrap();
+    assert_eq!(sim.save_snapshot_v36(), saved);
 }
 
 fn wall_refusal(
