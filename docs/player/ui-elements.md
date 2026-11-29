@@ -12,7 +12,9 @@ The paths below use the actual button and panel names. Desktop uses clicks and r
 
 Desktop: choose a name under Household in the bottom dock. Phone: use the Household name buttons along the bottom; expand the dock with the up-chevron if needed. Selecting a person changes the name, current activity, mood, satisfaction and all Sim details to that person's information.
 
-Edit sits beside the selected name and opens that person's character draft. It is hidden without a selected person. Critical needs appear beside the current activity and remain visible when the dock is collapsed. A warning near a household name helps you spot another person who needs attention.
+Edit sits beside the selected name and opens that person's character draft. It is hidden without a selected person. Critical needs appear after the current activity and remain visible when the dock is collapsed. When the selected person is ill, Ill: cold or Ill: flu appears between the activity and the critical needs.
+
+Household buttons show only names, plus marks that help you spot someone who needs attention. A thermometer after a name means that person is ill; hover over it to read, for example, Bill has a cold. A red outline and a warning triangle mean that person will die if a need stays empty. A person who is ill and in danger shows both marks, and hovering reads, for example, Bill is in danger and has a cold. The marks are not buttons of their own: choose the name to select the person.
 
 Click or tap empty floor to clear the selection. Hollow mood, life-satisfaction and need tracks mean no person is selected. On a phone, expand the dock to see the empty need tracks. Sim details and Queue require a selected person; Chores remains available for the household.
 
@@ -21,6 +23,14 @@ If the activity beside the selected name is clipped, hover over it, focus it wit
 :::illustration household
 
 :::illustration dock-no-selection
+
+### Death warnings {#death-warnings}
+
+While Sims can die if hunger or energy stays empty is ticked in [Options](#options), a warning box appears above the dock when a housemate's hunger or energy has stayed empty long enough to put them in danger. With one person in danger it gives a full sentence, such as Bill's hunger is empty. They will die if it stays empty. With several it lists each person and the empty need, such as Bill: hunger, under the heading These Sims will die if a need stays empty. Each row is a button that selects that person; the selected person's own row is plain. A warning goes away when that need is no longer empty or when the setting is turned off.
+
+The × button, named Close warnings, closes the box. It stays closed until the set of warnings changes, such as a second housemate coming into danger, and then it opens again. Whether it is closed is not saved, so Load, New game and reloading open it again while the danger lasts. While it is closed and the selected person is in danger, the status line says Will die if hunger stays empty, with a warning triangle. The empty need is left out of Critical, since the box or this status already names it.
+
+:::illustration household-warnings
 
 ## Clock, speed and camera {#clock-and-speed}
 
@@ -42,11 +52,13 @@ Choose Player guide directly below Build and Options. The link remains available
 
 ## Log {#log}
 
-Choose Log at the top right to see what the household has done recently. Each line starts with the person it is about, such as Tim: Read a book or Bill: Annoyed by Tim's dishes. The oldest line is at the top and the newest at the bottom; the list follows new lines while you are scrolled to the bottom. The Log does not pause the game and stays open while you play. Close, Escape or the Log button closes it. Opening Options or Sim details closes the Log, and opening the Log closes them. On a phone, the open Log covers the screen down to the dock. The Log button is hidden in Build mode.
+Choose Log at the top right to see what the household has done recently. Each line starts with the person it is about, such as Tim: Read a book or Bill: Annoyed by Tim's dishes. Illness lines read, for example, Casey: Caught the flu, Bill: Recovered from a cold, or Bill: No longer has a cold when an illness is ended by turning the setting off. The oldest line is at the top and the newest at the bottom; the list follows new lines while you are scrolled to the bottom. The Log does not pause the game and stays open while you play. Close, Escape or the Log button closes it. Opening Options or Sim details closes the Log, and opening the Log closes them. On a phone, the open Log covers the screen down to the dock. The Log button is hidden in Build mode.
 
-The filter buttons choose what the Log shows. Actions, Social and Career are on at first. Actions shows finished activities, chats and fights. Social shows chats, fights, activities shared with company, annoyances, deaths and how people felt about each other's chores and meals, so a missed chore that someone resents shows with the filters that start on. Chores adds the week's duties and the result of every chore, including chores done for someone else. Skills adds skill levels, and Career adds hiring, quitting and weekly reviews. **Details + mood** adds numbers to activity entries and shows meaningful mood rises and falls. A mood entry gives the person, how many mood points changed, their resulting mood, and the main reason. A continuous change, such as a nearby companion walking away, can update one entry as it happens. **Timestamps** puts the day and time first, such as D2, T08:15. Your filter choices last until the page reloads.
+The filter buttons choose what the Log shows. Actions, Social and Career are on at first. Actions shows finished activities, chats and fights. Social shows chats, fights, activities shared with company, annoyances, deaths, colds and flu starting and ending, and how people felt about each other's chores and meals, so a missed chore that someone resents shows with the filters that start on. Chores adds the week's duties and the result of every chore, including chores done for someone else. Skills adds skill levels, and Career adds hiring, quitting and weekly reviews. **Details + mood** adds numbers to activity entries and shows meaningful mood rises and falls. A mood entry gives the person, how many mood points changed, their resulting mood, and the main reason. A continuous change, such as a nearby companion walking away, can update one entry as it happens. **Timestamps** puts the day and time first, such as D2, T08:15. Your filter choices last until the page reloads.
 
 :::illustration log
+
+:::illustration log-illness
 
 The Log shows the whole household. To follow one person, select them in the [Household](#household) row, then tick Only with their name, such as Only Tim, at the end of the filter row. The Log then shows only the lines that involve that person, either as the one who acted or as someone named in a shown part of the line. The checkbox follows the selected person and stays ticked until you untick it. With nobody selected, it is hidden and the Log shows everyone.
 
@@ -58,13 +70,13 @@ The Log shows the newest 200 lines. Scroll to the top and choose Show earlier en
 
 Desktop: select a person to see needs in the expanded dock, then choose Sim details for the fuller sheet. Phone: select a Household name, choose Sim details, then Overview to see all seven needs. Phone needs are not hidden inside Options.
 
-Overview also shows mood reasons, Career, Doing and Orders waiting. The Career information button opens the [review window](#career-review-window), which pauses the game. Close returns to the dock. Changing the selected housemate changes whose information the sheet describes.
+Overview also shows mood reasons, Career and Orders waiting. While the person is ill, their mood reasons include one illness line, such as Cold, day 3, at its worst, with its mood points. The line ends with getting worse, at its worst or easing, and the first day of the illness is day 1. The current activity is in the dock beside the selected name, not in Overview. The Career information button opens the [review window](#career-review-window), which pauses the game. Close returns to the dock. Changing the selected housemate changes whose information the sheet describes.
 
 :::illustration sim-needs
 
 ## Mood, habits and bed {#schedule}
 
-Open Sim details, Overview, then Personality, habits and bed. This disclosure gives personality and habit information, sleep timing and the assigned sleeping place. The mood reasons are higher in Overview.
+Open Sim details, Overview, then Personality, habits, and bed. This disclosure gives personality and habit information, sleep timing and the assigned sleeping place. The mood reasons are higher in Overview.
 
 The dock's mood meter describes the present. Its Life satisfaction meter describes longer-term wellbeing; hover or keyboard-focus it for the exact score. A No assigned bed condition means missing permanent ownership rather than merely an occupied mattress. See [Energy](needs/#energy) and [mood](mood-and-personality/#mood).
 
@@ -76,7 +88,7 @@ Choose Queue in the dock, or Sim details, then Queue. Queue new orders appends n
 
 With no player orders, Clear orders is disabled. To change the current activity, give that person a new instruction.
 
-On desktop, Ctrl or Cmd while issuing an action also appends it. With Queue new orders off, new instructions go first while earlier waiting ones remain. Doing in Overview identifies the current stage; an order such as Cook dinner can contain several stages. See [order priority](home-and-controls/#orders).
+On desktop, Ctrl or Cmd while issuing an action also appends it. With Queue new orders off, new instructions go first while earlier waiting ones remain. The activity beside the selected name identifies the current stage; an order such as Cook dinner can contain several stages. See [order priority](home-and-controls/#orders).
 
 :::illustration sim-queue
 
@@ -249,11 +261,11 @@ Choose Behind the house, Left side or Right side and inspect dimensions, price a
 
 ## Options {#options}
 
-Choose Options in the top world controls. The panel contains the game version, Close Options, Light, the death checkbox, automatic career changes, sound controls, New housemate, Save, Load, Export save, Import save, New game, Report bug, Help, Player guide and Changelog. Player guide opens these longer instructions in a new tab, or a new window in the installed game.
+Choose Options in the top world controls. The panel contains the game version, Close Options, Light, the death checkbox, the colds and flu checkbox, automatic career changes, sound controls, New housemate, Save, Load, Export save, Import save, New game, Report bug, Help, Player guide and Changelog. Player guide opens these longer instructions in a new tab, or a new window in the installed game.
 
 Report bug opens an email draft to Tim with the game version, recorded error and newest logs that fit. Review the draft and describe the problem before sending it. To copy or download the larger retained report, open [Startup report](https://natural-causes.life/startup-report.html) in the same browser. In the installed game, that link opens the website's report, which holds none of the installed game's details. See [loading failures](start-here/#loading-failure).
 
-Light: auto follows the clock; Light: flat removes the changing light cycle. Sound mutes all sound. Effects changes the overall effects mix; Voices adjusts conversations within that mix. Opening Options does not pause the household. Escape, Close Options or a press outside closes it.
+Sims can catch colds and flu, below the death checkbox, lets housemates fall ill. Untick it to end every current illness and stop new ones. Like the death checkbox, it is disabled in Build mode. Light: auto follows the clock; Light: flat removes the changing light cycle. Sound mutes all sound. Effects changes the overall effects mix; Voices adjusts conversations within that mix. Opening Options does not pause the household. Escape, Close Options or a press outside closes it.
 
 Queue new orders and Clear orders are in the selected person's Queue panel, not in Options. Automatic job search belongs to each person's Career panel. See [Options and accessibility](home-and-controls/#options).
 

@@ -1220,6 +1220,28 @@
       "review": {
         "basis": "Cleaning removes real dirt and physical completion earns other living housemates appreciation toward its actual cleaner, with or without board assignments, but supplies no bodily need reward. New assignments favor housemates without jobs while accounting for preference and workload. Housemates without jobs have higher odds of accepting a daily duty or washing dishes spontaneously, particularly when they can't reach another awake housemate on the lot. Any critical need pauses the boost. Canceled or zero-unit work earns no appreciation; already removed dirt remains removed. Accepted chore-argument responses yield to critical needs, work, book returns and player orders; failed routing ends the attempt, waiting does not reroll. The same assigned recipient must earn completion credit for the original duty in time for repair. Dish credit follows the largest current-duty contribution, with positive recipient washing during the window, regardless of the final washer. Preparation and transport cannot claim consumption benefits."
       }
+    },
+    {
+      "id": "illness",
+      "article": "mood-and-personality",
+      "section": "illness",
+      "sources": [
+        "content/tuning.toml",
+        "crates/terri-sim/src/illness.rs",
+        "crates/terri-sim/src/illness/mood.rs",
+        "crates/terri-sim/src/illness/roll.rs",
+        "web/index.html",
+        "web/src/ui/activity-log-compose.ts",
+        "web/src/ui/activity-log-words.ts",
+        "web/src/ui/common-illness-controls.ts",
+        "web/src/ui/dock-status.ts",
+        "web/src/ui/household-roster.ts",
+        "web/src/ui/household-words.ts",
+        "web/src/ui/mood-panel.ts"
+      ],
+      "review": {
+        "basis": "A well housemate rolls once a day late in the evening, more often after a shift. A cold lasts 3 to 6 days and the flu 7 to 14. Severity rises, holds and falls. It lowers the ill housemate's mood and life satisfaction and worries housemates who like them and do not hate them. The setting ends every current illness when switched off. Needs, walking, sleep and work are not changed yet, and housemates do not pass illness on yet. The roster thermometer, status line, Overview mood line and Log lines show it."
+      }
     }
   ],
   "conditions": [

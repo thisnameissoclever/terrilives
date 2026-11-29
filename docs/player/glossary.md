@@ -31,6 +31,7 @@
 | Hobby | A loved activity tag that increases completion-based life satisfaction. |
 | Home shelf slot | The shelf place retained for a borrowed book until it returns. An empty-looking slot may already belong to a copy. |
 | Hygiene | A person's current bodily cleanliness. Housework and the cleanliness preference are separate. |
+| Illness | A cold or the flu. It runs its course, lowers mood and life satisfaction, and worries housemates who like the ill person. See [colds and flu](mood-and-personality/#illness). |
 | Grievance | An actual incident attributable to another person, such as a privacy violation or an overdue assigned chore. It gives an autonomous argument a subject. See [fights](relationships/#fights). |
 | Life satisfaction | A longer-term assessment affected by sustained mood, rewarding activities, work, conditions and neglect. |
 | Mastery | Progress in a skill, used for relevant capability checks. It differs from the displayed ladder level. |
