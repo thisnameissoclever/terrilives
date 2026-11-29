@@ -918,7 +918,7 @@
     "web/src/ui/game-version.ts": "40215d8947126c6a8cf00096d15a9572370d34dba6410a3e4a050dbe80a8e137",
     "web/src/ui/help-panel.ts": "6c4259989682a74690dc06b0b8a0b5f71d0c23c266444b3b65c393f4033b842a",
     "web/src/ui/household-roster.ts": "87c1b968909058a5002e84341e000ef4ce74730c06af9de42240849e27276f8a",
-    "web/src/ui/household-status.css": "76336e886b2fa656ec2b62505b76d24f883d16a77a9a18afff25cd358827f5f5",
+    "web/src/ui/household-status.css": "5d5d7ed1696e1990655b4904db3c5e03c8d0aaca252d39f7f5fac62aafebe097",
     "web/src/ui/household-words.ts": "524b2b9daa2ccfe2a4c5c903a22c5b7d22d64cf9ed8478ba70908117fb648682",
     "web/src/ui/housemate-form.ts": "0cc04373c1205912bf1f29a1387d02607cc6277f0c97bf738669559470a26959",
     "web/src/ui/hud-scrollbar.ts": "6e81dbe90fd6adb5c977b4b1a21597b0f7d9ddecfa6ad332eef4048ba7b02e58",
