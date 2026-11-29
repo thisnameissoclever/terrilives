@@ -254,7 +254,8 @@
    under the Edit button. On a phone the name and the line share a row while
    they fit; when they do not, the whole line moves to its own row under the
    name, at the panel's full width (a wrapping row, not a grid, so the move
-   needs no measuring), and the activity keeps its full width there. */
+   needs no measuring). A very long activity wraps between words there, like
+   the critical status, and its minimum width is its longest word. */
 #sim-dock #dock-critical { flex: 0 1 auto; min-width: min-content; white-space: normal; overflow-wrap: normal; }
 /* Further lines start under "Critical", not under the "|": a hanging
    indent as wide as the bar and its 6-pixel margin (2.63 + 6 pixels at
@@ -264,7 +265,7 @@
   #sim-dock #sim-identity { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
   #sim-dock #needs-caption { flex: 0 1 auto; min-width: 0; }
   #sim-dock .dock-activity-line { flex: 1 1 auto; }
-  #sim-dock #dock-activity { flex: none; white-space: nowrap; overflow: visible; overflow-wrap: normal; }
+  #sim-dock #dock-activity { flex: 0 1 auto; min-width: min-content; white-space: normal; overflow: visible; overflow-wrap: normal; }
 }
 /* Household panel: while the selected housemate is in danger and the
    warning box is closed, a danger status follows any illness status: the

@@ -351,5 +351,8 @@ describe('the page', () => {
     expect(css).toMatch(/#household-roster-members \.household-member\[data-death-warning='true'\] \{[^}]*border-color: var\(--hud-danger\)/);
     expect(css).toContain('#sim-dock > #dock-alert {');
     expect(css).toContain('bottom: calc(100% + 13px);');
+    // A long activity ends in an ellipsis on a desktop and wraps between words on a phone.
+    expect(css).toMatch(/#sim-dock #dock-activity \{ flex: 0 1 auto; min-width: min-content; white-space: normal;/);
+    expect(css).not.toMatch(/^#dock-activity \{ flex: none; \}/m);
   });
 });
