@@ -55,7 +55,9 @@
    outside the panel's border and exactly as wide, so it cannot read as part
    of the selected housemate's card. It has one frame: a single border and a
    flat fill. Each warning is a plain row with no box or border of its own;
-   pressing a row selects the housemate it names, and hover tints the row.
+   pressing a row selects the housemate it names, and hover tints the row
+   on a pointer that can hover (a touch screen keeps the tint of the last tap
+   otherwise).
    The sentence and its colour are unchanged. */
 #sim-dock > #dock-alert {
   position: absolute;
@@ -93,7 +95,9 @@
   text-align: left;
 }
 #dock-alert button.dock-alert-line { cursor: pointer; }
-#dock-alert button.dock-alert-line:hover { --mark-cut: #4c3537; background: #4c3537; }
+@media (hover: hover) {
+  #dock-alert button.dock-alert-line:hover { --mark-cut: #4c3537; background: #4c3537; }
+}
 #dock-alert .dock-alert-line:focus-visible { outline: 2px solid var(--need-fill); outline-offset: -2px; }
 #dock-alert .dock-alert-mark { flex: none; width: 14px; height: 14px; color: var(--hud-danger); }
 #dock-alert .dock-alert-text { flex: 0 1 auto; min-width: 0; }
@@ -242,7 +246,9 @@
   line-height: 1;
   cursor: pointer;
 }
-#dock-alert .dock-alert-close:hover { background: #4c3537; }
+@media (hover: hover) {
+  #dock-alert .dock-alert-close:hover { background: #4c3537; }
+}
 #dock-alert .dock-alert-close:focus-visible { outline: 2px solid var(--need-fill); outline-offset: -2px; }
 /* Household panel, the activity line: a word never breaks. The illness
    status keeps its full width, and the critical status wraps between words
