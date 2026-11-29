@@ -205,7 +205,7 @@ describe('reads', () => {
       31, 7, 2.5, -1,
       32, 0, -12, -1,
       40, 0, -20, 900, 45, 0, -30, 1200,
-      50, 0, -8, -1, 51, 4, -2.5, -1,
+      50, 2, -8, -1, 51, 4, -2.5, -1,
     ];
     expect(decodeAdminMoodlets(rows).map(m => m.source)).toEqual([
       { kind: 'other' },
@@ -214,7 +214,7 @@ describe('reads', () => {
       { kind: 'bills' },
       { kind: 'timer', timer: 0, endsTick: 900 }, { kind: 'timer', timer: 5, endsTick: 1200 },
       // Issue 380: the housemate's own illness and worry about an ill housemate.
-      { kind: 'other' }, { kind: 'other' },
+      { kind: 'illness', illness: 2 }, { kind: 'concern', sim: 4 },
     ]);
     expect(decodeAdminMoodlets(rows)[3].score).toBe(-12);
     // 10 to 26 named a need below a mood band before needs affected mood over time.

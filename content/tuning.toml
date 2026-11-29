@@ -1229,9 +1229,10 @@ balance_half_life_minutes = 720
 # 23:00, after day shifts have settled, so a housemate wakes up ill.
 roll_minute = 1380
 
-# PROPOSED, awaiting the coordinator's approval: each daily_chance comes
-# from measurement 3 and the flu's satisfaction_loss_per_day from
-# measurement 2 in docs/specs/2026-11-28-illness-verification.md.
+# Each daily_chance comes from measurement 3 and the flu's
+# satisfaction_loss_per_day from measurement 2 in
+# docs/specs/2026-11-28-illness-verification.md; the coordinator approved
+# all three on 2026-11-29.
 # UNMEASURED starting values: shift_multiplier, the shares, the concern
 # values and the cold's satisfaction_loss_per_day. The course range and
 # the peak mood penalty come from the spec.
@@ -1251,7 +1252,7 @@ concern_strength = 3.0
 concern_build_days = 1
 satisfaction_loss_per_day = 0.2
 
-# PROPOSED and UNMEASURED values as marked for the cold.
+# Measured and UNMEASURED values as marked for the cold.
 [[illness.kinds]]
 code = 2
 label = "Flu"

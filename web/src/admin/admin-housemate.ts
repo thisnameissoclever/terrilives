@@ -316,7 +316,8 @@ class HousemateTab implements AdminTab {
         return other === undefined ? '' : W.fromFeeling(name, other.name);
       }
       case 'timer': return W.endsIn(careerDurationWords(Math.max(0, source.endsTick - now) * 1440 / dayTicks));
-      case 'other': return '';
+      // Illness and worry have no explanation in the panel yet (issue 380).
+      case 'illness': case 'concern': case 'other': return '';
     }
   }
 

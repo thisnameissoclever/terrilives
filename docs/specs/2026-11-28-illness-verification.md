@@ -14,6 +14,7 @@ This record holds the measurements, mutation checks and changed pinned values fo
 1. [Task 9: measurements 2, 3 and 5, and the proposed tuning](#task-9-measurements-2-3-and-5-and-the-proposed-tuning)
 1. [Task 10: the tripwire and the cross-target golden](#task-10-the-tripwire-and-the-cross-target-golden)
 1. [Task 11: maintainer documents and the player reference](#task-11-maintainer-documents-and-the-player-reference)
+1. [Task 12: local CI before merging main](#task-12-local-ci-before-merging-main)
 
 ## Measurement 1: the mood total before the limit
 
@@ -175,9 +176,9 @@ Checked 2026-11-28 on the uncommitted Task 7 tree over commit `c37e368a8`.
 
 **Golden bytes.** `StartIllness { sim: 300, kind: 2, length_days: 200, elapsed_minutes: 1500 }` is `[41, 1, 26, 172, 2, 2, 200, 1, 220, 11]`, and `EndIllness { sim: 300 }` is `[41, 1, 27, 172, 2]`. Three of the fields take two varint bytes.
 
-**Refusals.** A start of a kind whose class is switched off is refused as unknown content, because the panel has no sentence for a switched-off class yet. This choice is open for the coordinator.
+**Refusals.** A start of a kind whose class is switched off is refused as unknown content, because the panel has no sentence for a switched-off class yet. The coordinator accepted this on 2026-11-29.
 
-**Moodlet sources.** The admin moodlet read already reports code 50 for the housemate's illness and 51 for worry about an ill housemate. The web decoder reads both as `other`, because the panel has no explanation for them yet; describing them belongs to the screens plan.
+**Moodlet sources.** The admin moodlet read reports code 50 for the housemate's illness (`arg` its kind code) and 51 for worry about an ill housemate (`arg` their `SimId`). At first the web decoder read both as `other`. On 2026-11-29, at the coordinator's request, it gained its own sources, `illness` and `concern`, checked in `web/tests/admin-codec.test.ts`. The housemate panel still shows no explanation for either; describing them belongs to the screens plan.
 
 **Formatting.** `cargo fmt --all` reformatted 17 files that this branch changed in Tasks 3 to 7, including `crates/terri-data/src/compile.rs`. No file outside the branch's changes was touched.
 
@@ -197,7 +198,7 @@ The web stage test runs one game a week forward, then starts the flu three times
 
 Measured 2026-11-28 and 2026-11-29 with `crates/terri-sim/examples/satisfaction_study.rs`, built in release with `-j 2`. Every command below is `cargo run -j 2 --release -q -p terri-sim --example satisfaction_study --` followed by the arguments shown. Output: `.local-build/illness/t9-*.csv` (local, ignored).
 
-**Status: proposed, awaiting the coordinator's approval.** The values are in `content/tuning.toml`, marked as proposed. Only the two daily chances and the flu's life satisfaction loss were measured. The shift multiplier, the stage shares, the concern values and the cold's life satisfaction loss remain unmeasured starting values from [P4].
+**Status: approved.** The coordinator approved the three proposed values on 2026-11-29, and they are in `content/tuning.toml`. Only the two daily chances and the flu's life satisfaction loss were measured. The shift multiplier, the stage shares, the concern values and the cold's life satisfaction loss remain unmeasured starting values from [P4].
 
 | Value | Before | Proposed | From |
 | --- | --- | --- | --- |
@@ -295,3 +296,24 @@ Checked 2026-11-29 over commit `b2949074d`.
 | `node scripts/check-player-reference.mjs --verify-export` | Exit 1: 77 changed or unreviewed sources, all from this branch. |
 | `node scripts/check-player-reference.mjs --refresh` | Exit 0. Only `docs/player/reviewed-sources.json` changed; the generated reference and `docs/player/effects.json` did not, so no article prose is required. Guide impact: illness rows reach the existing mood display and Log, and their guide text comes with the screens plan in the same pull request ([P17]). |
 | `py -3 -B scripts/check-local-ci.py run --group docs --group site --report .local-build/local-ci/docs.json` | Exit 0; all five commands returned 0. |
+
+## Task 12: local CI before merging main
+
+Checked 2026-11-29 on base `f27417d9b`, before main was merged in. `scripts/check-local-ci.py` stops at the first failing command, so it ran in three parts, and no single report covers every group. Reports and logs are under `.local-build/local-ci/` (local, ignored).
+
+| Run | Commit | Result |
+| --- | --- | --- |
+| `report.json`: docs, scripts, art, Rust | `739930a69` | Docs, scripts, 13 art checks, toolchain, fmt and Clippy exit 0. The native workspace test exits 101, from a failure that predates this branch. |
+| `cargo test -j 2 --workspace --no-fail-fast` (`t12-workspace.log`) | `739930a69` | 3649 passed and 2 failed, both failing on the base. |
+| The purity check | `739930a69` | Exit 0. |
+| `report-rest.json`: site and web | `c42664fc9` | Site 4 of 4 pass. The web build, wasm, export check and typecheck exit 0. Web tests: 5920 passed and 1 failed, also failing on the base (`report-rest.logs/07.log`). |
+| The web build (`t12-build-web.log`) | `c42664fc9` | Exit 0. |
+| `report-desktop.json`: desktop | `c42664fc9` | Exit 0. |
+
+The three failures also fail on base `f27417d9b` without this branch's changes:
+
+1. `admin_relationship_tests::making_a_feeling_neutral_while_paused_clears_its_lingering_comfort`.
+1. `social_boundary_regressions::front_talk_waits_for_healthy_recipient_bed_order`.
+1. In `web/tests/preparation-error-diagnostics.test.ts`, the test that expects a worker AbortError to read "Compiler aborted its calculation".
+
+Clippy's `type_complexity` warning on the tuning test in `crates/terri-data/src/compile.rs` was fixed with a type alias in `739930a69`, and the player reference fingerprints were refreshed in `c42664fc9`.
