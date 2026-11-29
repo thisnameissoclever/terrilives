@@ -206,9 +206,6 @@ fn shared_pool_save_rejects_an_early_or_exhausted_ladder_claim() {
     path.steps = vec![(3, 5), (3, 6)];
     path.cursor = 1;
 
-    // The ladder edit moves the body onto a stored walk sample. That sample
-    // is presentation, so this pool check starts from an empty step list.
-    saved.0.walk_steps.clear();
     let mut control = SimHandle::new(12, 12);
     assert!(control.load_bytes(&bytes(&saved)), "final ladder step");
     let mut arrived = saved.clone();

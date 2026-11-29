@@ -148,6 +148,41 @@ mod tests {
         rejects(infinite);
     }
 
+    #[test]
+    fn more_walk_steps_than_the_entity_cap_are_refused() {
+        let (_, mut snapshot) = corner_snapshot();
+        snapshot.walk_steps = (0..=MAX_ENTITIES as u32)
+            .map(|person| SavedWalkStep {
+                person,
+                x: 0.0,
+                y: 0.0,
+            })
+            .collect();
+        rejects(snapshot);
+    }
+
+    #[test]
+    fn stored_walk_steps_do_not_change_what_the_simulation_does_next() {
+        let (_, snapshot) = corner_snapshot();
+        let mut bare = snapshot.clone();
+        bare.walk_steps.clear();
+        let mut with_steps = Sim::new_with_lot(1, 1);
+        with_steps
+            .load_snapshot_v36(snapshot)
+            .expect("a save with walk steps loads");
+        let mut without_steps = Sim::new_with_lot(1, 1);
+        without_steps
+            .load_snapshot_v36(bare)
+            .expect("a save without walk steps loads");
+        for _ in 0..12 {
+            with_steps.tick();
+            with_steps.sync_render_buffer();
+            without_steps.tick();
+            without_steps.sync_render_buffer();
+            assert_eq!(with_steps.world_hash(), without_steps.world_hash());
+        }
+    }
+
     /// Loads `snapshot` into a fresh game and returns the stored rows.
     fn loaded_rows(snapshot: &SaveSnapshotV36, hash: u64) -> Vec<SavedWalkStep> {
         let mut target = Sim::new_with_lot(1, 1);
