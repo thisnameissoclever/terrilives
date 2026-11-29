@@ -15,6 +15,14 @@ use crate::{portals::ActivePortals, Content, Sim};
 use terri_core::{Footprint, NeedId, SimRng, SmartObject};
 use terri_data::{CompiledInteraction, CompiledObject, ContentPack, Tuning};
 
+/// Swaps in the shipped pack without illness kinds, so a replay that guards
+/// another mechanism cannot change with the illness tuning ([IL-save] item
+/// 12 in docs/specs/2026-11-28-illness.md). Call it before the first tick.
+pub fn without_illness(sim: &mut Sim) {
+    sim.world_mut()
+        .insert_resource(Content(terri_data::shipped_without_illness()));
+}
+
 /// Historical envelopes omit owned books. Their fixtures must start with that same state.
 pub(crate) fn without_owned_books(mut sim: Sim) -> Sim {
     let seed = sim

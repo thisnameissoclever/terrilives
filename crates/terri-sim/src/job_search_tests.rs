@@ -200,6 +200,8 @@ fn every_search_on_keeps_published_hires_schedules_and_career_randomness() {
 #[test]
 fn the_shipped_household_hash_and_draws_through_thursday() {
     let mut sim = Sim::new_from_shipped_lot();
+    // Without illness, so this replay cannot change with the illness tuning.
+    crate::test_content::without_illness(&mut sim);
     for _ in 0..THROUGH_THURSDAY {
         sim.tick();
     }
@@ -338,7 +340,8 @@ const SHIPPED_THURSDAY_JOBS: [(u32, Option<&str>, Option<&str>); 3] = [
 #[test]
 fn without_the_work_lateness_knobs_the_shipped_thursday_is_unchanged() {
     let mut sim = Sim::new_from_shipped_lot();
-    let mut pack = terri_data::pack().clone();
+    // Without illness, so this replay cannot change with the illness tuning.
+    let mut pack = terri_data::shipped_without_illness().clone();
     pack.tuning.work_lateness_limit_ticks = 0;
     pack.tuning.work_bladder_relief_threshold = 0.0;
     sim.world_mut()

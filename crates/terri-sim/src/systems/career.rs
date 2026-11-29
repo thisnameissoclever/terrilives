@@ -605,6 +605,9 @@ mod tests {
     #[test]
     fn the_shipped_worker_leaves_on_day_one_and_stays_home_on_day_six() {
         let mut sim = Sim::new_from_shipped_lot();
+        // Without illness, so this replay cannot change with the illness
+        // tuning.
+        crate::test_content::without_illness(&mut sim);
         // The test watches the one shipped worker: an unemployed
         // housemate who found weekend work (careers, issue 249) would be
         // paid on the Saturday this test wants silent.

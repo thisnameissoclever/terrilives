@@ -354,6 +354,8 @@ fn run_household(
     ticks: usize,
 ) -> (Vec<u64>, SimRng, Vec<LogRecord>, ScratchSizes) {
     let mut sim = Sim::new_from_shipped_lot();
+    // Without illness, so this replay cannot change with the illness tuning.
+    crate::test_content::without_illness(&mut sim);
     sim.set_activity_log_enabled(log);
     let bystander = churn.then(|| sim.world_mut().spawn(Position { x: 2.0, y: 2.0 }).id());
     if churn {
@@ -653,7 +655,8 @@ fn the_twenty_day_fold_without_the_work_knobs_is_unchanged() {
 fn fold_without_the_work_knobs(days: usize) -> u64 {
     let mut sim = Sim::new_from_shipped_lot();
     sim.set_activity_log_enabled(false);
-    let mut pack = terri_data::pack().clone();
+    // Without illness, so this replay cannot change with the illness tuning.
+    let mut pack = terri_data::shipped_without_illness().clone();
     pack.tuning.work_lateness_limit_ticks = 0;
     pack.tuning.work_bladder_relief_threshold = 0.0;
     let ticks = days * pack.tuning.day_ticks as usize;
