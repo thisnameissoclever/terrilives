@@ -11539,10 +11539,32 @@ mod social_boundary_regressions {
         ));
         assert!(source.enqueue_command(&[5, 2, 0, 0]));
         assert!(source.enqueue_command(&[6, 3, 2, 0]));
-        for _ in 0..20 {
-            source.tick();
-        }
+        // A casual chat is cancelled once its recipient is asleep. Check
+        // admission after one tick, as the web twin does, then that the talk
+        // stays queued on every tick of the recipient's walk to bed, until
+        // the first tick the recipient is asleep.
+        source.tick();
         assert_eq!(source.queued_orders_of(3), 1);
+        let asleep = |source: &SimHandle| {
+            let buffer = source.sim.render_buffer();
+            let row = buffer.ids.iter().position(|id| *id == 2).unwrap();
+            buffer.activities[row] == terri_sim::render_buffer::activity::SLEEPING
+        };
+        let mut slept = false;
+        for tick in 1..40 {
+            source.tick();
+            if asleep(&source) {
+                slept = true;
+                break;
+            }
+            assert_eq!(
+                source.queued_orders_of(3),
+                1,
+                "the talk waits while its recipient walks to bed, after tick {}",
+                tick + 1
+            );
+        }
+        assert!(slept, "the recipient fell asleep within 40 ticks");
     }
 }
 

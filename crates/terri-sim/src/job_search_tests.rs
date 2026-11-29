@@ -308,16 +308,19 @@ fn the_shipped_household_hash_and_draws_through_thursday() {
 /// household's choices: that change alone gives 14988741566562452199
 /// (686692443648896538 with both work knobs at 0). Since shared pools,
 /// autonomy no longer scores a wait for a seat it cannot reach. The shipped desk
-/// chair's one seat approach is across the study wall, so its Sit was never
-/// admissible, yet it used to add a waiting row to choices; without that
-/// row the first tick's choices differ. With both
+/// chair's one seat approach was the desk tile in front of it, which is not
+/// walkable, so its Sit was never admissible, yet it used to add a waiting
+/// row to choices; without that row the first tick's choices differ. With both
 /// changes the two work knobs again make no difference before Thursday. The
 /// draw counts and every job and shift are unchanged. Measured at the merge of
 /// both, with the old waiting row restored to separate them.
 /// Higher need mood gains and fading change the balance in the world hash,
 /// moving it from 6355534044410395913. The seven career draws, two shift
 /// draws, and each person's job and held shift still match.
-const SHIPPED_THURSDAY: (u64, u64, u64) = (3273814965864314832, 7, 2);
+/// The study desk chair's new side and back seat approaches then moved the hash
+/// from 3273814965864314832; draws, jobs and shifts are unchanged. Measured in
+/// a debug build from the failing assertion.
+const SHIPPED_THURSDAY: (u64, u64, u64) = (6247834648342030042, 7, 2);
 const SHIPPED_THURSDAY_JOBS: [(u32, Option<&str>, Option<&str>); 3] = [
     (0, Some("office_job"), Some("standard")),
     (1, Some("kitchen_porter"), Some("standard")),
