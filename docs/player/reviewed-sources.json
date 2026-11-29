@@ -94,7 +94,7 @@
     "crates/terri-data/examples/player_guide.rs": "eba8bc0646843c3d7e2cb619efde4888755a1b5599920bee26069eba82d7b09c",
     "crates/terri-data/src/autonomy_tuning.rs": "15d7b6af93724d51afeab0e01a198b7eeaa6dd8b95f2dec53a09d4c73c8f9da7",
     "crates/terri-data/src/books.rs": "08cfea1441fd52ef5815b4e1f807c13b9917c213434b227960851c3eae84b783",
-    "crates/terri-data/src/compile.rs": "c2b0ddb57595e78a3dff4ef5a21869f08e50589034d6118e2587cc43351f4796",
+    "crates/terri-data/src/compile.rs": "b5e818e1936228058770720983827ec0936cb3ee18c48f74f6db1a759e8b9612",
     "crates/terri-data/src/error.rs": "f0f4af3ca41231b7315d7b98c57d1a71af422bfe22d5cd8e60a8a0022e5f3bea",
     "crates/terri-data/src/hierarchy.rs": "be5d3ce576100d691107107b28dc502518403ad5302d182f6f1942588150edf5",
     "crates/terri-data/src/lib.rs": "fa822fe0b404bc9707339117ae6dd80349824afa7ec98552aff8f7c2be746d00",
