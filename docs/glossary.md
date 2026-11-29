@@ -190,6 +190,20 @@ These are a person's feelings about things in the house. They are separate from 
 | `household funds:` | The household's money, credited on each shift's return. Shared by the whole lot, not per sim. |
 | **the cost of a job** | Deliberately just the TIME. A career's satisfaction payout is small and can never be negative - what a bad job costs a life is the hours it eats from everything else, which the trace measures. |
 
+## Illness
+
+Slice 1 of [the illness design](specs/2026-11-28-illness.md) (issue 380). Balance values are in `content/tuning.toml` under `[illness]`; do not copy them here.
+
+| Term | Means |
+| --- | --- |
+| **illness** | A housemate's current cold or flu: its kind, the minute it began and its whole length in game days, chosen when it begins. A housemate has at most one. It ends on its own when the length has passed, or through the admin panel. Saved from schema 36. |
+| **illness kind** | One `[[illness.kinds]]` entry in the tuning: a code, a label, a mood label, a class, a range of lengths in days, the shape of its course and the strength of each effect. The first kinds are Cold (code 1) and Flu (code 2). |
+| **common illness** | An illness of the `common` class, which every kind in slice 1 is. The household's **common illness** setting, on by default, decides whether they can begin; switching it off ends every current common illness. It is a queued command, `SetCommonIllness`, applied by the drain and refused in Build mode. |
+| **origin roll** | The once-a-day check, at the tuning's `roll_minute`, that can start an illness in a well housemate, for each kind in code order. The chance is higher on a day the housemate worked a shift. The roll is a hash of the minute, the housemate and the kind, so it draws nothing from the shared random stream. |
+| **severity** | How strong the illness is at this minute, from 0 to 1: it rises over the first part of the course, holds at 1, then falls. Every effect scales with it. The stage, Worsening, Peak or Easing, names the same three parts. |
+| **concern** | The mood row a housemate gets while another housemate is ill, "Worried about {name}'s {kind}", unless they hate them. It is stronger the closer they feel, builds over the first days of the illness and follows its severity. |
+| **outbreak** | One first case and every case caught from it. Contact is a later slice, so in slice 1 every illness is its own outbreak, identified by its housemate and start minute. |
+
 ## Chains - multi-step activities
 
 A chain is one activity spread across several objects: **cook dinner** =

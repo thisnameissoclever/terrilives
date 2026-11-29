@@ -13,6 +13,7 @@ This record holds the measurements, mutation checks and changed pinned values fo
 1. [Task 8: the browser reads and the setting](#task-8-the-browser-reads-and-the-setting)
 1. [Task 9: measurements 2, 3 and 5, and the proposed tuning](#task-9-measurements-2-3-and-5-and-the-proposed-tuning)
 1. [Task 10: the tripwire and the cross-target golden](#task-10-the-tripwire-and-the-cross-target-golden)
+1. [Task 11: maintainer documents and the player reference](#task-11-maintainer-documents-and-the-player-reference)
 
 ## Measurement 1: the mood total before the limit
 
@@ -282,3 +283,15 @@ The panic was removed afterwards. The file's SHA-256 then matched the value save
 **Cross-target golden.** `shipped_household_illness_replay_matches_its_golden_vector`: `SimHandle::from_lot()` (the shipped seed), a 7-day flu for the first housemate through `admin_apply` at tick 0, then 28 game days. The origin roll started 1 more illness on this seed. The golden is `15056259602446062863`, read from the failure output with a placeholder. `web/tests/illness-wasm.test.ts` runs the same scenario through the release wasm, and each file names the other. The release wasm produced the same hash, and with the constant pinned, `cargo test --release -j 2 -p terri-wasm --lib -- shipped_household_illness_replay_matches_its_golden_vector` passed, exit 0, in 34.5 seconds.
 
 **Cost.** In a debug build the native golden test takes about 11.6 minutes (695 seconds), longer than any other `terri-wasm` test. The web test takes about 50 seconds.
+
+## Task 11: maintainer documents and the player reference
+
+Checked 2026-11-29 over commit `b2949074d`.
+
+`docs/player-visible-strings.md` lists the five new strings for the owner's review, with the worry row in its current wording. `docs/glossary.md` gains an Illness section, and `docs/GAME-SYSTEMS.md` describes slice 1 under [P-health]. The player glossary, the mood article, the changelog note and the screenshots are left to the screens plan ([P17]).
+
+| Command | Result |
+| --- | --- |
+| `node scripts/check-player-reference.mjs --verify-export` | Exit 1: 77 changed or unreviewed sources, all from this branch. |
+| `node scripts/check-player-reference.mjs --refresh` | Exit 0. Only `docs/player/reviewed-sources.json` changed; the generated reference and `docs/player/effects.json` did not, so no article prose is required. Guide impact: illness rows reach the existing mood display and Log, and their guide text comes with the screens plan in the same pull request ([P17]). |
+| `py -3 -B scripts/check-local-ci.py run --group docs --group site --report .local-build/local-ci/docs.json` | Exit 0; all five commands returned 0. |

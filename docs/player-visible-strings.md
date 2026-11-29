@@ -228,3 +228,13 @@ The admin panel's text is functional and proposed for the owner's review under t
 | Added in the final review round, Build error 17 | Load a saved game to use Build mode. Shown alone, without "Build mode stays closed.", when Build mode is refused because admin edits left a world that would not load; the failure's name is Admin world would not reload. | `web/src/rooms/failure.ts` |
 | Capability trait hint, owner wording 2026-11-21 | improvement. The hint beside a worn capability's slider, replacing how far learned. | `web/src/admin/admin-words.ts` |
 | Developer error, not shown to players | The simulation refused to save: an admin change is waiting in the command queue. The player sees the existing "Save failed. The game is still running." | `web/src/bridge.ts` (`SaveRefusedError`) |
+
+## Illness (issue 380)
+
+The illness text below is proposed for the owner's review under the boundary above and [L58]. The coordinator chose these wordings on 2026-11-28 for slice 1 of [the illness design](specs/2026-11-28-illness.md); the owner has not reviewed them. The screens that show them, including the Options setting, the roster and Sim details lines and the Log words, arrive with the screens plan, which adds its own strings here.
+
+| Surface | Strings | Source |
+| --- | --- | --- |
+| Kind labels | Cold; Flu | `content/tuning.toml` (`[[illness.kinds]]` `label`) |
+| The ill housemate's mood row | Has a cold; Has the flu | `content/tuning.toml` (`mood_label`) |
+| A housemate's worry about an ill housemate | Worried about {name}'s {kind}, with the kind's label in lower case, for example Worried about Bill's cold and Worried about Casey's flu | `crates/terri-sim/src/illness/mood.rs` |
