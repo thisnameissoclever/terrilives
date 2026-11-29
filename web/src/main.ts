@@ -1125,7 +1125,7 @@ async function main(): Promise<void> {
   commonIllnessInput.addEventListener('change', () => { if (!buildSession.active) commonIllness.change(); });
   // Options and the Sim details sheet stop above the warning box as well as the dock,
   // and fade their bottom edge while more lies below.
-  trackDockClearance(document, document.getElementById('sim-dock')!, dockAlert, optionsPanel);
+  trackDockClearance(document, document.getElementById('sim-dock')!, dockAlert, optionsPanel, document.getElementById('hud'));
   trackMoreBelow(document, optionsPanel);
   trackMoreBelow(document, document.getElementById('sim-sheet-content')!);
   deathControls.update();

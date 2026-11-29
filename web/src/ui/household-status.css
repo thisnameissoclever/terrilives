@@ -117,6 +117,16 @@
   bottom: calc(100% + 6px + var(--dock-alert-space, 0px));
   max-height: min(calc(420px - var(--dock-alert-space, 0px)), calc(100dvh - 100% - max(24px, env(safe-area-inset-top)) - env(safe-area-inset-bottom) - var(--dock-alert-space, 0px)));
 }
+/* Phone: the sheet also starts below the controls at the top left. The
+   page measures their bottom edge (--hud-clearance), so the Bills row, which
+   makes them taller, moves the sheet's top down with it; the sheet's content
+   scrolls inside, with the fade below. A short, wide window has room beside
+   the controls, so only a narrow window needs this. */
+@media (max-width: 600px) {
+  #sim-dock > #sim-sheet {
+    max-height: min(calc(420px - var(--dock-alert-space, 0px)), calc(100dvh - 100% - max(var(--hud-clearance, 24px), env(safe-area-inset-top)) - env(safe-area-inset-bottom) - var(--dock-alert-space, 0px)));
+  }
+}
 @media (min-width: 601px) and (min-height: 481px) {
   #sim-dock > #sim-sheet {
     max-height: min(690px, calc(100dvh - 100% - max(24px, env(safe-area-inset-top)) - env(safe-area-inset-bottom) - var(--dock-alert-space, 0px)));

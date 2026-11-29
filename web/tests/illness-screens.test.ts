@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DockStatus } from '../src/ui/dock-status.js';
 import {
   clearanceAboveDock,
+  clearanceBelowHud,
   warningBoxSpace,
 } from '../src/ui/dock-clearance.js';
 import { CommonIllnessControls } from '../src/ui/common-illness-controls.js';
@@ -293,6 +294,15 @@ describe('clearance above the dock', () => {
     expect(clearanceAboveDock({ innerHeight: 900 }, dock(760, true), box(3, 96))).toBe(0);
     expect(clearanceAboveDock({ innerHeight: 900 }, dock(899), null)).toBe(8);
   });
+
+  it('starts the phone Sim details sheet 6 pixels below the bottom of the controls at the top left, as measured', () => {
+    const hud = (bottom: number, hidden = false) => ({ hidden, getBoundingClientRect: () => ({ bottom }) }) as unknown as HTMLElement;
+    expect(clearanceBelowHud(hud(281.2))).toBe(288);
+    // The Bills row makes the controls taller, and the clearance follows.
+    expect(clearanceBelowHud(hud(309))).toBe(315);
+    expect(clearanceBelowHud(hud(281, true))).toBe(0);
+    expect(clearanceBelowHud(null)).toBe(0);
+  });
 });
 
 describe('the common illness setting', () => {
@@ -354,5 +364,10 @@ describe('the page', () => {
     // A long activity ends in an ellipsis on a desktop and wraps between words on a phone.
     expect(css).toMatch(/#sim-dock #dock-activity \{ flex: 0 1 auto; min-width: min-content; white-space: normal;/);
     expect(css).not.toMatch(/^#dock-activity \{ flex: none; \}/m);
+  });
+
+  it('keeps the phone Sim details sheet below the measured controls at the top left', () => {
+    expect(css).toMatch(/@media \(max-width: 600px\) \{\s*#sim-dock > #sim-sheet \{\s*max-height: [^;]*var\(--hud-clearance, 24px\)/);
+    expect(main).toMatch(/trackDockClearance\(.*document\.getElementById\('hud'\)\)/);
   });
 });
