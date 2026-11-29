@@ -475,7 +475,7 @@
     "crates/terri-wasm/src/hobby_mood_boundary_tests.rs": "36916341c73b89a6689b99158864a3903c8bd15833d618f3c263c62c6036d344",
     "crates/terri-wasm/src/inherited_runtime_tests.rs": "e9737db576263296ac5ace4f33292d9cb5ab0a021906b7193e41a153c08f3a8d",
     "crates/terri-wasm/src/job_search_tests.rs": "255ac3930ecc0f16abb13c08ef53259013e6ba9a85c2f3456ec32177d929ef68",
-    "crates/terri-wasm/src/lib.rs": "8ea57ec54ae2e507870beb54b97729085fa671e202db5021ddc0dab1a1009f6a",
+    "crates/terri-wasm/src/lib.rs": "4cdadc2b7696e016722b9d7056e64b7ba547f382afa474b090415ea00de72dbf",
     "crates/terri-wasm/src/need_mood_boundary_tests.rs": "93d351b27882020edb0817a00a9fc6b223894d0d511e219667e8880c9869a4fa",
     "crates/terri-wasm/src/placement_tests.rs": "64f0bd3c5c046b227b8eb013d3514ea679472f1360013498e34e5b953b335b26",
     "crates/terri-wasm/src/player_order_tests.rs": "c442c8882f12765aaa41698752b26f0a011d57467474c7a735bc7d1a58cfbbd3",
