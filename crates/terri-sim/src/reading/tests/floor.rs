@@ -556,11 +556,16 @@ fn a_save_mid_walk_and_mid_return_continues_identically() {
 /// start plus the limit with the book on the floor, and a housemate shelves
 /// it. Manual, like the other long shipped-household runs: about ten
 /// thousand ticks. Run with `--release --ignored`.
+/// Main's mood changes and then the study desk chair's new seat approaches
+/// moved the household, so seed 11 no longer had Casey carrying a book back
+/// at a shift start. Of seeds 0 to 39, seed 12 is the first where she is,
+/// at her start at tick 7080; she leaves at 7140, the start plus the limit,
+/// and a housemate shelves her book at tick 7198.
 #[test]
 #[ignore = "manual check: about a game week; run with --release and --ignored"]
-fn seed_11_casey_leaves_at_the_limit_and_her_book_is_shelved() {
-    const CASEY_START: u64 = 9960;
-    let mut sim = Sim::new_from_shipped_lot_with_seed(11);
+fn seed_12_casey_leaves_at_the_limit_and_her_book_is_shelved() {
+    const CASEY_START: u64 = 7080;
+    let mut sim = Sim::new_from_shipped_lot_with_seed(12);
     let casey = sim
         .world_mut()
         .query::<(Entity, &SimName)>()
