@@ -19,6 +19,7 @@ import {
 } from './activity-log-compose.js';
 import { ACTIVITY_LOG_CAPACITY, type ActivityLogStore } from './activity-log-store.js';
 import { PANEL_WORDS, SOMEONE_IN_SENTENCE, onlyNamed } from './activity-log-words.js';
+import { clearanceAboveDock } from './dock-clearance.js';
 import type { HouseholdRosterSurface } from './household-roster.js';
 import { setTextIfChanged } from './set-text-if-changed.js';
 import { bandsInHundredths } from '../reaction-band.js';
@@ -532,6 +533,8 @@ export interface ActivityLogElements {
   readonly list: HTMLOListElement;
   readonly empty: HTMLElement;
   readonly dock: HTMLElement;
+  /** The household warning box above the dock, which the panel also stops above while it shows. */
+  readonly warningBox?: HTMLElement | null;
 }
 
 /**
@@ -585,6 +588,7 @@ export function activityLogElements(doc: Document): ActivityLogElements {
     list: element<HTMLOListElement>('activity-log-list'),
     empty: element('activity-log-empty'),
     dock: element('sim-dock'),
+    warningBox: doc.getElementById('dock-alert'),
   };
 }
 
@@ -603,6 +607,7 @@ export function createActivityLogView(doc: Document, elements: ActivityLogElemen
   const { toggle, panel, filters, only, onlyBox, onlyText, scroller, earlier, list, empty, dock } = elements;
   const page = doc.defaultView;
   const Observer = page?.ResizeObserver;
+  const warningBox = elements.warningBox ?? null;
   let lastBottom = -1;
   /** Whether the observer watches the list, which it does only while the panel is open. */
   let observing = false;
@@ -633,10 +638,10 @@ export function createActivityLogView(doc: Document, elements: ActivityLogElemen
     pinned = true;
   };
   const fit = () => {
-    // Numbers only: the dock is fixed, so its offsetTop is its distance
-    // from the top of the window.
+    // Numbers only. The panel stops above the household warning box when it
+    // shows, as it does above the dock.
     if (!page) return;
-    const bottom = dock.hidden ? 0 : Math.max(8, Math.round(page.innerHeight - dock.offsetTop + 6));
+    const bottom = clearanceAboveDock(page, dock, warningBox);
     if (bottom === lastBottom) return;
     lastBottom = bottom;
     if (bottom === 0) panel.style.removeProperty('--activity-log-bottom');
@@ -672,6 +677,7 @@ export function createActivityLogView(doc: Document, elements: ActivityLogElemen
         observer.observe(list);
         observer.observe(scroller);
         observer.observe(dock);
+        if (warningBox !== null) observer.observe(warningBox);
       } else {
         observer.disconnect();
         follow = false;

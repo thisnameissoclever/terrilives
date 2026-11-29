@@ -385,8 +385,6 @@ body[data-building='true'] #hud #time-controls { display: none; }
 #dock-critical:not(:empty)::before { content: '|'; color: var(--hud-muted); margin-right: 6px; }
 #dock-critical:empty { display: none; }
 
-#dock-alert { margin: 4px 0 0; color: var(--hud-danger); max-height: 4.2em; overflow-y: auto; }
-#dock-alert:empty { margin: 0; }
 @media (any-pointer: coarse) {
   #hud { width: 182px; }
   #hud .hud-button, #hud #time-controls label, #sim-sheet-header .hud-button { min-height: 44px; }

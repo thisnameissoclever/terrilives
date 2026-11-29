@@ -1533,6 +1533,7 @@
     <link rel="stylesheet" href="/src/ui/build-controls.css" />
     <link rel="stylesheet" href="/src/ui/action-intent.css" />
     <link rel="stylesheet" href="/src/ui/object-menu.css" />
+    <link rel="stylesheet" href="/src/ui/household-status.css" />
   </head>
   <body>
     <canvas
@@ -1622,6 +1623,7 @@
           aria-pressed="false"
         >Light: auto</button>
         <label><input id="death-enabled" type="checkbox" /> Sims can die if hunger or energy stays empty</label>
+        <label><input id="common-illness-enabled" type="checkbox" /> Sims can catch colds and flu</label>
         <label><input id="career-autonomous-change" type="checkbox" /> Allow sims to change careers autonomously</label>
         <section id="audio-controls" aria-label="Audio controls">
         <button
@@ -1685,8 +1687,10 @@
     <a id="world-player-guide" class="hud-button" href="./guide/" target="_blank" rel="noopener" aria-label="Player guide (opens in a new tab)" title="Opens in a new tab.">Player guide</a>
     </div>
     <section id="sim-dock" aria-label="Selected Sim and household">
+      <!-- Household warnings: a box of its own above the dock, filled and closed by ui/dock-status.ts. -->
+      <p id="dock-alert" role="status" aria-live="polite"></p>
       <div id="sim-dock-header">
-        <div id="sim-identity"><strong id="needs-caption">Select a person</strong><span class="dock-activity-line"><button id="dock-activity" type="button"></button><span id="dock-critical"></span></span></div>
+        <div id="sim-identity"><strong id="needs-caption">Select a person</strong><span class="dock-activity-line"><button id="dock-activity" type="button"></button><span id="dock-illness" hidden></span><span id="dock-danger" hidden></span><span id="dock-critical"></span></span></div>
         <button id="edit-housemate" class="hud-button" type="button" hidden disabled>Edit</button>
         <div id="dock-wellbeing">
           <section id="mood-block" aria-label="Mood">
@@ -1717,7 +1721,6 @@
         <button id="dock-queue" class="hud-button" type="button" data-open-sim-panel="queue" aria-controls="sim-sheet" aria-expanded="false" disabled title="Select a person">Queue</button>
         <button id="sim-dock-collapse" class="hud-button" type="button" aria-controls="sim-dock-body" aria-expanded="true" aria-label="Collapse Sim dock"></button>
       </div>
-      <p id="dock-alert" role="status" aria-live="polite"></p>
       <div id="sim-dock-body">
         <section id="household-roster" aria-label="Household"><div id="household-roster-members"></div></section>
         <div id="dock-needs">
@@ -1740,16 +1743,14 @@
             <span class="summary-label">Career</span>
             <span class="summary-value"><span id="career-value" class="career-title"></span><button id="career-info" class="career-info" type="button" aria-label="Open the review graph. Pauses the game." aria-haspopup="dialog" aria-controls="career-graph-dialog" hidden>i</button></span>
           </div>
-          <div class="summary-row">
-            <span class="summary-label">Doing</span>
-            <span id="activity-value" class="summary-value"></span>
-          </div>
+          <!-- The dock shows what the selected person is doing, under their name. This holds the text the dock reads and is never shown. -->
+          <span id="activity-value" hidden></span>
           <div id="orders-row" class="summary-row" hidden>
             <span class="summary-label">Orders waiting</span>
             <span id="orders-value" class="summary-value">0</span>
           </div>
         </div><details id="personal-details">
-          <summary>Personality, habits and bed</summary>
+          <summary>Personality, habits, and bed</summary>
           <p id="personal-details-empty">Select a person to see their personality and habits.</p>
           <div id="personal-details-content" hidden></div>
         </details><details id="skills-block"><summary>Skills</summary><p id="skills-empty">Select a person to see their skills.</p><ul id="skill-list" hidden></ul></details><details id="affinities-block"><summary>Likes and dislikes</summary><p id="affinities-empty">Select a person to see their likes and dislikes.</p><ul id="affinity-list" hidden></ul></details></section>
