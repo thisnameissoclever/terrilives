@@ -40,6 +40,10 @@ pub enum MoodSource {
     /// A timed moodlet: 0 burnt dinner, 1 had a fight, 2 promoted, 3 got a
     /// raise, 4 demoted, 5 fired (the admin panel's timer codes).
     Timer { timer: u8 },
+    /// The housemate's own illness, of the kind with this code (issue 380).
+    Illness { kind: u16 },
+    /// Worry about the ill housemate with this `SimId` (issue 380).
+    Concern { sim: u32 },
 }
 
 /// One sim's current derived mood and its ordered causes.
@@ -348,6 +352,15 @@ fn derive_mood_with_chores<const CAPTURE: bool>(
         });
         note!(CauseKind::Grief, Some(SimId(death.sim_id)));
         tag(&moodlets, &mut sources, MoodSource::Other);
+    }
+    // Issue 380: the subject's illness, then their worry about each ill
+    // housemate, worked out from the illness like grief from the death.
+    if let Some(id) = subject_id {
+        for row in crate::illness::mood::rows(world, *id, relationships) {
+            moodlets.push(row.moodlet);
+            note!(row.cause, row.other);
+            tag(&moodlets, &mut sources, row.source);
+        }
     }
 
     if let Some(penalty) = crate::waiting::penalty(world, subject, needs) {

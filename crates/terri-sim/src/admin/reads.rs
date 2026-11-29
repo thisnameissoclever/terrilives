@@ -147,7 +147,9 @@ pub fn timers(world: &World, sim: u32) -> Vec<f64> {
 /// explanation ([AP-c-sources]): 0 none, which includes "Mood from needs";
 /// 30 job satisfaction; 31 a feeling about someone close by (`arg` their
 /// `SimId`); 32 an overdue bill; 40 to 45 a timed moodlet (the kind minus 40
-/// is its timer code, `ends` the tick it ends). `arg` is 0 otherwise. Kinds
+/// is its timer code, `ends` the tick it ends); 50 the housemate's illness
+/// (`arg` its kind code); 51 worry about an ill housemate (`arg` their
+/// `SimId`). `arg` is 0 otherwise. Kinds
 /// 10 to 26 named a need below a mood band until needs affected mood over
 /// time (issue 355) and are no longer sent.
 pub fn moodlets(world: &World, sim: u32) -> Vec<f64> {
@@ -172,6 +174,8 @@ pub fn moodlets(world: &World, sim: u32) -> Vec<f64> {
                     0.0,
                     housemate::timer_end(world, SimId(sim), timer).map_or(-1.0, |ends| ends as f64),
                 ),
+                MoodSource::Illness { kind } => (50.0, f64::from(kind), -1.0),
+                MoodSource::Concern { sim } => (51.0, f64::from(sim), -1.0),
             };
             [kind, arg, f64::from(moodlet.score), ends]
         })

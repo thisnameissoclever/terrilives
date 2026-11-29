@@ -2705,6 +2705,9 @@ impl Sim {
                     hobby_mood::prune,
                     company_mood::accrue,
                     mood::accrue_satisfaction,
+                    // Directly after mood's contribution, so the limit of
+                    // 100 cannot absorb an illness's loss (issue 380).
+                    illness::mood::bleed_satisfaction,
                     privacy::maintain,
                 )
                     .chain(),

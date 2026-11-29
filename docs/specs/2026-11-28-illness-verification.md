@@ -6,6 +6,7 @@ This record holds the measurements, mutation checks and changed pinned values fo
 
 1. [Measurement 1: the mood total before the limit](#measurement-1-the-mood-total-before-the-limit)
 1. [Task 3: the course, recovery and origin rolls](#task-3-the-course-recovery-and-origin-rolls)
+1. [Task 4: mood, worry and life satisfaction](#task-4-mood-worry-and-life-satisfaction)
 
 ## Measurement 1: the mood total before the limit
 
@@ -62,3 +63,27 @@ Each check applied one edit, ran one test filter, restored the original bytes an
 The first run of the live-draw mutation passed, which exposed a weak test. The test compared the stream after a whole tick with a control world without kinds. Later systems in the minute draw a varying number of times, depending on the values they draw. With the extra draw, the ill world made one fewer draw later in the minute and ended at the same place in the sequence as the control. The test now first calls `illness::tick` on its own at the roll minute and requires the stream to be unchanged across it, then keeps the whole-tick comparison. The rerun failed as shown above.
 
 Logs: `.local-build/illness/mutations-t3/` and `.local-build/illness/mutations-t3b/` (local, ignored).
+
+## Task 4: mood, worry and life satisfaction
+
+Checked 2026-11-28 on the uncommitted Task 4 tree over commit `94bf1d475`.
+
+**Ordering branch.** Measurement 1 did not meet [P6], so the code keeps the existing single limit. Illness and worry rows are added after the grief rows, and the sum of all rows is limited once. The test `an_illness_shows_below_a_capped_total` belongs only to the other branch and was not added.
+
+**Worry wording.** At the coordinator's request, the worry row reads "Worried about {name}'s {kind}", with the kind's label in lower case, for example "Worried about Bill's cold". The tuning table has no separate word for this, so the label is lowercased.
+
+| Command | Result |
+| --- | --- |
+| `cargo test -j 2 -p terri-sim --lib illness::mood` | 7 passed. Before the wiring, the same filter failed to compile. |
+| `cargo test -j 2 -p terri-sim mood` | 80 passed. |
+| `cargo test -j 2 -p terri-sim admin` | 107 passed, 1 failed: the `admin_relationship_tests` failure from Task 3 that also fails on main. |
+
+### Mutation checks
+
+| Mutation | Test that failed | Failure |
+| --- | --- | --- |
+| `bleed_satisfaction` moved before `mood::accrue_satisfaction` | `illness_lowers_satisfaction_at_the_ceiling` | `assertion failed: run(true, 100.0) < 100.0` |
+| The hatred cutoff check deleted | `concern_rows_build_and_follow_severity` | `at the cutoff`: a housemate at the cutoff got a row. |
+| `severity` dropped from the worry score | `concern_rows_build_and_follow_severity` and `illness_and_concern_name_their_causes_in_the_log` | `1440 1: -2.2 against -0.88000005` |
+
+Every mutated file was restored byte for byte, checked by SHA-256. Logs: `.local-build/illness/mutations-t4/` (local, ignored).
