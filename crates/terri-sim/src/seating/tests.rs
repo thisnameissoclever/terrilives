@@ -1765,6 +1765,101 @@ fn sit_on_the_shipped_study_desk_chair_uses_a_study_side() {
     panic!("Sit did not reach the study desk chair");
 }
 
+/// Read a book plans through the same seat approaches as Sit, so on the
+/// shipped study desk chair it too walks to a free study tile beside or
+/// behind the chair and reads seated there.
+#[test]
+fn read_a_book_on_the_shipped_study_desk_chair_uses_a_study_side() {
+    use terri_core::command::BookCommand;
+    let mut sim = Sim::new_from_shipped_lot();
+    sim.world_mut()
+        .insert_resource(terri_core::Funds::from_dollars(1000));
+    let pack = sim.world().resource::<Content>().0;
+    let chair = shipped_model(&mut sim, "desk_chair");
+    let definition =
+        pack.object(sim.world().get::<terri_core::SmartObject>(chair).unwrap().0);
+    assert_eq!(
+        definition.metadata.as_ref().map(|m| m.type_id.as_str()),
+        Some("office_chair")
+    );
+    let read = menu_row(&sim, chair, "read");
+    assert_eq!(definition.interactions[read as usize].label, "Read a book");
+    assert!(definition.interactions[read as usize].book_reading);
+    let shelf = sim
+        .world_mut()
+        .query::<(bevy_ecs::entity::Entity, &terri_core::SmartObject)>()
+        .iter(sim.world())
+        .find(|(_, object)| pack.object(object.0).shelf_capacity > 0)
+        .map(|(entity, _)| entity)
+        .expect("the shipped lot has a bookcase");
+    let title = pack.books[0].id.clone();
+    sim.world_mut()
+        .resource_mut::<terri_core::CommandQueue>()
+        .push(terri_core::SimCommand::Book(BookCommand::Purchase {
+            title: title.clone(),
+            shelf: Some(shelf.index_u32()),
+        }));
+    sim.flush_commands();
+    let results = sim.take_book_results();
+    assert!(
+        results.last().is_some_and(|r| r.refusal.is_none()),
+        "the purchase succeeds: {results:?}"
+    );
+    let person = sim.spawn_agent(Position { x: 8., y: 8. }, 100.);
+    sim.world_mut()
+        .resource_mut::<terri_core::CommandQueue>()
+        .push(terri_core::SimCommand::Book(BookCommand::Read {
+            agent: person.index_u32(),
+            object: chair.index_u32(),
+            action: definition.interactions[read as usize].id.clone(),
+            title,
+            front: false,
+        }));
+    let legal = [(7, 7), (6, 8)];
+    for _ in 0..600 {
+        sim.tick();
+        let Some(journey) = sim.world().get::<crate::reading::ReadingJourney>(person) else {
+            continue;
+        };
+        if journey.stage != terri_core::save_v6::ReadingStage::Read
+            || sim.world().get::<Path>(person).is_some()
+        {
+            continue;
+        }
+        assert_eq!(
+            journey.seat.as_ref().map(|(seat, _)| *seat),
+            Some(chair),
+            "the reader sits on the study desk chair"
+        );
+        assert!(
+            legal.contains(&journey.destination),
+            "Read a book walked to {:?}, not a free study tile {legal:?}",
+            journey.destination
+        );
+        let claim = sim
+            .world()
+            .get::<super::PhysicalClaim>(person)
+            .expect("reading holds the chair");
+        assert_eq!(claim.furniture, chair);
+        assert_eq!(claim.seat, "seat");
+        sim.sync_render_buffer();
+        let buffer = sim.render_buffer();
+        let row = buffer
+            .ids
+            .iter()
+            .position(|id| *id == person.index_u32())
+            .unwrap();
+        assert_eq!(buffer.seated_furniture[row], chair.index_u32());
+        return;
+    }
+    panic!(
+        "Read a book never started on the study desk chair: {:?}",
+        sim.world()
+            .get::<crate::reading::ReadingJourney>(person)
+            .map(|journey| journey.stage)
+    );
+}
+
 /// Desk work seats on the same shipped chair from a free side, which is
 /// not the declared front. Adding Sit approaches must not change that.
 #[test]
