@@ -35,17 +35,21 @@ export function clearanceAboveDock(
 }
 
 /**
- * The distance from the window's top edge down to the bottom of the controls
- * at the top left, plus a gap: where a phone's Sim details sheet must start
- * at the earliest. 0 when there are no such controls to stay below.
+ * The tallest a phone's Sim details sheet may be: the room between the bottom
+ * of the controls at the top left (plus a gap) and the top of what the sheet
+ * stops above, which is the warning box when it shows, else the dock. The
+ * sheet is anchored there and grows upward, so this keeps its top edge below
+ * the controls. 0 means there is nothing to measure.
  */
-export function clearanceBelowHud(hud: HTMLElement | null): number {
-  if (hud === null || hud.hidden) return 0;
-  return Math.ceil(hud.getBoundingClientRect().bottom) + SURFACE_GAP;
+export function sheetRoomBelowHud(dock: HTMLElement, alert: HTMLElement | null, hud: HTMLElement | null): number {
+  if (hud === null || hud.hidden || dock.hidden) return 0;
+  const sheetBottom = dock.getBoundingClientRect().top + dock.clientTop - SURFACE_GAP - warningBoxSpace(alert);
+  const room = Math.floor(sheetBottom - hud.getBoundingClientRect().bottom - SURFACE_GAP);
+  return Math.max(0, room);
 }
 
 /**
- * Keeps `--dock-alert-space` and `--hud-clearance` (on the dock, for the Sim
+ * Keeps `--dock-alert-space` and `--sheet-room` (on the dock, for the Sim
  * details sheet) and `--options-bottom` (on the Options flyout) current as
  * the box appears, wraps onto more lines, goes away, the controls at the top
  * left change height, or the window changes size.
@@ -55,9 +59,9 @@ export function trackDockClearance(doc: Document, dock: HTMLElement, alert: HTML
   if (page === null) return () => {};
   const update = () => {
     dock.style.setProperty('--dock-alert-space', `${warningBoxSpace(alert)}px`);
-    const below = clearanceBelowHud(hud);
-    if (below === 0) dock.style.removeProperty('--hud-clearance');
-    else dock.style.setProperty('--hud-clearance', `${below}px`);
+    const room = sheetRoomBelowHud(dock, alert, hud);
+    if (room === 0) dock.style.removeProperty('--sheet-room');
+    else dock.style.setProperty('--sheet-room', `${room}px`);
     const bottom = clearanceAboveDock(page, dock, alert);
     if (bottom === 0) options.style.removeProperty('--options-bottom');
     else options.style.setProperty('--options-bottom', `${bottom}px`);

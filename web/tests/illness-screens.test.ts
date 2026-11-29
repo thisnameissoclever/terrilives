@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DockStatus } from '../src/ui/dock-status.js';
 import {
   clearanceAboveDock,
-  clearanceBelowHud,
+  sheetRoomBelowHud,
   warningBoxSpace,
 } from '../src/ui/dock-clearance.js';
 import { CommonIllnessControls } from '../src/ui/common-illness-controls.js';
@@ -295,13 +295,17 @@ describe('clearance above the dock', () => {
     expect(clearanceAboveDock({ innerHeight: 900 }, dock(899), null)).toBe(8);
   });
 
-  it('starts the phone Sim details sheet 6 pixels below the bottom of the controls at the top left, as measured', () => {
+  it('leaves the phone Sim details sheet the room between the controls at the top left and what it stops above', () => {
     const hud = (bottom: number, hidden = false) => ({ hidden, getBoundingClientRect: () => ({ bottom }) }) as unknown as HTMLElement;
-    expect(clearanceBelowHud(hud(281.2))).toBe(288);
-    // The Bills row makes the controls taller, and the clearance follows.
-    expect(clearanceBelowHud(hud(309))).toBe(315);
-    expect(clearanceBelowHud(hud(281, true))).toBe(0);
-    expect(clearanceBelowHud(null)).toBe(0);
+    const phoneDock = (top: number, hidden = false) => ({ hidden, clientTop: 1, getBoundingClientRect: () => ({ top }) }) as unknown as HTMLElement;
+    // The dock's inner top is 681, 6 pixels of gap each side: 681 - 6 - 281.2 - 6 rounds down to 387.
+    expect(sheetRoomBelowHud(phoneDock(680), box(0, 0), hud(281.2))).toBe(387);
+    // The Bills row makes the controls taller, and the warning box takes 109 pixels more.
+    expect(sheetRoomBelowHud(phoneDock(680), box(3, 96), hud(309))).toBe(251);
+    expect(sheetRoomBelowHud(phoneDock(680, true), box(0, 0), hud(281))).toBe(0);
+    expect(sheetRoomBelowHud(phoneDock(680), box(0, 0), hud(281, true))).toBe(0);
+    expect(sheetRoomBelowHud(phoneDock(680), box(0, 0), null)).toBe(0);
+    expect(sheetRoomBelowHud(phoneDock(100), box(0, 0), hud(281))).toBe(0);
   });
 });
 
@@ -376,7 +380,7 @@ describe('the page', () => {
   });
 
   it('keeps the phone Sim details sheet below the measured controls at the top left', () => {
-    expect(css).toMatch(/@media \(max-width: 600px\) \{\s*#sim-dock > #sim-sheet \{\s*max-height: [^;]*var\(--hud-clearance, 24px\)/);
+    expect(css).toMatch(/@media \(max-width: 600px\) \{\s*#sim-dock > #sim-sheet \{\s*max-height: [^;]*var\(--sheet-room, /);
     expect(main).toMatch(/trackDockClearance\(.*document\.getElementById\('hud'\)\)/);
   });
 });
