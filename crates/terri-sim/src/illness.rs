@@ -20,6 +20,8 @@ pub(crate) mod mood;
 mod mood_tests;
 pub(crate) mod roll;
 #[cfg(test)]
+mod setting_tests;
+#[cfg(test)]
 mod tests;
 
 /// One housemate's illness: everything stored about it in slice 1.
@@ -219,6 +221,30 @@ fn roll_origins(world: &mut World) {
     }
 }
 
+/// Applies the common illness setting ([IL-settings] items 3 and 4).
+/// Switching off ends every common illness now, in `SimId` order; switching
+/// on changes nothing until the next roll minute.
+pub(crate) fn set_common(world: &mut World, enabled: bool) {
+    world.resource_mut::<Illnesses>().common_off = !enabled;
+    if enabled {
+        return;
+    }
+    let pack = world.resource::<Content>().0;
+    let common: Vec<SimId> = world
+        .resource::<Illnesses>()
+        .rows()
+        .filter(|(_, illness)| {
+            pack.illness
+                .kind(illness.kind)
+                .is_none_or(|kind| kind.class == IllnessClass::Common)
+        })
+        .map(|(sim, _)| sim)
+        .collect();
+    for sim in common {
+        end(world, sim, EndReason::SettingOff);
+    }
+}
+
 /// Begins an illness, replacing any current one, and logs it.
 pub(crate) fn start(world: &mut World, sim: SimId, kind: u16, start: u64, length_days: u16) {
     let illness = Illness {
@@ -270,6 +296,11 @@ pub struct IllnessView {
 }
 
 impl crate::Sim {
+    /// The household's common illness setting, on by default.
+    pub fn common_illness_enabled(&self) -> bool {
+        !self.world.resource::<Illnesses>().common_off
+    }
+
     pub fn illness_diagnostics(&self) -> IllnessDiagnostics {
         *self.world.resource::<IllnessDiagnostics>()
     }

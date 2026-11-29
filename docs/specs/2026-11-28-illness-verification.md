@@ -7,6 +7,7 @@ This record holds the measurements, mutation checks and changed pinned values fo
 1. [Measurement 1: the mood total before the limit](#measurement-1-the-mood-total-before-the-limit)
 1. [Task 3: the course, recovery and origin rolls](#task-3-the-course-recovery-and-origin-rolls)
 1. [Task 4: mood, worry and life satisfaction](#task-4-mood-worry-and-life-satisfaction)
+1. [Task 5: the common illness setting](#task-5-the-common-illness-setting)
 
 ## Measurement 1: the mood total before the limit
 
@@ -87,3 +88,24 @@ Checked 2026-11-28 on the uncommitted Task 4 tree over commit `94bf1d475`.
 | `severity` dropped from the worry score | `concern_rows_build_and_follow_severity` and `illness_and_concern_name_their_causes_in_the_log` | `1440 1: -2.2 against -0.88000005` |
 
 Every mutated file was restored byte for byte, checked by SHA-256. Logs: `.local-build/illness/mutations-t4/` (local, ignored).
+
+## Task 5: the common illness setting
+
+Checked 2026-11-28 on the uncommitted Task 5 tree over commit `80d114a77`.
+
+| Command | Result |
+| --- | --- |
+| `cargo test -j 2 -p terri-core --lib command` | Before the variant existed, it failed to compile (`no variant named SetCommonIllness`). Afterwards, 21 passed, including `common_illness_setting_keeps_wire_code_forty_two` with golden bytes `[42, 1]` and `[42, 0]`. |
+| `cargo test -j 2 -p terri-sim --lib illness::setting` | 3 passed. |
+| `cargo test -j 2 -p terri-sim --lib -- go_to_work common_illness` | 47 passed, including the hash test, the older-writer test and the Build mode refusal. |
+
+The older-writer test reads Go to work's position from the schema 24 capture, because the schema 35 snapshot does not expose that field. Schema 35 and every other writer it checks save the same bytes with and without the waiting settings.
+
+### Mutation checks
+
+| Mutation | Test that failed | Failure |
+| --- | --- | --- |
+| The class check in the origin roll deleted | `switching_common_illness_off_ends_current_illnesses_and_stops_rolls` and `switching_it_on_resumes_at_the_next_roll_minute` | `left: 3`, `right: 0`, and `left: 12`, `right: 0` (rolls while off) |
+| The illness filter in `save/v24.rs` deleted | `older_writers_leave_a_queued_common_illness_setting_out` | The schema 24 capture differed with the settings waiting. |
+
+Both files were restored byte for byte, checked by SHA-256. Logs: `.local-build/illness/mutations-t5/` (local, ignored).

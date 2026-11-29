@@ -461,7 +461,8 @@ fn capture_command(command: &SimCommand, pack: &ContentPack) -> SavedCommand {
         | SimCommand::SetCareerChange { .. }
         | SimCommand::AssignCareerShift { .. }
         | SimCommand::ChangeShift { .. }
-        | SimCommand::GoToWork { .. } => {
+        | SimCommand::GoToWork { .. }
+        | SimCommand::SetCommonIllness { .. } => {
             unreachable!("Versioned commands are captured separately")
         }
         SimCommand::Admin(_) => unreachable!("admin commands are filtered out of every capture"),

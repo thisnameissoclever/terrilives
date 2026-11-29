@@ -1351,6 +1351,23 @@ fn unchanged_drains_and_blocked_gameplay_do_not_mutate_draft() {
     assert_eq!(save::v17::capture(&sim), before);
 }
 
+/// Illness (issue 380, [IL-settings]): the common illness setting is a
+/// household setting, not a build edit, so Build mode refuses it and the
+/// draft and the setting stay as they were.
+#[test]
+fn the_common_illness_setting_is_refused_in_build_mode() {
+    let mut sim = Sim::new_from_shipped_lot();
+    sim.begin_build().unwrap();
+    let before = save::v17::capture(&sim);
+    issue(&mut sim, SimCommand::SetCommonIllness { enabled: false });
+    assert_eq!(
+        sim.take_build_error(),
+        Some(BuildCommitError::CommandNotAllowed)
+    );
+    assert_eq!(save::v17::capture(&sim), before);
+    assert!(sim.common_illness_enabled());
+}
+
 #[test]
 fn view_revision_tracks_names_edits_and_adoption_without_failed_operation_churn() {
     let mut sim = Sim::new_from_shipped_lot();

@@ -5580,6 +5580,7 @@ impl Sim {
                         vec![39, u64::from(*agent), u64::from(*shift)]
                     }
                     GoToWork { agent } => vec![40, u64::from(*agent)],
+                    SetCommonIllness { enabled } => vec![42, u64::from(*enabled)],
                     // [AP-cmd-wire] item 3: unreachable in practice, as no
                     // admin command outlives the call that staged it, but
                     // the match is exhaustive and a test pins the arm.
