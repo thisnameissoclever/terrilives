@@ -158,7 +158,7 @@ Fit, Trait fit, Social capacity, Skill mastery, Mood on shifts and the jobs' soc
 
 Choose Chores in the bottom dock. The dialog pauses game time. Automatic weekly assignments enables or disables the board's assignment system. The weekly board shows each duty, owner, outcome and actual dirt. Do now sends the selected person to available work; select someone before using it.
 
-New assignments favor housemates without jobs while weighing chore preferences and assigned workload. Starting or leaving a job by itself leaves the current assignments in place until the next weekly assignment.
+New assignments favor housemates without jobs while weighing chore preferences and assigned workload. Starting or leaving a job by itself leaves the current assignments in place until the next weekly assignment. A duty can stay pending while its owner is busy or has an urgent need. Its owner is more likely to start it as midnight approaches.
 
 :::illustration chores-board
 

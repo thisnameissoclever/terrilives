@@ -14138,3 +14138,9 @@ Verify an ordinary commute home, a worker blocked from returning, and a player-c
 Leaving Build mode cleared the lingering comfort from liked company. The committed snapshot still held the exact value, so reading that snapshot during Build hid the loss. Build's installer reused the older-save migration path, which replaced the restored value with current proximity.
 
 Seed new state only when the source format omits it. For a current snapshot, preserve the validated state through native installation. Verify a lingering effect after Build Cancel and after Confirm followed by End. Change the underlying relationship, then use Admin Undo and compare the live state with its earlier snapshot.
+
+## [L-chore-opportunity-after-need] Reconsider duties after temporary needs recover
+
+A save replay showed a Sim skip floor cleaning and emptying a full bin before dawn while their Bladder was at 23%. The board committed the first probability check for the day, so both skips became misses even after their needs recovered.
+
+Give an assigned duty one stable random threshold and let its current chance change. Preserve a recorded opportunity through later busy periods. Verify a low-need opportunity followed by recovery, a save and reload between those moments, and urgent needs still taking priority.

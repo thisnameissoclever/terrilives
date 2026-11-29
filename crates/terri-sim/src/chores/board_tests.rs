@@ -48,17 +48,16 @@ fn being_home_alone_boosts_daily_chore_willingness_without_overriding_critical_n
     sim.world_mut()
         .resource_mut::<terri_core::save::SavedDomestic>()
         .cleanliness = vec![(person.index_u32(), 0.75)];
-    let seed = (0..100)
-        .find(|&seed| (0.65..0.68).contains(&SimRng::from_seed(seed).next_f32()))
-        .unwrap();
+    let episode = state.episodes.iter().find(|e| e.key == key).unwrap();
+    let seed = policy::seed_for_daily_threshold(episode, 0.65..0.68);
     state.rng = Some(SimRng::from_seed(seed));
 
     for (employed, alone, urgent, expected) in [
-        (true, false, None, Some(false)),
-        (false, false, None, Some(false)),
-        (true, true, None, Some(false)),
+        (true, false, None, None),
+        (false, false, None, None),
+        (true, true, None, None),
         (false, true, Some(NeedId::Hunger), None),
-        (false, true, Some(NeedId::Hygiene), Some(false)),
+        (false, true, Some(NeedId::Hygiene), None),
         (false, true, None, Some(true)),
     ] {
         for (i, &(other, _)) in people.iter().filter(|(e, _)| *e != person).enumerate() {
@@ -91,6 +90,111 @@ fn being_home_alone_boosts_daily_chore_willingness_without_overriding_critical_n
             "employed={employed}, alone={alone}, urgent={urgent:?}"
         );
     }
+}
+
+#[test]
+fn a_low_bladder_opportunity_keeps_the_duty_pending_until_recovery() {
+    use terri_core::{Career, NeedId, Needs, SimRng};
+
+    let (mut sim, mut state, key) = fixture();
+    board::reconcile(sim.world(), &mut state);
+    let owner = state.episodes.iter().find(|e| e.key == key).unwrap().owner;
+    let person = crate::edit::living_entity(sim.world(), owner).unwrap();
+    *state
+        .profiles
+        .iter_mut()
+        .find(|p| p.sim_id == owner)
+        .unwrap() = ChoreProfile::neutral(owner);
+    let episode = state.episodes.iter().find(|e| e.key == key).unwrap();
+    let seed = policy::seed_for_daily_threshold(episode, 0.25..0.30);
+    state.rng = Some(SimRng::from_seed(seed));
+    let mut needs = Needs::all_at(60.0);
+    needs.set(NeedId::Bladder, 23.21);
+    sim.world_mut()
+        .entity_mut(person)
+        .insert((Career(0), needs));
+    board::tick(sim.world_mut(), &mut state);
+
+    let episode = state.episodes.iter().find(|e| e.key == key).unwrap();
+    assert_eq!(
+        (episode.outcome, episode.decision),
+        (DutyOutcome::Pending, None)
+    );
+    assert!(!episode.unavailable);
+
+    sim.world_mut()
+        .entity_mut(person)
+        .insert(Needs::with(NeedId::Bladder, 0.0));
+    board::tick(sim.world_mut(), &mut state);
+    let episode = state.episodes.iter().find(|e| e.key == key).unwrap();
+    assert_eq!(episode.decision, None);
+    assert!(!episode.unavailable);
+
+    sim.world_mut()
+        .entity_mut(person)
+        .insert(Needs::all_at(60.0));
+    board::tick(sim.world_mut(), &mut state);
+
+    let episode = state.episodes.iter().find(|e| e.key == key).unwrap();
+    assert_eq!(episode.decision, Some(true));
+}
+
+#[test]
+fn deadline_pressure_can_cross_the_same_chore_threshold_after_a_reload() {
+    use terri_core::{Needs, SimRng};
+
+    let (mut sim, mut state, key) = fixture();
+    board::reconcile(sim.world(), &mut state);
+    let episode = state.episodes.iter().find(|e| e.key == key).unwrap();
+    let owner = episode.owner;
+    let person = person(&mut sim, owner);
+    sim.world_mut()
+        .entity_mut(person)
+        .insert(Needs::all_at(100.0));
+    let profile = state.profiles.iter().find(|p| p.sim_id == owner).unwrap();
+    let mood = crate::mood::score(sim.world(), person.index_u32(), &state).unwrap() / 8.0;
+    let usual = policy::willingness(
+        profile,
+        key.kind,
+        crate::domestic::cleanliness(sim.world(), person),
+        1.0,
+        mood,
+    );
+    let morning = policy::autonomous_chance(sim.world(), person, usual);
+    let evening = policy::autonomous_chance(sim.world(), person, policy::scale_odds(usual, 1.9));
+    let seed = policy::seed_for_daily_threshold(episode, morning..evening);
+    let rng = SimRng::from_seed(seed);
+    let threshold = policy::daily_threshold(&rng, episode);
+    state.rng = Some(rng.clone());
+    for _ in 0..5 {
+        board::tick(sim.world_mut(), &mut state);
+    }
+    let episode = state.episodes.iter().find(|e| e.key == key).unwrap();
+    assert_eq!(episode.decision, None);
+    assert_eq!(state.rng.as_ref(), Some(&rng));
+
+    sim.world_mut().insert_resource(state);
+    let mut loaded = crate::test_content::without_owned_books(Sim::new_from_shipped_lot());
+    loaded
+        .load_current_v19_view(sim.current_v19_view())
+        .unwrap();
+    assert_eq!(loaded.world_hash(), sim.world_hash());
+    let day_ticks = u64::from(sim.world().resource::<crate::Content>().0.tuning.day_ticks);
+    for sim in [&mut sim, &mut loaded] {
+        sim.world_mut().resource_mut::<SimClock>().tick = day_ticks - 1;
+        let mut state = sim.world_mut().remove_resource::<SavedChores>().unwrap();
+        let episode = state.episodes.iter().find(|e| e.key == key).unwrap();
+        assert_eq!(
+            policy::daily_threshold(state.rng.as_ref().unwrap(), episode),
+            threshold
+        );
+        board::tick(sim.world_mut(), &mut state);
+        let episode = state.episodes.iter().find(|e| e.key == key).unwrap();
+        assert_eq!(episode.decision, Some(true));
+        assert_eq!(state.rng.as_ref(), Some(&rng));
+        sim.world_mut().insert_resource(state);
+    }
+    assert_eq!(loaded.world_hash(), sim.world_hash());
 }
 
 #[test]
@@ -275,6 +379,15 @@ fn missed_episode_cannot_be_rewarded_a_second_time() {
 #[test]
 fn daily_choices_are_saved_once_and_do_not_reroll_after_personality_edits_or_load() {
     let (mut sim, mut state, key) = fixture();
+    board::reconcile(sim.world(), &mut state);
+    let episode = state.episodes.iter().find(|e| e.key == key).unwrap();
+    let owner = episode.owner;
+    let seed = policy::seed_for_daily_threshold(episode, 0.0..0.01);
+    state.rng = Some(terri_core::SimRng::from_seed(seed));
+    let actor = person(&mut sim, owner);
+    sim.world_mut()
+        .entity_mut(actor)
+        .insert(terri_core::Needs::all_at(100.0));
     board::tick(sim.world_mut(), &mut state);
     let episode = state
         .episodes
@@ -716,8 +829,7 @@ fn balance_household_grace_cancel_below_tolerance_clears_prior_maturity() {
 // ---- The activity log ([AL-sources]) -----------------------------------
 
 use crate::activity_log::{
-    LogKind, LogRecord, CHORES, NONE, OUTCOME_COVERED, OUTCOME_DONE, OUTCOME_MISSED,
-    OUTCOME_SKIPPED, SOCIAL,
+    LogKind, LogRecord, CHORES, NONE, OUTCOME_COVERED, OUTCOME_DONE, OUTCOME_MISSED, SOCIAL,
 };
 use crate::relationship_effects::RelationshipCause;
 
@@ -1072,6 +1184,67 @@ fn chore_cover_and_appreciation_are_children() {
     );
 }
 
+#[test]
+fn covering_an_overdue_pending_chore_credits_the_helper_without_charging_the_owner() {
+    let (mut sim, mut state, key) = fixture();
+    board::reconcile(sim.world(), &mut state);
+    let episode = state.episodes.iter().find(|e| e.key == key).unwrap();
+    let (episode_id, owner) = (episode.id, episode.owner);
+    let seed = policy::seed_for_daily_threshold(episode, 0.99..1.0);
+    state.rng = Some(terri_core::SimRng::from_seed(seed));
+    let actor = person(&mut sim, owner);
+    sim.world_mut()
+        .entity_mut(actor)
+        .insert(terri_core::Needs::all_at(100.0));
+    let commitment = |state: &SavedChores| {
+        state
+            .profiles
+            .iter()
+            .find(|row| row.sim_id == owner)
+            .unwrap()
+            .commitment
+    };
+    let prior_commitment = commitment(&state);
+    board::tick(sim.world_mut(), &mut state);
+    sim.world_mut().resource_mut::<SimClock>().tick += 120;
+    board::tick(sim.world_mut(), &mut state);
+    let episode = state.episodes.iter().find(|e| e.id == episode_id).unwrap();
+    assert_eq!(
+        (episode.outcome, episode.decision),
+        (DutyOutcome::Pending, None)
+    );
+    assert!(!episode.unavailable);
+    assert!(crate::neglect::episode_matured(sim.world(), episode_id));
+
+    let helper_id = *everyone(&mut sim).iter().find(|id| **id != owner).unwrap();
+    let helper = person(&mut sim, helper_id);
+    assert!(work::start(sim.world_mut(), &mut state, helper, key, true));
+    sim.world_mut().insert_resource(state);
+    crate::activity_log_tests::drain(&mut sim);
+    let records = work_until_settled(&mut sim, key);
+    let outcome = records
+        .iter()
+        .find(|record| {
+            record.kind() == Some(LogKind::ChoreOutcome)
+                && (record.actor(), record.other(), record.value(0))
+                    == (helper_id, owner, OUTCOME_COVERED)
+        })
+        .expect("the helper gets credit for the chore");
+    let fulfilled = label(&sim, RelationshipCause::ChoreFulfilled.log_label());
+    let thanks = feelings_of(&records, outcome.seq(), fulfilled);
+    assert_eq!(thanks.len(), everyone(&mut sim).len() - 1);
+    assert!(thanks.iter().all(|record| record.other() == helper_id));
+    let neglected = label(&sim, RelationshipCause::ChoreNeglected.log_label());
+    assert!(feelings_of(&records, outcome.seq(), neglected).is_empty());
+    let state = sim.world().resource::<SavedChores>();
+    let episode = state.episodes.iter().find(|e| e.id == episode_id).unwrap();
+    assert_eq!(
+        (episode.outcome, episode.performer),
+        (DutyOutcome::Covered, Some(helper_id))
+    );
+    assert_eq!(commitment(state), prior_commitment);
+}
+
 /// [AL-sources]: a chore missed at the day rollover, once its grace has
 /// passed, is one Missed line for its owner, carrying every other
 /// housemate's resentment as children.
@@ -1118,42 +1291,48 @@ fn missed_chore_logs_neglect_feelings() {
         .all(|r| r.other() == owner && r.triggers() == SOCIAL));
 }
 
-/// [AL-sources]: a failed willingness roll is one Skipped line for the
-/// owner, and only the roll logs it.
 #[test]
-fn skipped_chore_is_logged() {
+fn pending_chore_logs_no_skip_and_retains_the_opportunity_through_midnight() {
+    use terri_core::{AtWork, Needs, SimRng};
+
     let (mut sim, mut state, key) = fixture();
     board::reconcile(sim.world(), &mut state);
-    let owner = state.episodes.iter().find(|e| e.key == key).unwrap().owner;
-    // The least willing owner there can be.
-    let profile = state
-        .profiles
-        .iter_mut()
-        .find(|p| p.sim_id == owner)
-        .unwrap();
-    profile.responsibility = 0;
-    profile.commitment = 0;
-    profile.preferences = [i8::MIN; 4];
+    let episode = state.episodes.iter().find(|e| e.key == key).unwrap();
+    let (id, owner) = (episode.id, episode.owner);
+    let seed = policy::seed_for_daily_threshold(episode, 0.99..1.0);
+    state.rng = Some(SimRng::from_seed(seed));
+    let person = person(&mut sim, owner);
+    sim.world_mut()
+        .entity_mut(person)
+        .insert(Needs::all_at(100.0));
     crate::activity_log_tests::drain(&mut sim);
     board::tick(sim.world_mut(), &mut state);
     let episode = state.episodes.iter().find(|e| e.key == key).unwrap();
-    assert_eq!(episode.decision, Some(false), "the roll declined");
-    let records = settled_records(&mut sim);
-    let skipped: Vec<_> = records
-        .iter()
-        .filter(|r| r.kind() == Some(LogKind::ChoreOutcome))
-        .collect();
-    assert_eq!(skipped.len(), 1, "{records:?}");
-    assert_eq!(
-        (skipped[0].actor(), skipped[0].other(), skipped[0].value(0)),
-        (owner, NONE, OUTCOME_SKIPPED)
-    );
-    assert_eq!(skipped[0].label(), label(&sim, key.kind.label()));
-    // Later ticks re-derive the same decision and log nothing more.
+    assert_eq!(episode.outcome, DutyOutcome::Pending);
+    assert!(!episode.unavailable);
+    sim.world_mut().entity_mut(person).insert(AtWork {
+        remaining_ticks: 30,
+    });
     for _ in 0..5 {
         board::tick(sim.world_mut(), &mut state);
     }
     assert!(settled_records(&mut sim)
         .iter()
         .all(|r| r.kind() != Some(LogKind::ChoreOutcome)));
+    sim.world_mut().resource_mut::<SimClock>().tick =
+        u64::from(sim.world().resource::<crate::Content>().0.tuning.day_ticks);
+    board::tick(sim.world_mut(), &mut state);
+    let episode = state.episodes.iter().find(|e| e.id == id).unwrap();
+    assert_eq!(episode.outcome, DutyOutcome::Missed);
+    assert!(episode.settled);
+    let records = settled_records(&mut sim);
+    let outcomes: Vec<_> = records
+        .iter()
+        .filter(|r| r.kind() == Some(LogKind::ChoreOutcome))
+        .collect();
+    assert_eq!(outcomes.len(), 1);
+    assert_eq!(
+        (outcomes[0].actor(), outcomes[0].value(0)),
+        (owner, OUTCOME_MISSED)
+    );
 }

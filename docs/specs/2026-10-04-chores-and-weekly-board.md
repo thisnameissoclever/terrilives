@@ -94,11 +94,13 @@ changes follow-through rather than rewarding the least responsible person with
 less assigned work. New or departed housemates and changed targets reconcile
 assignments without duplicating completion credit.
 
-Each assigned chore gets one saved daily decision when there is work and its
-owner has an opportunity to act. Responsibility, preference, commitment history,
-mood and needs influence the chance; the decision is never rerolled each tick or
-on load. Busy owners retain a pending opportunity. Urgent needs keep priority.
-Days with no work are not neglect and do not earn fabricated completion credit.
+Each assigned chore gets one daily threshold derived from its episode and the
+saved chore random stream. An idle owner can accept actionable work when their
+current chance exceeds that threshold. A lower chance leaves the duty pending,
+so the owner can reconsider when their needs recover or the deadline gets closer.
+Waiting and loading preserve the threshold. Urgent needs keep priority.
+Midnight closes the decision window. The existing mess grace period and work
+in progress still determine when an unfinished duty can settle as missed.
 
 Credit belongs to the actual performer. The board can show a duty covered by a
 different housemate. Fulfillment and missed duties produce bounded, directional
@@ -120,12 +122,15 @@ spontaneous dishes by 1.5. That multiplier rises to 3.0 when the Sim can't
 walk to a chat contact beside another awake housemate on the lot. A working
 or commuting housemate counts as away. The multiplier is applied to the odds
 `p / (1 - p)`, preserving zero chances and keeping partial chances below one.
+Assigned duties also gain deadline pressure as the day progresses. The odds
+multiplier rises linearly from 1 at midnight toward 2 at the end of the day.
+Spontaneous dishes have no daily deadline multiplier.
 
 Assignment estimates walking-independent workload and weights eligible Sims by
-1.2 + preference. A Sim without a career has 1.5 times the assignment weight
-and 1.5 times the workload capacity of an employed Sim. Current assignments
-carry through until ordinary board reconciliation. Assignment uses a separately
-saved random stream.
+1.2 + preference. By default, a Sim without a career has 2.5 times the
+assignment weight and workload capacity of an employed Sim. Assignment uses
+a saved random stream. The boost affects new assignments when the board
+reconciles. It takes no new draw for a duty that already has a retained owner.
 
 History uses (4 previous + outcome)/5. On-time completion counts as 100;
 late completion counts as 50; a helper covering a consciously skipped duty
@@ -137,6 +142,10 @@ resentment and midnight settlement; fresh work stays eligible for cleaning.
 Avoidable neglect loses 0.008 +
 0.012 cleanliness affinity toward its owner; a helper covering a skipped duty
 also loses 0.004 toward that owner. No Sim applies these effects to itself.
+New duties stay pending until their owner accepts them or the day closes.
+A helper who covers a pending duty earns ordinary cleaning credit. The
+commitment and resentment effects for covering a deliberate skip still
+apply to duties previously marked Skipped.
 The panel retains eight days of episodes and identifies actual performers.
 
 Board location labels use saved room names, including Outside's editable name.

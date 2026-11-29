@@ -26,6 +26,11 @@ pub struct SimRng {
 const PCG_MULT: u64 = 6_364_136_223_846_793_005;
 
 impl SimRng {
+    /// The saved, immutable selector for this stream.
+    pub fn stream_selector(&self) -> u64 {
+        self.inc >> 1
+    }
+
     /// Hash the exact state and stream without consuming a random draw.
     pub fn hash_into(&self, hash: &mut crate::FnvHasher) {
         hash.write_u64(self.state);

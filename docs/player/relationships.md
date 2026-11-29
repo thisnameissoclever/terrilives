@@ -28,7 +28,7 @@ Relationships affect how rewarding company feels and how nearby people affect mo
 | Completed cleaning | Other living housemates toward the actual cleaner | Physical completion earns appreciation, even without an assignment |
 | Argued duty completed in time | Initiator and annoyed witnesses toward the assigned person who did the work; that worker toward the initiator | Finishing the same duty within the repair window gives an additional reward |
 | Neglected chore | Other living housemates toward the responsible owner | A missed duty can harm feelings when work and opportunity existed |
-| Covering a deliberately skipped duty | Helper toward its owner | The helper can resent the owner even while others appreciate the helper |
+| Covering an overdue duty marked Skipped in an older save | Helper toward its owner | The helper can resent the owner even while others appreciate the helper |
 | Nuisance from object use | Bothered observer toward the user | Somebody using an object kind the observer strongly dislikes in the same room causes ongoing annoyance |
 | Completed Fight | Both participants toward each other | Both lose opinion and receive a temporary negative moodlet |
 | Finished portion cooked by someone else | Eater toward the cook | A completed real portion earns appreciation once |
@@ -103,7 +103,7 @@ The weekly chore board assigns an owner, but someone else can do the work. Compl
 
 Starting work, carrying dishes, partly wiping a surface or canceling before completion earns no cleaning appreciation. Dirt already removed stays removed. A task that removes nothing earns no reward. Finishing one batch of dishes can earn ordinary appreciation while other dishes remain; repairing an argued duty has stricter requirements below.
 
-When a helper covers an owner who deliberately skipped an overdue duty, the helper can also feel worse toward that owner. At midnight, missed work can produce neglect consequences once for that day's duty, after the [mess grace period](relationships/#mess-and-nuisance). Work must have been needed and the owner must have had an opportunity. A no-work day or unavailable owner is exempt. Settlement waits when the grace period has not ended or the original day's work is still active. A settled duty does not receive repeated settlement penalties.
+Covering an overdue duty marked Skipped in an older save can still make the helper resent its owner. At midnight, missed work can produce neglect consequences once for that day's duty, after the [mess grace period](relationships/#mess-and-nuisance). Work must have been needed and the owner must have had an opportunity. A no-work day or unavailable owner is exempt. Settlement waits when the grace period has not ended or the original day's work is still active. A settled duty does not receive repeated settlement penalties.
 
 Liking a chore is separate from responsibility and current needs. A preferred chore can affect the worker's mood; it does not directly rewrite somebody else's opinion. Urgent Hunger, Energy or Bladder can reduce autonomous cleanup even for a meticulous person. Use [Chores](ui-elements/#chores) to inspect duties and [Do now](activities/#housework) to direct actual work.
 
