@@ -332,7 +332,11 @@ pub(crate) fn account_and_settle(world: &mut World) {
             attendance.replaced.remove(&sim);
             attendance.manual_trips.remove(&sim);
             attendance.open_base_pay.remove(&sim);
-            sick_days::clear(world, sim);
+            // A person no longer in the world keeps no sick-day mark, so a
+            // save taken now passes the schema 38 checks.
+            if let Some(mut days) = world.get_resource_mut::<SickDays>() {
+                days.forget(sim);
+            }
             continue;
         };
         let working = world.get::<AtWork>(actor).is_some()
@@ -2343,10 +2347,10 @@ mod editable_return_tests {
                 .iter(sim.world())
                 .any(|c| *c == Commuting::Inbound)
             {
-                let saved = sim.save_snapshot_v37();
+                let saved = sim.save_snapshot_v38();
                 let hash = sim.world_hash();
-                sim.load_snapshot_v37(saved.clone()).unwrap();
-                assert_eq!(sim.save_snapshot_v37(), saved);
+                sim.load_snapshot_v38(saved.clone()).unwrap();
+                assert_eq!(sim.save_snapshot_v38(), saved);
                 assert_eq!(sim.world_hash(), hash);
                 return;
             }

@@ -39,9 +39,9 @@ fn two_days_in() -> Sim {
 /// A save of the world as it stands loads at schema 37, which carries the
 /// illness, and hashes as the live one.
 fn assert_survives_current_save(sim: &Sim, what: &str) {
-    let snapshot = sim.try_save_snapshot_v37().expect("saves");
+    let snapshot = sim.try_save_snapshot_v38().expect("saves");
     let mut loaded = Sim::new_from_shipped_lot();
-    loaded.load_snapshot_v37(snapshot).expect("loads");
+    loaded.load_snapshot_v38(snapshot).expect("loads");
     assert_eq!(loaded.world_hash(), sim.world_hash(), "{what}");
 }
 

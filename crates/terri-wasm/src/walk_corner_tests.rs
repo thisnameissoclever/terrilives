@@ -77,7 +77,7 @@ fn public_save_bytes_keep_a_corner_walkers_incoming_direction() {
     // still uses the next leg.
     let resaved = loaded.save_bytes();
     let (snapshot, tail) =
-        postcard::take_from_bytes::<terri_core::SaveSnapshotV37>(&resaved[SAVE_HEADER_BYTES..])
+        postcard::take_from_bytes::<terri_core::SaveSnapshotV38>(&resaved[SAVE_HEADER_BYTES..])
             .unwrap();
     assert!(tail.is_empty());
     assert!(snapshot.walk_steps.is_empty());
@@ -108,15 +108,15 @@ fn corner_walker_bytes() -> (SimHandle, u32, Vec<u8>) {
     (source, agent.index_u32(), bytes)
 }
 
-fn decode(bytes: &[u8]) -> terri_core::SaveSnapshotV37 {
+fn decode(bytes: &[u8]) -> terri_core::SaveSnapshotV38 {
     let (snapshot, tail) =
-        postcard::take_from_bytes::<terri_core::SaveSnapshotV37>(&bytes[SAVE_HEADER_BYTES..])
+        postcard::take_from_bytes::<terri_core::SaveSnapshotV38>(&bytes[SAVE_HEADER_BYTES..])
             .unwrap();
     assert!(tail.is_empty());
     snapshot
 }
 
-fn encode(snapshot: &terri_core::SaveSnapshotV37) -> Vec<u8> {
+fn encode(snapshot: &terri_core::SaveSnapshotV38) -> Vec<u8> {
     let mut bytes = SAVE_MAGIC.to_vec();
     bytes.extend(SAVE_SCHEMA_VERSION.to_le_bytes());
     bytes.extend(postcard::to_allocvec(snapshot).unwrap());

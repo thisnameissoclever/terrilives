@@ -175,3 +175,41 @@ The tests use three same-seed worlds for the arithmetic. One is a well worker wh
 The first run stopped after the second mutation, exit 1. Its new text, `continue;`, occurs 16 times in the file, so the reverse edit could not find it and the file was left mutated. The mutation had been killed. The line was put back by hand and the file's SHA-256 matched `9e6cce3f0c497369` again. The `sick` and `attendance` runs of that first pass each had one failure caused by the mutated file and are not counted. The `careers`, `go_to_work`, `reading`, `determinism` and wasm runs from that pass are not counted either. The runner now refuses, before changing anything, a mutation whose old or new text is not unique. The last three mutations ran again with a unique context.
 
 **Step 4** on the restored file, exit 0 each: `cargo test -j 2 -p terri-sim sick` (23 passed), `attendance` (94), `careers` (108), `go_to_work` (47), `reading` (111, 1 ignored), `determinism` (11), and `cargo check -j 2 -p terri-wasm --all-targets`. The two row iterators Task 8 saves still draw a dead-code warning.
+
+## Task 8: schema 38
+
+`SaveSnapshotV38` appends the kept-home list and the sick-day list to V37 ([Save changes](../superpowers/plans/2026-11-30-illness-slice-2.md#save-changes)). `save::v38` captures both lists from the `SickDays` resource, checks their shape before the V37 restore, checks each row against the restored register after it, and installs them. Every check refuses with `SaveError::InvalidValue`. The world hash gains `attendance::sick_days::hash` after the illness block, which writes nothing while both lists are empty. Build mode, ordinary purchases, the admin panel, the native load and the browser load all capture and restore V38; the browser decodes 37 through an explicit branch. The missing-person branch of `account_and_settle` now forgets both of that person's lists, as death does, so a save taken after a person leaves passes the load checks.
+
+**A fixture finding.** `a_save_on_a_sick_day_continues_identically_through_settlement` first failed one minute after the load. The cause is the Go to work fixture, not schema 38: a load of that fixture assigns a sleeping place the built fixture lacks, so the two worlds part on the next minute even with no illness and through a V37 round trip (first divergence at tick 2,101 in a scratch check). The test now passes the fixture through one save and load before the illness starts, and from then on every minute matches. The fixture's unsaved state is reported, not changed.
+
+**Test first.** With the schema 38 tests and the Build case added over a skeleton that saved empty lists, `cargo test -j 2 -p terri-sim save::v38` failed 4 of 7, exit 101, and `cargo test -j 2 -p terri-sim a_sick_day_survives` failed, exit 101. Three passed on the skeleton: the no-sick-days hash and the older projections, which the skeleton could not break, and the admin clears, because `begin_admin` keeps the live world. With the implementation, all 7 and the Build case passed, exit 0.
+
+**Browser tests.** `schema_37_save_of_an_ill_worker_loads_and_decides_at_the_next_start` loads the Task 1 fixture with no lists, saves the current schema with both empty, and keeps the worker home at tick 10,440. `every_cut_inside_the_sick_day_lists_is_refused` takes the fixture to the next working day's start, with one row in each list, and checks that every cut from the V37 boundary to the end, and a trailing byte, is refused without changing the live world, and that the whole save loads and saves the same bytes.
+
+**Byte boundaries ([L-save-tail-offset-fixtures]).** The historical boundary tables cut frozen versions and need no change. Eight browser tests read the current bytes or cut an older payload from them by nesting depth, and compiled unchanged while decoding the wrong layer: `walk_corner_tests` and `save_v3_tests` decoded current bytes as V37, `job_search_tests` did so three times, and `hobby_mood_boundary_tests` (three cuts) and `pool_save_tests` (one) took the V31 payload one level too shallow. Each now decodes V38 or goes one level deeper. Two more failed in the targeted run and were fixed: `company_mood_boundary_tests` pins the current header at 37, now 38, and `need_mood_boundary_tests` lists the current payload's tail field by field, which now ends with the two sick-day lists.
+
+**Completeness ([Step 5](../superpowers/plans/2026-11-30-illness-slice-2.md#task-8-schema-38)).** Current round trips in `walk_steps`, `reading/tests`, `dining/table_actions`, `attendance`, `build_transaction/cases`, `admin_illness_tests`, `illness_save_tests` and the `pool_review_saves` and `bath_review_saves` examples moved to V38; the two examples wrote V37 bytes under the current header, which the loader would refuse. `rg -n "v37::|save_snapshot_v37|load_snapshot_v37" crates` now matches only:
+
+| Place | Why it names 37 |
+| --- | --- |
+| `terri-core/src/lib.rs` | the V37 module |
+| `terri-sim/src/lib.rs` (7) | the V37 projection, its fallible form and its loader |
+| `terri-sim/src/save/v38.rs` (3) | the layer under V38 |
+| `terri-sim/src/admin/edits.rs` | the V37 live checks, kept beside V38's in `post_condition` |
+| `terri-sim/src/save/v37_tests.rs` (17) | schema 37's own tests |
+| `terri-sim/src/save/v38_tests.rs` | the V37 projection of a sick day, on purpose |
+| `terri-wasm/src/lib.rs` | the explicit schema 37 load branch |
+
+**Mutation checks**, each restored by the reverse edit with its SHA-256 compared, and the four files matched their hashes from before the run:
+
+| Mutation | Result | Restore |
+| --- | --- | --- |
+| no sick-day hash block | the hash-field test fails, exit 101 | matches `19331ee699839965` |
+| Build cancel restores with `v37::restore` | the Build case fails at Build Cancel, exit 101 | matches `a2dad5991e50462b` |
+| the ordinary purchase restores with `v37::restore` | the Build case fails at the purchase, exit 101 | matches `ab66012fe967e560` |
+| capture drops the kept-home list | the continuation and malformed-row tests fail, exit 101 | matches `482a95b6a94c3e1e` |
+| validation skips the open-shift match | the malformed-row test fails, exit 101 | matches `482a95b6a94c3e1e` |
+
+The first attempt stopped before changing anything, because the runner refuses an empty replacement that it could not find again; the hash mutation now leaves a marker comment.
+
+**Step 6, targeted as the brief requires**, exit 0 each: `cargo test -j 2 -p terri-sim --lib -- save build_transaction admin determinism walk_steps attendance reading dining::table_actions sick` (837 passed, 2 ignored), `save::v38` again after the refusal kind changed (7 passed), `cargo test -j 2 -p terri-wasm --lib` filtered to the save, boundary, published, migration, job search, walk corner, golden and sick-day modules (159 passed and 3 failed, exit 101; the two boundary tests above then passed, exit 0), the release wasm build with `wasm-pack`, and `npx vitest run --maxWorkers=1` over the four web save tests (365 passed). The crate-wide `cargo test` runs were not run. The native determinism goldens held. The third failure is `shipped_household_illness_replay_matches_its_golden_vector`, which plan Task 11 Step 3 names for re-pinning because ill housemates now behave differently; it fails before its golden, at its check that the 28-day replay also rolls an illness, so Task 11 must settle that precondition as well as the hash. No other pinned value moved. The release wasm was built before the refusal kind changed from an entity reference to an invalid value; no web test reads that kind.

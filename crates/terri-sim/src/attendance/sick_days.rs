@@ -58,6 +58,23 @@ impl SickDays {
         self.settled.retain(|(person, _), _| *person != sim);
     }
 
+    /// Replaces both lists with a loaded save's rows, which the load has
+    /// already checked.
+    pub(crate) fn install(
+        world: &mut World,
+        kept: &[terri_core::SavedKeptHome],
+        sick: &[terri_core::SavedSickDay],
+    ) {
+        let days = SickDays {
+            kept_home: kept.iter().map(|row| (row.sim, row.start_tick)).collect(),
+            settled: sick
+                .iter()
+                .map(|row| ((row.sim, row.start_tick), row.score))
+                .collect(),
+        };
+        world.insert_resource(days);
+    }
+
     /// Every kept-home mark, in `SimId` order.
     pub(crate) fn kept_home_rows(&self) -> impl Iterator<Item = (SimId, u64)> + '_ {
         self.kept_home.iter().map(|(sim, start)| (*sim, *start))
@@ -68,6 +85,29 @@ impl SickDays {
         self.settled
             .iter()
             .map(|((sim, start), score)| (*sim, *start, *score))
+    }
+}
+
+/// The sick-day block of the world hash. Writes nothing when both lists
+/// are empty, so a world without sick days hashes as it did before schema 38.
+pub(crate) fn hash(world: &World, hash: &mut terri_core::FnvHasher) {
+    let Some(days) = world.get_resource::<SickDays>() else {
+        return;
+    };
+    if days.kept_home.is_empty() && days.settled.is_empty() {
+        return;
+    }
+    hash.write_bytes(b"sick-days-v1");
+    hash.write_u64(days.kept_home.len() as u64);
+    for (sim, start) in &days.kept_home {
+        hash.write_u64(u64::from(sim.0));
+        hash.write_u64(*start);
+    }
+    hash.write_u64(days.settled.len() as u64);
+    for ((sim, start), score) in &days.settled {
+        hash.write_u64(u64::from(sim.0));
+        hash.write_u64(*start);
+        hash.write_u64(u64::from(score.to_bits()));
     }
 }
 

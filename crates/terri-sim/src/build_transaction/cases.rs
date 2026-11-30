@@ -141,14 +141,14 @@ fn buying_land_behind_the_house_keeps_an_active_pool_swim() {
     confirm(&mut sim);
 
     active.approach.0 += pack.tuning.land_strip_depth as i32;
-    let saved = sim.save_snapshot_v37();
+    let saved = sim.save_snapshot_v38();
     assert_eq!(
         saved.pools.iter().find(|row| row.actor == actor),
         Some(&active)
     );
     assert_eq!(saved.topic_memory, memories);
-    sim.load_snapshot_v37(saved.clone()).unwrap();
-    assert_eq!(sim.save_snapshot_v37(), saved);
+    sim.load_snapshot_v38(saved.clone()).unwrap();
+    assert_eq!(sim.save_snapshot_v38(), saved);
 }
 
 fn wall_refusal(
@@ -1455,6 +1455,105 @@ fn an_illness_survives_build_cancel_confirm_purchase_and_admin_undo() {
     undone.admin_undo().expect("undoes");
     undone.end_admin();
     same_illness(&undone, "admin Undo");
+    assert_eq!(undone.world_hash(), control.world_hash(), "admin Undo");
+}
+
+/// A shipped household whose worker has a ten-day flu from tick 0, at its
+/// worst from day 2.5 to day 6, run from day 3 until one shift has settled
+/// as a sick day and the worker is kept home for the next.
+fn sick_day_household() -> Sim {
+    let mut sim = Sim::new_from_shipped_lot();
+    sim.world_mut()
+        .insert_resource(terri_core::Funds::from_dollars(100_000));
+    let mut workers: Vec<terri_core::SimId> = sim
+        .world_mut()
+        .query_filtered::<&terri_core::SimId, bevy_ecs::query::With<terri_core::Career>>()
+        .iter(sim.world())
+        .copied()
+        .collect();
+    workers.sort_unstable();
+    crate::illness::start(sim.world_mut(), workers[0], 2, 0, 10);
+    sim.world_mut().resource_mut::<terri_core::SimClock>().tick = 3 * 1440;
+    let has_both = |sim: &Sim| {
+        let days = sim.world().resource::<crate::attendance::SickDays>();
+        days.kept_home_rows().next().is_some() && days.settled_rows().next().is_some()
+    };
+    for _ in 0..3 * 1440 {
+        if has_both(&sim) {
+            return sim;
+        }
+        sim.tick();
+    }
+    panic!("no settled sick day and kept-home shift by day 6");
+}
+
+fn sick_day_state(sim: &Sim) -> crate::attendance::SickDays {
+    sim.world()
+        .resource::<crate::attendance::SickDays>()
+        .clone()
+}
+
+/// Illness slice 2, Task 8: every path that rebuilds the world from a
+/// snapshot keeps the kept-home mark and the settled sick day. Build Cancel
+/// and an admin edit taken back with Undo leave the world exactly as a
+/// world that never took the path; Build Confirm and an ordinary purchase
+/// change the lot but keep both marks.
+#[test]
+fn a_sick_day_survives_build_cancel_confirm_purchase_and_admin_undo() {
+    let control = sick_day_household();
+    let same_sick_days = |sim: &Sim, path: &str| {
+        assert_eq!(sick_day_state(sim), sick_day_state(&control), "{path}");
+    };
+
+    let mut cancelled = sick_day_household();
+    cancelled.begin_build().unwrap();
+    same_sick_days(&cancelled, "Build begin");
+    pave(&mut cancelled, 4);
+    cancelled.cancel_build().unwrap();
+    same_sick_days(&cancelled, "Build Cancel");
+    assert_eq!(cancelled.world_hash(), control.world_hash(), "Build Cancel");
+
+    let mut confirmed = sick_day_household();
+    confirmed.begin_build().unwrap();
+    pave(&mut confirmed, 4);
+    confirm(&mut confirmed);
+    same_sick_days(&confirmed, "Build Confirm");
+
+    let mut bought = sick_day_household();
+    let pack = bought.world().resource::<Content>().0;
+    let definition = pack.find("pool_above_ground_3x4").unwrap();
+    issue(
+        &mut bought,
+        SimCommand::BuyObject {
+            definition: definition.0,
+            x: 4,
+            y: 12,
+            facing: terri_core::Facing::SouthEast,
+        },
+    );
+    assert!(
+        bought
+            .world()
+            .resource::<crate::placement::LotEditState>()
+            .last_purchase_result
+            .unwrap()
+            .object
+            .is_some(),
+        "the purchase went through"
+    );
+    same_sick_days(&bought, "ordinary purchase");
+
+    let mut undone = sick_day_household();
+    undone.begin_admin().unwrap();
+    same_sick_days(&undone, "admin open");
+    undone
+        .admin_apply(terri_core::admin::AdminChange {
+            edits: vec![terri_core::admin::AdminEdit::SetFunds { cents: 123_456 }],
+        })
+        .expect("applies");
+    undone.admin_undo().expect("undoes");
+    undone.end_admin();
+    same_sick_days(&undone, "admin Undo");
     assert_eq!(undone.world_hash(), control.world_hash(), "admin Undo");
 }
 
