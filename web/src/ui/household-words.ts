@@ -96,9 +96,26 @@ export function warningRow(name: string, needs: readonly string[]): string {
   return `${name}: ${needPhrase(needs, 'and')}`;
 }
 
-/** The accessible name of a pressable row: "Select Bill: Bill's hunger is empty". */
-export function selectWarningLabel(name: string, sentence: string): string {
-  return `Select ${name}: ${sentence}`;
+/**
+ * What a pressable row adds to its accessible name, as its description. The
+ * name is the visible words, so a voice command naming them works. With
+ * several housemates listed the row's words are short, "Casey: hunger and
+ * energy", so the description carries the full sentence as well:
+ * "Casey's hunger and energy are empty. Selects Casey." A lone warning
+ * already shows its whole sentence, so its description is only
+ * "Selects Bill."
+ */
+export function selectWarningHint(name: string, sentence: string | null): string {
+  return sentence === null ? `Selects ${name}.` : `${sentence}. Selects ${name}.`;
+}
+
+/**
+ * What the screen reader hears when the set of warnings changes: the lone
+ * sentence, or the heading and each row, such as "These Sims will die if a
+ * need stays empty: Bill: hunger; Casey: hunger and energy".
+ */
+export function warningAnnouncement(sentences: readonly string[], rows: readonly string[]): string {
+  return rows.length > 1 ? `${WARNING_HEADING} ${rows.join('; ')}` : sentences[0] ?? '';
 }
 
 /** The sentence a row says for a housemate whose empty needs are `needs`, as the simulation words it. */

@@ -1064,14 +1064,15 @@ async function main(): Promise<void> {
   const dockTraitsEmpty = document.getElementById('dock-traits-empty');
   const queueEmpty = document.getElementById('queue-empty');
   const dockAlert = document.getElementById('dock-alert');
+  const dockAnnouncement = document.getElementById('dock-alert-announcement');
   const dockIllness = document.getElementById('dock-illness');
   const dockDanger = document.getElementById('dock-danger');
   const dockCritical = document.getElementById('dock-critical');
-  if (!dockActivity || !dockIllness || !dockDanger || !dockCritical || !dockTraitsEmpty || !queueEmpty || !dockAlert) throw new Error('missing compact Sim summary');
+  if (!dockActivity || !dockIllness || !dockDanger || !dockCritical || !dockTraitsEmpty || !queueEmpty || !dockAlert || !dockAnnouncement) throw new Error('missing compact Sim summary');
   // The warning box, the illness and danger statuses and the critical status
   // share one owner, because the need the box names is left out of "Critical".
   const dockStatus = new DockStatus(document, {
-    alert: dockAlert, illness: dockIllness, danger: dockDanger, critical: dockCritical, roster: householdRosterRoot,
+    alert: dockAlert, announcement: dockAnnouncement, illness: dockIllness, danger: dockDanger, critical: dockCritical, roster: householdRosterRoot,
   });
   const needMeters = Array.from(needsContent.querySelectorAll<HTMLElement>('[role="meter"]'));
   const syncDockSummary = () => {
@@ -1478,6 +1479,7 @@ async function main(): Promise<void> {
       cameraDirty = true;
       menu.close();
       keyboardTargets.clear();
+      dockStatus.resetAfterLoad();
       bookResults.resetAfterLoad();
       activityLogStore.resetAfterLoad();
       activityLogPanel.resetAfterLoad();
