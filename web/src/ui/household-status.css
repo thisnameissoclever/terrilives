@@ -306,9 +306,9 @@
    full width (a wrapping row, not a grid, so the move needs no measuring).
    The activity is an inline box that wraps its words, so a long activity
    shows whole, and the statuses follow it on the same line when it is short
-   and on the next line when it fills the width. It stays a real button with
-   its own focus ring; a phone never clips it, so it needs no tooltip and no
-   focus stop. Each "|" ends the text before it, after a no-break space, so
+   and on the next line when it fills the width. It stays a button, but a
+   phone never clips it, so it has no tooltip and the tooltip code keeps it
+   out of the tab order. Each "|" ends the text before it, after a no-break space, so
    it never starts a line, and its second declaration gives it an empty
    alternative text, so a screen reader skips it. */
 @media (max-width: 600px), (max-height: 480px) {
