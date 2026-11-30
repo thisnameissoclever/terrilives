@@ -871,8 +871,9 @@ export class SimBridge {
     return this.orderGate ? this.orderGate(participants, submit, label) : submit();
   }
 
-  private stageTypedPlayerOrder(participants: readonly number[], stage: () => boolean): boolean {
-    return this.stagePlayerOrder(participants, token => stage() && this.handle.confirm_last_order(token));
+  /** A chore or dishes order has no menu label at this seam, so it gates with none. */
+  private stageTypedPlayerOrder(participants: readonly number[], stage: () => boolean, label: string | null = null): boolean {
+    return this.stagePlayerOrder(participants, token => stage() && this.handle.confirm_last_order(token), label);
   }
   canRecoverBook(copy: number): boolean { return this.handle.canRecoverBook(copy); }
   bookPurchasePrice(): number | null { return this.handle.automaticBookPrice() ?? null; }
@@ -914,7 +915,7 @@ export class SimBridge {
   }
   readBook(agent: number, object: number, action: string, title: string, front: boolean): boolean {
     return isBookIndex(agent) && isBookIndex(object) && action.trim() !== '' && title.trim() !== ''
-      && this.stageTypedPlayerOrder([agent], () => this.handle.readBook(agent, object, action, title, front));
+      && this.stageTypedPlayerOrder([agent], () => this.handle.readBook(agent, object, action, title, front), action);
   }
   pendingBookCommands(): number { return this.handle.pendingBookCommands(); }
   bookPurchaseQuote() { return decodePurchaseQuote(this.handle.bookPurchaseQuote()); }

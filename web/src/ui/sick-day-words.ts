@@ -138,7 +138,7 @@ export interface CancelEstimate {
 
 /**
  * `label` is the order's own label, as it ships, or null when the bridge
- * cannot name the order (a book, a chore or the dishes).
+ * cannot name the order (a chore or the dishes), which reads as staying home.
  */
 export function sickDayOrderLines(
   cause: SickDayCause, cancel: CancelEstimate | null, label: string | null, stayPoints: number,
@@ -152,7 +152,7 @@ export function sickDayOrderLines(
       : [strong('Cancel:'), ` ${name} keeps going to work but would arrive `, ...about(cancel.arrival),
         `, after the shift ends. ${causeClause(cause)}${stays}`, ...offScore(stayPoints), '.'];
   }
-  const order = label === null ? `${name} does this order instead.` : `${name} does "${label}" instead.`;
+  const order = label === null ? `${name} stays home instead.` : `${name} does "${label}" instead.`;
   const proceed: Runs = [strong('Proceed:'), ` ${order} ${causeClause(cause)}${stays}`, ...offScore(stayPoints), '.'];
   return { cancel: cancelLine, proceed };
 }

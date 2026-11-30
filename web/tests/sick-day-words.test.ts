@@ -131,7 +131,7 @@ describe('the work-conflict dialog lines', () => {
   });
 
   it('does not name an order whose label the bridge cannot give', () => {
-    expect(plain(sickDayOrderLines(ILL, null, null, 31).proceed)).toMatch(/^Proceed: Tim does this order instead\. Tim has the flu,/);
+    expect(plain(sickDayOrderLines(ILL, null, null, 31).proceed)).toMatch(/^Proceed: Tim stays home instead\. Tim has the flu,/);
   });
 });
 
