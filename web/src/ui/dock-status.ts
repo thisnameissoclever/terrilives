@@ -92,7 +92,8 @@ export class DockStatus implements HouseholdRosterSurface {
   private closedOn: string | null = null;
   /** The set of warnings last announced, or '' while there are none. */
   private announcedKey = '';
-  private boxKey = '';
+  /** What the box last drew; null after a load, so the next render rebuilds it whatever it shows. */
+  private boxKey: string | null = '';
   private illnessKey = '';
   private dangerKey = '';
   private critical: readonly string[] = [];
@@ -136,7 +137,7 @@ export class DockStatus implements HouseholdRosterSurface {
   resetAfterLoad(): void {
     this.closedOn = null;
     this.announcedKey = '';
-    this.boxKey = '';
+    this.boxKey = null;
   }
 
   private warnedKey(): string {

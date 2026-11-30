@@ -106,7 +106,8 @@ export function warningRow(name: string, needs: readonly string[]): string {
  * "Selects Bill."
  */
 export function selectWarningHint(name: string, sentence: string | null): string {
-  return sentence === null ? `Selects ${name}.` : `${sentence}. Selects ${name}.`;
+  // The simulation's own sentence already ends with a period.
+  return sentence === null ? `Selects ${name}.` : `${sentence.replace(/\.+$/, '')}. Selects ${name}.`;
 }
 
 /**

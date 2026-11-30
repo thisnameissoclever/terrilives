@@ -175,6 +175,13 @@ describe('the dock status', () => {
     expect(t.text(t.elements.alert.nodes[1])).toBe(SENTENCE('Bill', 'hunger'));
   });
 
+  it('describes a row built from a whole sentence with one period before "Selects"', () => {
+    const t = setup();
+    t.show([{ ...t.members.Bill, warning: SENTENCE('Bill', 'hunger') }, danger(t.members.Casey)], 0);
+    expect(t.elements.alert.nodes[1].querySelector('.dock-alert-hint')?.textContent)
+      .toBe("Bill's hunger is empty. They will die if it stays empty. Selects Bill.");
+  });
+
   it('rebuilds the box only when what it shows changes, so focus and announcements are not disturbed', () => {
     const t = setup();
     const list = [danger(t.members.Bill), t.members.Tim];
@@ -280,6 +287,16 @@ describe('the dock status', () => {
     t.show(list, 0);
     expect(t.rows()).toEqual(['dock-alert-line', 'dock-alert-close']);
     expect(t.elements.announcement.textContent).toBe(SENTENCE('Bill', 'hunger'));
+  });
+
+  it('empties an open box after a load into a world with no warnings', () => {
+    const t = setup();
+    t.show([t.members.Tim, danger(t.members.Bill)], 0);
+    expect(t.rows()).toEqual(['dock-alert-line', 'dock-alert-close']);
+    t.status.resetAfterLoad();
+    t.show([t.members.Tim, t.members.Bill, t.members.Casey], 0);
+    expect(t.elements.alert.nodes).toHaveLength(0);
+    expect(t.elements.announcement.textContent).toBe('');
   });
 
   it('announces the warnings only when the set changes, not on a selection change or a close', () => {
