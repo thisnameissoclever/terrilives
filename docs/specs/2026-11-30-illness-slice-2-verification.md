@@ -37,3 +37,9 @@ New keys: the root `walk_ticks_per_tile` (4), `[illness] sick_day_score_share` (
 4. `shipped_migration_scopes_retirement_balance_and_seating_changes` in `content_hierarchy.rs` compiles the pre-hierarchy objects with today's tuning. Those objects have no exercise bike and no pool, so the new tag check refused the `exercise` and `pool_swimming` multipliers. Its compile helper already strips the bills marks for objects that old; it now also clears the illness activity multipliers there. Its pinned fingerprints are unchanged.
 
 `cargo test -j 2 -p terri-data --no-fail-fast` failed only `inherited_runtime_fixture_compiles_real_model_actions_and_rounding`, exit 101, before the fixture was regenerated; every other target passed. After regenerating, `cargo test -j 2 -p terri-data --test inherited_runtime` passed 3 tests, exit 0. `cargo test -j 2 -p terri-sim --lib illness` passed 45 tests, exit 0, the identity tests unchanged.
+
+## Task 3: the illness effects module
+
+`crates/terri-sim/src/illness/effects.rs` turns a housemate's illness and the minute into need decay scales, a sleep factor, a walking pace and an activity multiplier, and gives a well housemate, or one whose kind the content no longer has, exact ones and today's pace.
+
+**Test first.** With the module stubbed to report every housemate well, keep every drawn sleep length and read a course scale of 1, `cargo test -j 2 -p terri-sim --lib illness::effects` failed 3 of 4 tests by assertion, exit 101: `effects_follow_severity_at_seven_points`, `a_drain_course_reads_the_severity_of_each_tick` and `sleep_ticks_keeps_a_well_length_and_rounds_an_ill_one`. `a_well_housemate_gets_exact_ones_and_todays_pace` passed against the stub, as it should. The real module was restored from a scratch copy, SHA-256 `0135e1a44ce278a800cdde585973c7fbb3838297c63da5c820bd95a6e80759f8` before and after. With it, the same command passed 4 tests, exit 0.
