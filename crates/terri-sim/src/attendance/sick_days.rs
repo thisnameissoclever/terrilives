@@ -1,0 +1,167 @@
+//! Sick days (illness slice 2, [IL-work] in `docs/specs/2026-11-28-illness.md`
+//! and the decided rules of `docs/superpowers/plans/2026-11-30-illness-slice-2.md`).
+//!
+//! A worker at home whose illness is at least their kind's
+//! `stay_home_severity` in the minute an open shift starts is kept home for
+//! that shift. The decision is made once, in that minute, and holds for the
+//! whole shift even if the illness ends. The shift settles as a sick day
+//! unless a minute of it is worked.
+//!
+//! Two lists: the open shifts a worker was kept home for (`kept_home`), and
+//! the settled shifts that became sick days with the score that joined
+//! their week (`settled`).
+use super::{identity, Attendance};
+use crate::Content;
+use bevy_ecs::prelude::*;
+use std::collections::BTreeMap;
+use terri_core::{AtWork, Commuting, SimClock, SimId};
+
+/// The kept-home and settled sick-day marks. Public because
+/// `shifts::ShiftRhythm` holds it; its methods are the crate's.
+#[derive(Resource, Clone, Debug, Default, PartialEq)]
+pub struct SickDays {
+    /// Each worker kept home, with their open shift's `start_tick`.
+    kept_home: BTreeMap<SimId, u64>,
+    /// Each settled sick day, by worker and `start_tick`, with the score
+    /// that joined its week.
+    settled: BTreeMap<(SimId, u64), f32>,
+}
+
+impl SickDays {
+    /// Whether `sim` was kept home for the shift starting at `start`.
+    pub(crate) fn kept_home(&self, sim: SimId, start: u64) -> bool {
+        self.kept_home.get(&sim) == Some(&start)
+    }
+
+    pub(crate) fn mark_home(&mut self, sim: SimId, start: u64) {
+        self.kept_home.insert(sim, start);
+    }
+
+    /// Clears `sim`'s kept-home mark, if any.
+    pub(crate) fn clear_home(&mut self, sim: SimId) {
+        self.kept_home.remove(&sim);
+    }
+
+    pub(crate) fn record_settled(&mut self, sim: SimId, start: u64, score: f32) {
+        self.settled.insert((sim, start), score);
+    }
+
+    /// The score a settled sick day of `sim`'s, starting at `start`, added
+    /// to its week.
+    pub(crate) fn settled(&self, sim: SimId, start: u64) -> Option<f32> {
+        self.settled.get(&(sim, start)).copied()
+    }
+
+    /// Removes every mark of `sim`'s, at death.
+    pub(crate) fn forget(&mut self, sim: SimId) {
+        self.kept_home.remove(&sim);
+        self.settled.retain(|(person, _), _| *person != sim);
+    }
+
+    /// Every kept-home mark, in `SimId` order.
+    pub(crate) fn kept_home_rows(&self) -> impl Iterator<Item = (SimId, u64)> + '_ {
+        self.kept_home.iter().map(|(sim, start)| (*sim, *start))
+    }
+
+    /// Every settled mark, in `(SimId, start)` order.
+    pub(crate) fn settled_rows(&self) -> impl Iterator<Item = (SimId, u64, f32)> + '_ {
+        self.settled
+            .iter()
+            .map(|((sim, start), score)| (*sim, *start, *score))
+    }
+}
+
+/// How many sick-day decisions the world has made. Diagnostics only: never
+/// saved, hashed or read by a decision.
+#[derive(Resource, Clone, Debug, Default, PartialEq)]
+pub struct SickDayDiagnostics {
+    pub decisions: u64,
+}
+
+/// What the browser reads about a worker's sick day.
+#[derive(Clone, Debug, PartialEq)]
+pub enum SickDayView {
+    /// Kept home for the open shift from `start_tick` to `end_tick`.
+    Home { start_tick: u64, end_tick: u64 },
+    /// The last settled shift was a sick day: `score` joined the week, from
+    /// a full shift's `base`.
+    Settled { score: f32, base: f32 },
+}
+
+/// Whether `actor` is at home in the sense of the decision: not at work,
+/// not on the way there, and not sent by Go to work. A worker walking home
+/// counts as at home, because no order to work stands.
+fn at_home(world: &World, actor: Entity) -> bool {
+    world.get::<AtWork>(actor).is_none()
+        && world.get::<Commuting>(actor) != Some(&Commuting::Outbound)
+        && !super::manual_work_trip(world, actor)
+}
+
+/// The decision at a shift's start ([IL-work] item 1): in the minute `now`
+/// that `actor`'s open shift starts, keeps them home when they are at home
+/// and their illness is at least their kind's `stay_home_severity`. Marks
+/// the shift, counts the decision and writes one Log record. Returns whether
+/// the shift is kept home.
+pub(crate) fn decide_at_start(world: &mut World, actor: Entity, sim: SimId, now: u64) -> bool {
+    let Some(shift) = world
+        .get_resource::<Attendance>()
+        .and_then(|attendance| attendance.shifts.get(&sim))
+        .filter(|shift| !shift.settled && shift.start_tick == now && shift.worked_ticks == 0)
+        .cloned()
+    else {
+        return false;
+    };
+    if !at_home(world, actor) {
+        return false;
+    }
+    let pack = world.resource::<Content>().0;
+    let Some((kind, illness)) = world
+        .get_resource::<crate::illness::Illnesses>()
+        .and_then(|illnesses| illnesses.get(sim).copied())
+        .and_then(|illness| Some((pack.illness.kind(illness.kind)?, illness)))
+    else {
+        return false;
+    };
+    let severity = crate::illness::severity(kind, &illness, now, pack.tuning.day_ticks);
+    if severity < kind.stay_home_severity {
+        return false;
+    }
+    world
+        .resource_mut::<SickDays>()
+        .mark_home(sim, shift.start_tick);
+    world.resource_mut::<SickDayDiagnostics>().decisions += 1;
+    let label = crate::activity_log::labels(pack).index(&kind.label);
+    if let Some(mut log) = world.get_resource_mut::<crate::activity_log::ActivityLog>() {
+        log.sick_day(now, sim.0, label, kind.code);
+    }
+    true
+}
+
+/// Whether `actor`'s open shift is one they were kept home for and they
+/// have not been sent to work since: the shift's start skips their
+/// departure and every reader treats them as at home, not late.
+pub(crate) fn home_sick(world: &World, actor: Entity) -> bool {
+    let sim = identity(world, actor);
+    let Some(shift) = super::open_shift(world, actor) else {
+        return false;
+    };
+    world
+        .get_resource::<SickDays>()
+        .is_some_and(|days| days.kept_home(sim, shift.start_tick))
+        && !super::manual_work_trip(world, actor)
+}
+
+/// The browser's read of `actor`'s sick day: kept home for the open shift,
+/// or `None`.
+pub(crate) fn view(world: &World, actor: Entity) -> Option<SickDayView> {
+    let now = world.resource::<SimClock>().tick;
+    let shift = super::open_shift(world, actor).filter(|shift| shift.end_tick > now)?;
+    let sim = identity(world, actor);
+    world
+        .get_resource::<SickDays>()?
+        .kept_home(sim, shift.start_tick)
+        .then_some(SickDayView::Home {
+            start_tick: shift.start_tick,
+            end_tick: shift.end_tick,
+        })
+}

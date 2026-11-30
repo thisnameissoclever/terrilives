@@ -57,6 +57,7 @@ fn has_chore_task(world: &World, person: Entity) -> bool {
 }
 
 /// A worker whose shift is open is on the way out; tidying never holds them.
+/// A worker kept home sick for it (illness slice 2) is not due.
 fn due_at_work(world: &World, person: Entity, now: u64) -> bool {
     let Some(id) = world.get::<SimId>(person) else {
         return false;
@@ -64,7 +65,14 @@ fn due_at_work(world: &World, person: Entity, now: u64) -> bool {
     world
         .get_resource::<crate::attendance::Attendance>()
         .and_then(|attendance| attendance.shifts.get(id).cloned())
-        .is_some_and(|shift| !shift.settled && shift.start_tick <= now && now < shift.end_tick)
+        .is_some_and(|shift| {
+            !shift.settled
+                && shift.start_tick <= now
+                && now < shift.end_tick
+                && !world
+                    .get_resource::<crate::attendance::SickDays>()
+                    .is_some_and(|days| days.kept_home(*id, shift.start_tick))
+        })
 }
 
 /// A worker whose next shift starts within `work_lateness_limit_ticks`

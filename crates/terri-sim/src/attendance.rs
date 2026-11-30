@@ -1,4 +1,10 @@
 //! Scheduled shifts and actual attendance for player-directed work interruptions.
+#[cfg(test)]
+mod sick_day_tests;
+pub mod sick_days;
+
+pub use sick_days::{SickDayDiagnostics, SickDayView, SickDays};
+
 use crate::{careers::Careers, Content};
 use bevy_ecs::prelude::*;
 use std::collections::BTreeMap;
@@ -93,6 +99,13 @@ pub fn work_conflicts(world: &World, agents: &[u32]) -> WorkPreflight {
             .get::<crate::world_geometry::WaitingToReturn>(actor)
             .is_some();
         let pending = manual_work_trip(world, actor);
+        // Illness slice 2: a worker home sick has no work an order would
+        // interrupt. The marker keeps the token apart from an unmarked
+        // shift's, which is unchanged.
+        if sick_days::home_sick(world, actor) {
+            hash.write_bytes(b"home-sick-v1");
+            continue;
+        }
         let away = needs_recall(world, actor) || pending;
         if saved.is_none() && !due_now && !away {
             continue;
@@ -538,6 +551,17 @@ pub(crate) fn start_tick(world: &mut World) {
             .shifts
             .get(&sim)
             .is_some_and(|s| !s.settled && s.career == career && s.end_tick > now);
+        // Illness slice 2 ([IL-work] items 1 and 2): in the start minute a
+        // worker at home and ill enough is kept home for the shift. On that
+        // minute and every later one, a worker kept home and not sent since
+        // skips the withdrawal and the departure below, so a waiting fight
+        // and a book in hand stay.
+        if active {
+            sick_days::decide_at_start(world, actor, sim, now);
+            if sick_days::home_sick(world, actor) {
+                continue;
+            }
+        }
         if active && world.get::<AtWork>(actor).is_none() && world.get::<Commuting>(actor).is_none()
         {
             // A waiting game-made fight never delays the shift; a player's

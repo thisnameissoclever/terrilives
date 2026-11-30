@@ -131,3 +131,26 @@ A first run of both used two test filters, which `cargo test` refuses (exit 1, n
 `cargo test -j 2 -p terri-sim --lib illness::daily_life` passed 4 tests, exit 0. `cargo test -j 2 -p terri-sim --lib illness::` with the 2,000-choice test skipped passed 42 tests, exit 0, the identity constants unchanged, and `cargo test -j 2 -p terri-sim --lib reading` passed 109 tests with 1 ignored, exit 0.
 
 **Follow-up: the pace at the scoring site.** `select_action_scores_travel_at_the_ill_pace` gives a housemate a kind that only slows walking and checks that the utility `select_action` records for a television four tiles away is lower ill than well. Passing the tuned well pace to the object site's `need_score` instead of the housemate's makes it fail, exit 101, restore matching `8bf6a223b02008a5`. It closes, for the object site, the Task 5 gap that no test read the pace where `select_action` scores. The chain, social and reading sites of the pace and of the activity multiplier, and `privacy.rs`, still have no wiring test. The leisure tests now build their pack once per test. `cargo test -j 2 -p terri-sim --lib illness::daily_life` passed 5 tests, exit 0. `cargo check -j 2 --workspace --all-targets` exit 0 with no warnings.
+
+## Task 7a: the sick-day decision at a shift's start
+
+`attendance::start_tick` calls `sick_days::decide_at_start` for every active shift, right after `active` is computed and before the fight withdrawal. The decision acts only in the minute equal to the open shift's `start_tick`, for a worker with no worked minute who is at home (no `AtWork`, not `Commuting::Outbound`, no manual work trip) and whose illness is at least the kind's `stay_home_severity`. It marks the shift in the new `SickDays` resource, counts one decision in `SickDayDiagnostics` and writes one `LogKind::SickDay` (16) record under Career. On that minute and every later one, a worker whose open shift is marked and who has no manual trip skips the withdrawal and the departure. `work_conflicts` lists no conflict for such a worker, `ShiftRhythm::lateness` returns `None`, `reading::floor::due_at_work` is false, and `go_to_work_status` returns `WorkStatus::SickDay`, which `can_go` accepts and `go_to_work_or_refuse` treats as `Late`; the browser reads it as state code 7. `Sim::sick_day_of` reports `Home` only. `decide_at_start` reads the open shift itself, so it takes no `shift` argument, unlike the plan's signature.
+
+The tests use `test_content::sick_day_kind`: a kind with no other effect that is at exactly 0.5 at minute 180 of a one-day course. The plan's first test is split in two: the fight half is `a_worker_at_the_threshold_stays_home_and_keeps_a_waiting_fight` in `attendance/sick_day_tests.rs`, and the book half is `a_reader_kept_home_sick_keeps_reading` in `reading/tests/floor.rs`, beside the reading fixture. `a_worker_home_sick_tidies_a_floor_book` is there too.
+
+**Test first.** With the types, the Log kind and the resources in place and nothing wired, `cargo test -j 2 -p terri-sim sick` failed 11 of 16 matching tests, exit 101, each at an assertion. The tests already passing were the two guards, `a_worker_below_the_threshold_goes` and `a_worker_already_on_the_way_is_not_kept_home`, and three older tests whose names contain "sick". The walking-home test first failed its own precondition, because the fixture's door is two tiles away and the worker was home before the start. The recall now comes in the minute before the start.
+
+**Mutation checks**, each run on its own test with `cargo test -j 2 -p terri-sim --lib <test>` and restored by the reverse edit with its SHA-256 compared:
+
+| Mutation | Result | Restore |
+| --- | --- | --- |
+| the decision moves after the fight withdrawal | the start-minute fight test fails, exit 101 | matches `c490e3c565c2e8de` |
+| the skip runs only in the start minute | the mid-shift fight test fails, exit 101 | matches `c490e3c565c2e8de` |
+| the decision runs on every minute from the start | the once test fails, exit 101 | matches `a4eebd0d2f1dbd04` |
+| a worker counts as at home only with no `Commuting` | the walking-home test fails, exit 101 | matches `a4eebd0d2f1dbd04` |
+| `work_conflicts` lists a worker home sick | the conflict and lateness test fails, exit 101 | matches `c490e3c565c2e8de` |
+| `lateness` ignores the mark | the conflict and lateness test fails, exit 101 | matches `29de3c7c082a6ecb` |
+| `due_at_work` ignores the mark | the floor book test fails, exit 101 | matches `de4992a7e09274e1` |
+| `go_to_work_status` never reports `SickDay` | the status test fails, exit 101 | matches `82809641ab3681bb` |
+
+**Step 4**, exit 0 each: `cargo test -j 2 -p terri-sim sick` (16 passed), `attendance` (87), `careers` (108), `go_to_work` (46), `reading` (111, 1 ignored), and `cargo check -j 2 -p terri-wasm --all-targets`. `cargo test -j 2 -p terri-sim determinism` passed 11 tests, exit 0, so no pinned world hash moved. The new resources are not hashed or saved until Task 8. The `SickDays` methods that Tasks 7b and 8 use draw a dead-code warning until then.

@@ -96,10 +96,13 @@ pub enum LogKind {
     /// the reason: 0 recovered, 1 the setting was switched off, 2 ended by
     /// an admin edit.
     IllnessEnded = 15,
+    /// Illness slice 2: a worker stayed home sick when a shift started.
+    /// `label` is the illness kind's label and `v0` its code.
+    SickDay = 16,
 }
 
 impl LogKind {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::ActionDone,
         Self::ChatDone,
         Self::FightDone,
@@ -115,6 +118,7 @@ impl LogKind {
         Self::MoodChange,
         Self::IllnessBegan,
         Self::IllnessEnded,
+        Self::SickDay,
     ];
 
     pub fn from_code(code: u8) -> Option<Self> {
@@ -1025,6 +1029,20 @@ impl ActivityLog {
                 .with_label(label)
                 .with_value(0, i32::from(kind))
                 .with_value(1, reason),
+        );
+    }
+
+    /// Kind 16: `actor` stayed home from a shift with the illness kind whose
+    /// label index is `label`, under Career. Written once, when the shift
+    /// starts; nothing is written when it settles.
+    pub(crate) fn sick_day(&mut self, tick: u64, actor: u32, label: u32, kind: u16) {
+        if !self.enabled {
+            return;
+        }
+        self.push(
+            LogRecord::new(LogKind::SickDay, CAREER, tick, actor)
+                .with_label(label)
+                .with_value(0, i32::from(kind)),
         );
     }
 

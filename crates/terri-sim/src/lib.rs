@@ -2415,6 +2415,9 @@ impl Sim {
         // Issue 380: nobody is ill and common illnesses are on.
         world.insert_resource(illness::Illnesses::default());
         world.insert_resource(illness::IllnessDiagnostics::default());
+        // Illness slice 2: nobody is kept home and no sick day is settled.
+        world.insert_resource(attendance::SickDays::default());
+        world.insert_resource(attendance::SickDayDiagnostics::default());
         // Previous walker positions (issue 372): presentation only, and out
         // of the hash. An old save loads with this empty, so a corner that
         // was saved before the field existed still uses the next path leg.
@@ -4870,6 +4873,14 @@ impl Sim {
         let entity = self.person_at(index)?;
         let now = self.world.get_resource::<terri_core::SimClock>()?.tick;
         Some(careers::go_to_work_status(&self.world, entity, now))
+    }
+
+    /// The sick day of the person carrying `index` (illness slice 2): kept
+    /// home for the open shift, or the last settled shift a sick day; `None`
+    /// otherwise and for anything but a living person.
+    pub fn sick_day_of(&self, index: u32) -> Option<attendance::SickDayView> {
+        let entity = self.person_at(index)?;
+        attendance::sick_days::view(&self.world, entity)
     }
 
     /// The ticks before a shift's start from which Go to work applies: the

@@ -280,6 +280,8 @@ pub struct ShiftRhythm<'w, 's> {
     content: Res<'w, Content>,
     careers: Option<Res<'w, Careers>>,
     attendance: Option<Res<'w, crate::attendance::Attendance>>,
+    /// Illness slice 2: a shift kept home sick is never late.
+    sick_days: Option<Res<'w, crate::attendance::SickDays>>,
     people: Query<'w, 's, (Option<&'static SimId>, &'static Career)>,
 }
 
@@ -300,7 +302,8 @@ impl ShiftRhythm<'_, '_> {
 
     /// What a late housemate's choice is told ([WL-ramp]): `None` unless
     /// `entity`'s open shift has started, the lateness allowance has not
-    /// run out and a counted need of `needs` is critical.
+    /// run out and a counted need of `needs` is critical, and always `None`
+    /// for a shift they were kept home sick for.
     pub fn lateness(
         &self,
         entity: Entity,
@@ -308,12 +311,20 @@ impl ShiftRhythm<'_, '_> {
         now: u64,
     ) -> Option<crate::lateness::Lateness> {
         let (sim, career) = self.people.get(entity).ok()?;
+        let sim = *sim?;
         let shift = self
             .attendance
             .as_ref()?
             .shifts
-            .get(sim?)
+            .get(&sim)
             .filter(|shift| shift.career == career.0)?;
+        if self
+            .sick_days
+            .as_ref()
+            .is_some_and(|days| days.kept_home(sim, shift.start_tick))
+        {
+            return None;
+        }
         crate::lateness::for_choice(shift, needs, now, &self.content.0.tuning)
     }
 }

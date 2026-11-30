@@ -3473,6 +3473,8 @@ impl SimHandle {
             WorkStatus::AtWork { end_tick } => vec![4.0, 0.0, end_tick as f64, 0.0],
             WorkStatus::Outbound => vec![5.0, 0.0, 0.0, 0.0],
             WorkStatus::Inbound => vec![6.0, 0.0, 0.0, 0.0],
+            // Illness slice 2: kept home sick for the started shift.
+            WorkStatus::SickDay(times) => shift(7, times.start_tick, times.end_tick),
         }
     }
 
