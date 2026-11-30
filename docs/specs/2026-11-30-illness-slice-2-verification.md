@@ -154,3 +154,24 @@ The tests use `test_content::sick_day_kind`: a kind with no other effect that is
 | `go_to_work_status` never reports `SickDay` | the status test fails, exit 101 | matches `82809641ab3681bb` |
 
 **Step 4**, exit 0 each: `cargo test -j 2 -p terri-sim sick` (16 passed), `attendance` (87), `careers` (108), `go_to_work` (46), `reading` (111, 1 ignored), and `cargo check -j 2 -p terri-wasm --all-targets`. `cargo test -j 2 -p terri-sim determinism` passed 11 tests, exit 0, so no pinned world hash moved. The new resources are not hashed or saved until Task 8. The `SickDays` methods that Tasks 7b and 8 use draw a dead-code warning until then.
+
+## Task 7b: settlement and every clear
+
+`attendance::settle` decides a sick day when the shift is marked kept home and `worked_ticks == 0`, and clears the mark on every settlement path. The outcome record, pay, energy, satisfaction and job-satisfaction steps are exactly a missed shift's. With `Scoring::Week` the week receives `sick_days::sick_score(base, share)`, `base * share` clamped to 0 to 100, in place of 0. A settled mark `(sim, start_tick, score)` is recorded, and the diagnostic reason gains `; sick day, counted score {score:.2}`. A forfeited shift records no mark. The mark is also cleared in the first worked minute and in the missing-person branch of `account_and_settle`, and in `remove_registration`. `attendance::forget` removes every mark of a person who dies. `Sim::sick_day_of` now also reports `Settled { score, base }` for the outcome `attendance::report` shows.
+
+The tests use three same-seed worlds for the arithmetic. One is a well worker who works the shift in full. The other two are twins kept home, and in one twin the mark is cleared in the minute before the end, so it settles as a missed shift from the same live inputs. The admin career, leave and shift edits are left out of `every_path_that_closes_an_open_shift_clears_its_mark` until Task 8. Until then, opening the admin session rebuilds the world from a schema 37 capture, which drops the mark, so those cases would pass without testing anything. Task 8 adds them.
+
+**Test first.** With the Task 7b tests added and nothing implemented, `cargo test -j 2 -p terri-sim --lib attendance::sick_day` failed all 7 new tests at assertions, exit 101, and the 11 Task 7a tests passed. With the implementation, all 18 passed, exit 0.
+
+**Mutation checks**, each restored by the reverse edit with its SHA-256 compared:
+
+| Mutation | Result | Restore |
+| --- | --- | --- |
+| no clear at the first worked minute | the worked-minute test fails, exit 101 | matches `9e6cce3f0c497369` |
+| no clear in the missing-person branch | the closing-paths test fails, exit 101 | matches `9e6cce3f0c497369` |
+| neither the first-minute clear nor the `worked_ticks == 0` test | the worked-minute test fails, exit 101 | matches `9e6cce3f0c497369` |
+| the level reward paid on a sick day | the arithmetic test fails, exit 101 | matches `9e6cce3f0c497369` |
+
+The first run stopped after the second mutation, exit 1. Its new text, `continue;`, occurs 16 times in the file, so the reverse edit could not find it and the file was left mutated. The mutation had been killed. The line was put back by hand and the file's SHA-256 matched `9e6cce3f0c497369` again. The `sick` and `attendance` runs of that first pass each had one failure caused by the mutated file and are not counted. The `careers`, `go_to_work`, `reading`, `determinism` and wasm runs from that pass are not counted either. The runner now refuses, before changing anything, a mutation whose old or new text is not unique. The last three mutations ran again with a unique context.
+
+**Step 4** on the restored file, exit 0 each: `cargo test -j 2 -p terri-sim sick` (23 passed), `attendance` (94), `careers` (108), `go_to_work` (47), `reading` (111, 1 ignored), `determinism` (11), and `cargo check -j 2 -p terri-wasm --all-targets`. The two row iterators Task 8 saves still draw a dead-code warning.

@@ -151,17 +151,47 @@ pub(crate) fn home_sick(world: &World, actor: Entity) -> bool {
         && !super::manual_work_trip(world, actor)
 }
 
-/// The browser's read of `actor`'s sick day: kept home for the open shift,
-/// or `None`.
+/// Clears `sim`'s kept-home mark, if any: every path that settles, removes
+/// or replaces an open shift calls it ([Decided rules] item 8 of the plan).
+pub(crate) fn clear(world: &mut World, sim: SimId) {
+    if let Some(mut days) = world.get_resource_mut::<SickDays>() {
+        days.clear_home(sim);
+    }
+}
+
+/// The score a sick day adds to the week: `share` of the full shift's
+/// `base`, within 0 to 100 ([Sick-day arithmetic] item 3 of the plan).
+pub(crate) fn sick_score(base: f32, share: f32) -> f32 {
+    (base * share).clamp(0.0, 100.0)
+}
+
+/// The browser's read of `actor`'s sick day, for the shift
+/// `attendance::report` shows: kept home for the open shift, or the last
+/// settled shift a sick day with the score that joined its week and the
+/// full shift's base. `None` otherwise.
 pub(crate) fn view(world: &World, actor: Entity) -> Option<SickDayView> {
     let now = world.resource::<SimClock>().tick;
-    let shift = super::open_shift(world, actor).filter(|shift| shift.end_tick > now)?;
     let sim = identity(world, actor);
-    world
-        .get_resource::<SickDays>()?
-        .kept_home(sim, shift.start_tick)
-        .then_some(SickDayView::Home {
-            start_tick: shift.start_tick,
-            end_tick: shift.end_tick,
+    let days = world.get_resource::<SickDays>()?;
+    if let Some(shift) = super::open_shift(world, actor) {
+        return (shift.end_tick > now && days.kept_home(sim, shift.start_tick)).then_some(
+            SickDayView::Home {
+                start_tick: shift.start_tick,
+                end_tick: shift.end_tick,
+            },
+        );
+    }
+    let career = world.get::<terri_core::Career>(actor)?.0;
+    let outcome = world
+        .get_resource::<Attendance>()?
+        .outcomes
+        .iter()
+        .rev()
+        .find(|outcome| outcome.sim == sim.0)
+        .filter(|outcome| outcome.career == career)?;
+    days.settled(sim, outcome.start_tick)
+        .map(|score| SickDayView::Settled {
+            score,
+            base: outcome.base_score,
         })
 }

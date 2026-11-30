@@ -507,3 +507,372 @@ fn sick_day_records_and_marks_follow_sim_id_order_after_archetype_churn() {
     assert_eq!(marks, vec![low, high]);
     assert_eq!(decisions(&sim), 2);
 }
+
+// ---- Task 7b: settlement and every clear (decided rules 4, 7 and 8) ----
+
+/// The fixture with a second, late shift offered, so a shift change has
+/// somewhere to go, and a fresh record for the worker.
+fn sick_fixture_with_late_shift() -> (Sim, Entity, Vec<Entity>) {
+    let (mut sim, worker, objects) = fixture(|pack| {
+        test_content::with_sick_day_kind(pack);
+        let job = &mut pack.careers[0];
+        job.standard_weight = 1;
+        job.shifts = vec![terri_data::CompiledShift {
+            id: "late".into(),
+            kind: terri_data::SHIFT_LATE,
+            shift_start: crate::careers::go_to_work_tests::LATE_START,
+            shift_ticks: SHIFT,
+            working_days: 0b111_1111,
+            weight: 1,
+        }];
+    });
+    let id = sim_id(&sim, worker);
+    let job = sim.world().resource::<Content>().0.careers[0].clone();
+    sim.world_mut()
+        .resource_mut::<crate::careers::Careers>()
+        .records
+        .insert(id, crate::careers::Record::new(&job));
+    (sim, worker, objects)
+}
+
+fn end() -> u64 {
+    START + u64::from(SHIFT)
+}
+
+fn share(sim: &Sim) -> f32 {
+    sim.world()
+        .resource::<Content>()
+        .0
+        .illness
+        .sick_day_score_share
+}
+
+/// The scores in `person`'s week so far.
+fn week(sim: &Sim, person: Entity) -> Vec<f32> {
+    sim.world()
+        .resource::<crate::careers::Careers>()
+        .record(sim_id(sim, person))
+        .map(|record| record.shifts.clone())
+        .unwrap_or_default()
+}
+
+fn job_satisfaction(sim: &Sim, person: Entity) -> Option<f32> {
+    sim.world()
+        .resource::<crate::careers::Careers>()
+        .record(sim_id(sim, person))
+        .map(|record| record.job_satisfaction)
+}
+
+fn last_outcome(sim: &Sim) -> terri_core::save_v17::SavedShiftOutcome {
+    sim.world()
+        .resource::<super::Attendance>()
+        .outcomes
+        .last()
+        .cloned()
+        .expect("a settled shift")
+}
+
+fn settled_mark(sim: &Sim, person: Entity, start: u64) -> Option<f32> {
+    sim.world()
+        .resource::<SickDays>()
+        .settled(sim_id(sim, person), start)
+}
+
+fn no_kept_home_mark(sim: &Sim) -> bool {
+    sim.world()
+        .resource::<SickDays>()
+        .kept_home_rows()
+        .next()
+        .is_none()
+}
+
+/// Recalls `worker` with an order and cancels the order, so nothing a
+/// player asked for holds them afterwards.
+fn recall(sim: &mut Sim, worker: Entity, objects: &[Entity]) {
+    order(sim, worker, objects[HOLD]);
+    issue(
+        sim,
+        SimCommand::CancelIntents {
+            agent: worker.index_u32(),
+        },
+    );
+}
+
+fn run_to(sim: &mut Sim, tick: u64) {
+    while now(sim) < tick {
+        sim.tick();
+    }
+}
+
+/// [Sick-day arithmetic]: three worlds settle the same shift. A well
+/// worker works it in full and scores `base`. Two twins are kept home; in
+/// one the mark is cleared in the minute before the end, so it settles as
+/// a missed shift from the same live inputs. The sick day pays nothing,
+/// writes the missed shift's outcome field by field, joins the week at
+/// `base * share` against the missed shift's 0, and changes satisfaction
+/// exactly as the missed shift does.
+#[test]
+fn a_sick_day_pays_nothing_and_counts_the_share_of_the_full_score() {
+    let (mut worked, worker, _) = sick_fixture();
+    at(&mut worked, START - 1);
+    run_to(&mut worked, end());
+    let full = last_outcome(&worked);
+    assert!(full.worked_minutes > 0.0 && full.deduction == 0.0);
+    assert_eq!(full.score, full.base_score);
+    assert_eq!(week(&worked, worker).last(), Some(&full.base_score));
+
+    let (mut sick, s, _) = sick_fixture();
+    let (mut missed, m, _) = sick_fixture();
+    for (sim, person) in [(&mut sick, s), (&mut missed, m)] {
+        ill_at(sim, person, START, AT_THRESHOLD);
+        at(sim, START - 1);
+        run_to(sim, end() - 1);
+    }
+    assert!(kept_home(&sick, s) && kept_home(&missed, m));
+    let id = sim_id(&missed, m);
+    missed.world_mut().resource_mut::<SickDays>().clear_home(id);
+    let funds = (sick.funds(), missed.funds());
+    sick.tick();
+    missed.tick();
+    assert_eq!((sick.funds(), missed.funds()), funds, "nothing paid");
+    let outcome = last_outcome(&sick);
+    assert_eq!(outcome, last_outcome(&missed), "the missed shift's outcome");
+    assert_eq!((outcome.worked_minutes, outcome.pay_cents), (0.0, 0));
+    let counted = outcome.base_score * share(&sick);
+    assert_eq!(week(&sick, s).last(), Some(&counted));
+    assert_eq!(week(&missed, m).last(), Some(&0.0));
+    assert_eq!(settled_mark(&sick, s, START), Some(counted));
+    assert_eq!(settled_mark(&missed, m, START), None);
+    assert!(no_kept_home_mark(&sick));
+    assert_eq!(
+        sick.world().get::<Satisfaction>(s),
+        missed.world().get::<Satisfaction>(m)
+    );
+    assert_eq!(job_satisfaction(&sick, s), job_satisfaction(&missed, m));
+}
+
+/// Decided rule 4: sent to work at the shift's midpoint, the worker is
+/// paid and scored by the minutes worked, and the shift is no sick day.
+#[test]
+fn go_to_work_during_a_sick_day_settles_by_minutes_worked() {
+    let (mut sim, worker, _) = sick_fixture();
+    ill_at(&mut sim, worker, START, AT_THRESHOLD);
+    to_the_start(&mut sim);
+    run_to(&mut sim, START + u64::from(SHIFT) / 2);
+    assert_eq!(send(&mut sim, worker), None);
+    let pay = shift(&sim, worker).unwrap().pay_cents;
+    run_to(&mut sim, end());
+    let outcome = last_outcome(&sim);
+    assert!(outcome.worked_minutes > 0.0 && outcome.worked_minutes < 240.0);
+    let day = u32::try_from(DAY).unwrap();
+    let expected = super::settlement(
+        pay,
+        u64::from(SHIFT),
+        outcome.worked_minutes as u64,
+        outcome.base_score,
+        day,
+    );
+    assert_eq!(
+        (outcome.pay_cents, outcome.deduction, outcome.score),
+        expected
+    );
+    assert_eq!(week(&sim, worker).last(), Some(&outcome.score));
+    assert_eq!(settled_mark(&sim, worker, START), None);
+    assert!(no_kept_home_mark(&sim));
+}
+
+/// Review focus 2: sent and recalled before arriving, the worker has
+/// worked no minute. They stay home for the rest of the shift instead of
+/// leaving on their own, and the shift settles as a sick day.
+#[test]
+fn a_recall_before_arrival_is_a_sick_day_and_they_stay_home() {
+    let (mut sim, worker, objects) = sick_fixture();
+    ill_at(&mut sim, worker, START, AT_THRESHOLD);
+    to_the_start(&mut sim);
+    run_to(&mut sim, START + 60);
+    assert_eq!(send(&mut sim, worker), None);
+    recall(&mut sim, worker, &objects);
+    assert_eq!(
+        commuting(&sim, worker),
+        Some(Commuting::Inbound),
+        "the case under test: recalled on the way"
+    );
+    let mut home = false;
+    while now(&sim) < end() - 1 {
+        sim.tick();
+        assert!(sim.world().get::<terri_core::AtWork>(worker).is_none());
+        home |= commuting(&sim, worker).is_none();
+        if home {
+            assert!(!away(&sim, worker), "left again at {}", now(&sim));
+        }
+        assert!(kept_home(&sim, worker), "the mark stays at {}", now(&sim));
+    }
+    assert!(home, "back home");
+    sim.tick();
+    let outcome = last_outcome(&sim);
+    assert_eq!(outcome.worked_minutes, 0.0);
+    let counted = outcome.base_score * share(&sim);
+    assert_eq!(settled_mark(&sim, worker, START), Some(counted));
+    assert_eq!(week(&sim, worker).last(), Some(&counted));
+}
+
+/// Decided rules 4 and 8: sent during a sick day, the worker's first
+/// worked minute clears the mark. Recalled after 30 minutes, they read as
+/// late, have no sick day, leave for work again on their own, and the
+/// shift settles from the minutes worked.
+#[test]
+fn a_worked_minute_ends_the_sick_day() {
+    let (mut sim, worker, objects) = sick_fixture();
+    ill_at(&mut sim, worker, START, AT_THRESHOLD);
+    to_the_start(&mut sim);
+    run_to(&mut sim, START + 60);
+    assert_eq!(send(&mut sim, worker), None);
+    let worked = |sim: &Sim| shift(sim, worker).unwrap().worked_ticks;
+    loop {
+        assert!(now(&sim) < START + 160, "never worked");
+        sim.tick();
+        if worked(&sim) > 0 {
+            assert!(
+                !kept_home(&sim, worker),
+                "cleared in the first worked minute"
+            );
+            break;
+        }
+        assert!(kept_home(&sim, worker), "kept until a minute is worked");
+    }
+    while worked(&sim) < 30 {
+        sim.tick();
+    }
+    recall(&mut sim, worker, &objects);
+    while commuting(&sim, worker).is_some() {
+        assert!(now(&sim) < START + 400, "never home");
+        sim.tick();
+    }
+    let times = ShiftTimes {
+        start_tick: START,
+        end_tick: end(),
+    };
+    assert_eq!(status(&sim, worker), WorkStatus::Late(times));
+    assert_eq!(sim.sick_day_of(worker.index_u32()), None);
+    sim.tick();
+    assert!(away(&sim, worker), "leaves for work again on their own");
+    run_to(&mut sim, end());
+    let outcome = last_outcome(&sim);
+    assert!(outcome.worked_minutes > 30.0);
+    assert_eq!(week(&sim, worker).last(), Some(&outcome.score));
+    assert_eq!(settled_mark(&sim, worker, START), None);
+}
+
+/// Decided rule 8: every path that settles, removes or replaces an open
+/// shift leaves no kept-home mark. The admin edits are checked in Task 8,
+/// once the mark survives the admin session's baseline.
+#[test]
+fn every_path_that_closes_an_open_shift_clears_its_mark() {
+    #[derive(Debug, Clone, Copy)]
+    enum Close {
+        ScheduledEnd,
+        AssignCareer,
+        Quit,
+        ShiftChange,
+        Death,
+        Removed,
+    }
+    for close in [
+        Close::ScheduledEnd,
+        Close::AssignCareer,
+        Close::Quit,
+        Close::ShiftChange,
+        Close::Death,
+        Close::Removed,
+    ] {
+        let (mut sim, worker, _) = sick_fixture_with_late_shift();
+        ill_at(&mut sim, worker, START, AT_THRESHOLD);
+        to_the_start(&mut sim);
+        run_to(&mut sim, START + 30);
+        assert!(kept_home(&sim, worker), "{close:?}: kept home");
+        let agent = worker.index_u32();
+        match close {
+            Close::ScheduledEnd => run_to(&mut sim, end()),
+            Close::AssignCareer => {
+                let pack = sim.world().resource::<Content>().0;
+                let path = pack
+                    .careers
+                    .iter()
+                    .map(|job| job.path)
+                    .find(|path| *path != pack.careers[0].path)
+                    .expect("another path");
+                issue(&mut sim, SimCommand::AssignCareer { agent, path });
+            }
+            Close::Quit => issue(&mut sim, SimCommand::QuitCareer { agent }),
+            Close::ShiftChange => issue(&mut sim, SimCommand::ChangeShift { agent, shift: 1 }),
+            Close::Death => crate::mortality::remove_person(sim.world_mut(), worker),
+            Close::Removed => {
+                sim.world_mut().despawn(worker);
+            }
+        }
+        sim.tick();
+        assert!(no_kept_home_mark(&sim), "{close:?}: a mark remains");
+    }
+}
+
+/// Review focus 5: a career change during a sick day settles it as a sick
+/// day in the old job's week; a shift change forfeits it, as it forfeits
+/// any shift, and records no sick day.
+#[test]
+fn a_career_change_settles_a_sick_day_and_a_shift_change_forfeits_it() {
+    let (mut sim, worker, _) = sick_fixture_with_late_shift();
+    ill_at(&mut sim, worker, START, AT_THRESHOLD);
+    to_the_start(&mut sim);
+    run_to(&mut sim, START + 30);
+    issue(
+        &mut sim,
+        SimCommand::QuitCareer {
+            agent: worker.index_u32(),
+        },
+    );
+    let outcome = last_outcome(&sim);
+    assert_eq!(outcome.worked_minutes, 0.0);
+    assert_eq!(
+        settled_mark(&sim, worker, START),
+        Some(outcome.base_score * share(&sim))
+    );
+
+    let (mut sim, worker, _) = sick_fixture_with_late_shift();
+    ill_at(&mut sim, worker, START, AT_THRESHOLD);
+    to_the_start(&mut sim);
+    run_to(&mut sim, START + 30);
+    let before = week(&sim, worker);
+    issue(
+        &mut sim,
+        SimCommand::ChangeShift {
+            agent: worker.index_u32(),
+            shift: 1,
+        },
+    );
+    assert_eq!(
+        sim.world().resource::<super::Attendance>().outcomes.len(),
+        1,
+        "the shift settled"
+    );
+    assert_eq!(week(&sim, worker), before, "forfeited, not scored");
+    assert_eq!(settled_mark(&sim, worker, START), None);
+    assert!(no_kept_home_mark(&sim));
+}
+
+/// Decided rule 8: a death removes the worker's kept-home mark and every
+/// settled sick day of theirs.
+#[test]
+fn a_worker_who_dies_on_a_sick_day_leaves_no_mark() {
+    let (mut sim, worker, _) = sick_fixture();
+    let id = sim_id(&sim, worker);
+    // A three-day course is above the threshold at both days' starts.
+    crate::illness::start(sim.world_mut(), id, SICK_DAY_KIND, 0, 3);
+    at(&mut sim, START - 1);
+    run_to(&mut sim, DAY + START + 30);
+    assert!(settled_mark(&sim, worker, START).is_some(), "day 0 settled");
+    assert!(kept_home(&sim, worker), "day 1 kept home");
+    crate::mortality::remove_person(sim.world_mut(), worker);
+    let days = sim.world().resource::<SickDays>();
+    assert!(days.kept_home_rows().all(|(sim, _)| sim != id));
+    assert!(days.settled_rows().all(|(sim, _, _)| sim != id));
+}
