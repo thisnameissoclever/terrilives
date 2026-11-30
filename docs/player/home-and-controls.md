@@ -156,7 +156,7 @@ Editing preserves unedited needs, work, career and history. Appearance changes d
 
 ## Options and accessibility {#options}
 
-Options contains lighting, sound, the death setting, the colds and flu setting, automatic career changes and household actions. Light: auto follows time of day and local lights. Light: flat supplies neutral daylight. Sound mutes the mix, Effects changes overall effects volume, and Voices changes conversation volume within it.
+Options contains lighting, sound, the death setting, the colds and flu setting, automatic career changes, and household actions. Light: auto follows time of day and local lights. Light: flat supplies neutral daylight. Sound mutes the mix, Effects changes overall effects volume, and Voices changes conversation volume within it.
 
 Reduced motion suppresses weather particles and uses flat lighting while keeping weather text. The saved lighting preference remains available when that setting changes back. Use visible text labels, mood reasons and status messages alongside colors and animations.
 

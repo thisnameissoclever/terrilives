@@ -74,7 +74,7 @@ Once a day, late in the evening, each well housemate has a small chance of falli
 
 :::illustration household
 
-The roster shows who is ill with a thermometer after their name, and the dock's status line adds Ill: cold or Ill: flu for the selected person. In [Sim details](ui-elements/#sim-details), the Overview mood reasons include one illness line, such as Cold, day 3, at its worst, which ends with getting worse, at its worst or easing. The [Log](ui-elements/#log) lists Caught the flu and Recovered from a cold under Social.
+The roster shows who is ill with a thermometer after their name, and the dock's status line adds Ill: cold or Ill: flu for the selected person. In [Sim details](ui-elements/#sim-details), the Overview mood reasons include one illness line, such as Cold, day 3, at its worst, which ends with getting worse, at its worst, or easing. The [Log](ui-elements/#log) lists Caught the flu and Recovered from a cold under Social.
 
 An ill housemate's mood falls as the illness gets worse and recovers as it eases. A housemate who does not hate them gets a Worried about reason, such as Worried about Bill's cold. It grows over the first day or two of the illness, grows with how close the two are, and fades as the illness eases. Someone who hates the ill housemate does not worry about them. Illness also lowers life satisfaction a little each day, more for the flu than for a cold, in proportion to how bad the illness is. The Log's Details + mood filter names illness and worry as the cause of a mood change.
 
