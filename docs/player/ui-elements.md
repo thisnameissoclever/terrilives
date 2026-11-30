@@ -70,7 +70,7 @@ The Log shows the newest 200 lines. Scroll to the top and choose Show earlier en
 
 Desktop: select a person to see needs in the expanded dock, then choose Sim details for the fuller sheet. Phone: select a Household name, choose Sim details, then Overview to see all seven needs. Phone needs are not hidden inside Options.
 
-Overview also shows mood reasons, Career and Orders waiting. While the person is ill, their mood reasons include one illness line, such as Cold, day 3, at its worst, with its mood points. The line ends with getting worse, at its worst, or easing, and the first day of the illness is day 1. The current activity is in the dock beside the selected name, not in Overview. The Career information button opens the [review window](#career-review-window), which pauses the game. Close returns to the dock. Changing the selected housemate changes whose information the sheet describes.
+Overview also shows mood reasons, Career, and Orders waiting. While the person is ill, their mood reasons include one illness line, such as Cold, day 3, at its worst, with its mood points. The line ends with getting worse, at its worst, or easing, and the first day of the illness is day 1. The current activity is in the dock beside the selected name, not in Overview. The Career information button opens the [review window](#career-review-window), which pauses the game. Close returns to the dock. Changing the selected housemate changes whose information the sheet describes.
 
 :::illustration sim-needs
 
@@ -261,7 +261,7 @@ Choose Behind the house, Left side or Right side and inspect dimensions, price a
 
 ## Options {#options}
 
-Choose Options in the top world controls. The panel contains the game version, Close Options, Light, the death checkbox, the colds and flu checkbox, automatic career changes, sound controls, New housemate, Save, Load, Export save, Import save, New game, Report bug, Help, Player guide and Changelog. Player guide opens these longer instructions in a new tab, or a new window in the installed game.
+Choose Options in the top world controls. The panel contains the game version, Close Options, Light, the death checkbox, the colds and flu checkbox, automatic career changes, sound controls, New housemate, Save, Load, Export save, Import save, New game, Report bug, Help, Player guide, and Changelog. Player guide opens these longer instructions in a new tab, or a new window in the installed game.
 
 Report bug opens an email draft to Tim with the game version, recorded error and newest logs that fit. Review the draft and describe the problem before sending it. To copy or download the larger retained report, open [Startup report](https://natural-causes.life/startup-report.html) in the same browser. In the installed game, that link opens the website's report, which holds none of the installed game's details. See [loading failures](start-here/#loading-failure).
 
