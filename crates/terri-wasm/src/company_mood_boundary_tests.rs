@@ -60,8 +60,12 @@ fn mid_fade() -> (SimHandle, SaveSnapshotV35) {
     let mut snapshot = source.sim.save_snapshot_v35();
     snapshot.company_mood = vec![row];
     assert!(source.load_bytes(&wire!(35, &snapshot)));
-    // A V35 file loads with no walk steps and saves as the current version.
-    assert_eq!(decode_current(&source.save_bytes()).previous, snapshot);
+    // A V35 file loads with no walk steps and no illness, and saves as the
+    // current version.
+    assert_eq!(
+        decode_current(&source.save_bytes()).previous.previous,
+        snapshot
+    );
     (source, snapshot)
 }
 
@@ -69,7 +73,7 @@ fn mid_fade() -> (SimHandle, SaveSnapshotV35) {
 fn company_fade_round_trips_and_replays_each_remaining_minute() {
     let (mut source, _) = mid_fade();
     let current = source.save_bytes();
-    assert_eq!(&current[8..10], &36_u16.to_le_bytes());
+    assert_eq!(&current[8..10], &37_u16.to_le_bytes());
 
     let mut loaded = SimHandle::new(1, 1);
     assert!(loaded.load_bytes(&current));
@@ -117,7 +121,10 @@ fn old_envelopes_seed_company_from_saved_positions_without_aging() {
             assert!(loaded.load_bytes(&bytes));
             let current = decode_current(&loaded.save_bytes());
             assert_eq!(current.company_mood, expected);
-            assert_eq!(current.previous.previous, source.sim.save_snapshot_v33());
+            assert_eq!(
+                current.previous.previous.previous,
+                source.sim.save_snapshot_v33()
+            );
         }
     }
 }

@@ -2721,18 +2721,23 @@ mod order_tests {
             );
         }
         let mut expected =
-            crate::current_test_snapshot::CurrentV5View(terri_core::SaveSnapshotV36 {
-                previous: terri_core::SaveSnapshotV35 {
-                    previous: terri_core::SaveSnapshotV33 {
-                        previous: terri_core::SaveSnapshotV31 {
-                            current: saved.clone(),
-                            topic_memory: Vec::new(),
+            crate::current_test_snapshot::CurrentV5View(terri_core::SaveSnapshotV37 {
+                previous: terri_core::SaveSnapshotV36 {
+                    previous: terri_core::SaveSnapshotV35 {
+                        previous: terri_core::SaveSnapshotV33 {
+                            previous: terri_core::SaveSnapshotV31 {
+                                current: saved.clone(),
+                                topic_memory: Vec::new(),
+                            },
+                            hobby_mood: Vec::new(),
                         },
-                        hobby_mood: Vec::new(),
+                        company_mood: Vec::new(),
                     },
-                    company_mood: Vec::new(),
+                    walk_steps: Vec::new(),
                 },
-                walk_steps: Vec::new(),
+                common_illness_off: false,
+                illnesses: Vec::new(),
+                queued_common_illness: Vec::new(),
             });
         let source_layout = expected.layout.clone();
         let (width, height) = (expected.world.grid_width, expected.world.grid_height);

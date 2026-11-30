@@ -16,6 +16,8 @@ mod admin_household_tests;
 #[cfg(test)]
 mod admin_housemate_tests;
 #[cfg(test)]
+mod admin_illness_tests;
+#[cfg(test)]
 mod admin_need_mood_tests;
 #[cfg(test)]
 mod admin_relationship_tests;
@@ -79,6 +81,7 @@ mod facing_tests;
 pub mod family;
 mod hobby_mood;
 pub mod household;
+pub mod illness;
 mod media;
 mod mood;
 pub mod mortality;
@@ -1649,7 +1652,7 @@ impl Sim {
     }
 
     /// Historical typed projection for inspection and fixtures whose state fits V24.
-    /// Use V36 for full continuation.
+    /// Use V37 for full continuation.
     pub fn save_snapshot_v24(&self) -> terri_core::SaveSnapshotV24 {
         build_transaction::committed(&self.world)
             .map(|snapshot| snapshot.editable.previous.clone())
@@ -1708,11 +1711,20 @@ impl Sim {
         snapshot
     }
 
-    /// The current household, including the previous position of each walker
-    /// whose samples differed.
-    pub fn save_snapshot_v36(&self) -> terri_core::SaveSnapshotV36 {
+    /// The current household, including illness and the common illness
+    /// setting.
+    pub fn save_snapshot_v37(&self) -> terri_core::SaveSnapshotV37 {
         build_transaction::committed(&self.world)
             .cloned()
+            .unwrap_or_else(|| save::v37::capture(self))
+    }
+
+    /// The published V36 projection carries the previous position of each
+    /// walker whose samples differed. It has no place for illness or for a
+    /// waiting illness setting.
+    pub fn save_snapshot_v36(&self) -> terri_core::SaveSnapshotV36 {
+        build_transaction::committed(&self.world)
+            .map(|snapshot| snapshot.previous.clone())
             .unwrap_or_else(|| save::v36::capture(self))
     }
 
@@ -1720,21 +1732,21 @@ impl Sim {
     /// walker steps.
     pub fn save_snapshot_v35(&self) -> terri_core::SaveSnapshotV35 {
         build_transaction::committed(&self.world)
-            .map(|snapshot| snapshot.previous.clone())
+            .map(|snapshot| snapshot.previous.previous.clone())
             .unwrap_or_else(|| save::v35::capture(self))
     }
 
     /// The published V33 projection carries active hobby mood.
     pub fn save_snapshot_v33(&self) -> terri_core::SaveSnapshotV33 {
         build_transaction::committed(&self.world)
-            .map(|snapshot| snapshot.previous.previous.clone())
+            .map(|snapshot| snapshot.previous.previous.previous.clone())
             .unwrap_or_else(|| save::v33::capture(self))
     }
 
     /// The published V32 projection keeps shared swimming and remembered topics.
     pub fn save_snapshot_v32(&self) -> terri_core::SaveSnapshotV31 {
         build_transaction::committed(&self.world)
-            .map(|snapshot| snapshot.previous.previous.previous.clone())
+            .map(|snapshot| snapshot.previous.previous.previous.previous.clone())
             .unwrap_or_else(|| save::v31::capture(self))
     }
 
@@ -1755,19 +1767,24 @@ impl Sim {
         pool::EXIT_TICKS
     }
 
-    /// [`Sim::save_snapshot_v36`], refusing a queue that
+    /// [`Sim::save_snapshot_v37`], refusing a queue that
     /// holds an admin command, and a world a broken admin session left with
     /// edits that would not load ([AP-save-queue] in
     /// `docs/specs/2026-11-20-admin-panel.md`): no save can record one, so a
     /// save that met one would otherwise leave it out. The command paths
     /// never leave one queued; this is the check that proves it at the save
     /// boundary.
-    pub fn try_save_snapshot_v36(&self) -> Result<terri_core::SaveSnapshotV36, SaveError> {
+    pub fn try_save_snapshot_v37(&self) -> Result<terri_core::SaveSnapshotV37, SaveError> {
         save::refuse_queued_admin(&self.world)?;
         if admin::world_broken(&self.world) {
             return Err(SaveError::AdminSessionBroken);
         }
-        Ok(self.save_snapshot_v36())
+        Ok(self.save_snapshot_v37())
+    }
+
+    /// [`Sim::save_snapshot_v36`], with the same refusal as the current save.
+    pub fn try_save_snapshot_v36(&self) -> Result<terri_core::SaveSnapshotV36, SaveError> {
+        Ok(self.try_save_snapshot_v37()?.previous)
     }
 
     /// [`Sim::save_snapshot_v35`], with the same refusal as the current save.
@@ -1902,6 +1919,18 @@ impl Sim {
             save::Carried::for_load(&self.world),
         )?;
         self.adopt_complete_activity_state(candidate)
+    }
+
+    pub fn load_snapshot_v37(
+        &mut self,
+        snapshot: terri_core::SaveSnapshotV37,
+    ) -> Result<(), SaveError> {
+        let candidate = save::v37::restore(
+            snapshot,
+            self.world.resource::<Content>().0,
+            save::Carried::for_load(&self.world),
+        )?;
+        self.adopt_with_activity_policy(candidate, false, false, false, false)
     }
 
     pub fn load_snapshot_v36(
@@ -2383,6 +2412,9 @@ impl Sim {
         // remembered, and out of the hash until then. An old save loads
         // with this empty list, so nothing is remembered.
         world.insert_resource(topic_memory::TopicMemory::default());
+        // Issue 380: nobody is ill and common illnesses are on.
+        world.insert_resource(illness::Illnesses::default());
+        world.insert_resource(illness::IllnessDiagnostics::default());
         // Previous walker positions (issue 372): presentation only, and out
         // of the hash. An old save loads with this empty, so a corner that
         // was saved before the field existed still uses the next path leg.
@@ -2566,7 +2598,12 @@ impl Sim {
                 // after the clock and before anything this tick counts a use
                 // or a trip, so a use on a month's first tick belongs to the
                 // new month ([WB-usage]).
-                (advance_clock, bills::begin_day).chain(),
+                // Illness recoveries and the daily origin roll, directly
+                // after the clock so they read this minute and the stream as
+                // it stands when the minute begins, and after the command
+                // drain so a setting change governs this minute's roll.
+                // Before every mood read in the minute.
+                (advance_clock, bills::begin_day, illness::tick).chain(),
                 systems::needs::decay_needs,
                 // Immediately after decay, because it reads the energy
                 // decay just produced. Before selection, because
@@ -2732,6 +2769,9 @@ impl Sim {
                     hobby_mood::prune,
                     company_mood::accrue,
                     mood::accrue_satisfaction,
+                    // Directly after mood's contribution, so the limit of
+                    // 100 cannot absorb an illness's loss (issue 380).
+                    illness::mood::bleed_satisfaction,
                     privacy::maintain,
                 )
                     .chain(),
@@ -5615,6 +5655,7 @@ impl Sim {
                         vec![39, u64::from(*agent), u64::from(*shift)]
                     }
                     GoToWork { agent } => vec![40, u64::from(*agent)],
+                    SetCommonIllness { enabled } => vec![42, u64::from(*enabled)],
                     // [AP-cmd-wire] item 3: unreachable in practice, as no
                     // admin command outlives the call that staged it, but
                     // the match is exhaustive and a test pins the arm.
@@ -6127,6 +6168,10 @@ impl Sim {
         // somebody remembers something, so every older world hashes as it
         // did.
         topic_memory::hash(&self.world, &mut hasher);
+        // Illness (issue 380): after the topic memories, and only while the
+        // setting is off or somebody is ill, so every older world hashes as
+        // it did.
+        illness::hash(&self.world, &mut hasher);
         hasher.finish()
     }
 }

@@ -111,6 +111,34 @@ fn a_queued_go_to_work_moves_the_hash_by_code_and_person() {
     );
 }
 
+/// Illness (issue 380, [IL-settings]): a queued common illness setting is
+/// part of the world hash by its code and by its value.
+#[test]
+fn a_queued_common_illness_setting_moves_the_hash_by_code_and_value() {
+    let hash_with = |command: Option<SimCommand>| {
+        let mut sim = Sim::new_from_shipped_lot();
+        if let Some(command) = command {
+            push(&mut sim, command);
+        }
+        sim.world_hash()
+    };
+    let empty = hash_with(None);
+    let off = hash_with(Some(SimCommand::SetCommonIllness { enabled: false }));
+    let on = hash_with(Some(SimCommand::SetCommonIllness { enabled: true }));
+    assert_ne!(off, empty, "a queued setting is hashed");
+    assert_ne!(off, on, "the value is hashed");
+    assert_ne!(
+        off,
+        hash_with(Some(SimCommand::SetDeathEnabled(false))),
+        "the code is hashed"
+    );
+    assert_eq!(
+        off,
+        hash_with(Some(SimCommand::SetCommonIllness { enabled: false })),
+        "the same queue hashes the same"
+    );
+}
+
 /// [CT-command] item 5: every writer before schema 24 leaves a queued
 /// `GoToWork` out, with the positions it would count, so the rest of the
 /// queue saves exactly as it does without it and loads in order. Schema 24
@@ -177,6 +205,63 @@ fn older_writers_leave_a_queued_go_to_work_out() {
         with.world().resource::<CommandQueue>().as_slice()
     );
     assert_eq!(loaded.world_hash(), with.world_hash());
+}
+
+/// Illness (issue 380, [IL-settings]): every writer up to schema 36 leaves a
+/// queued common illness setting out, with the positions it would count, so
+/// the rest of the queue, Go to work's positions included, saves exactly as
+/// it does without it and loads in order.
+#[test]
+fn older_writers_leave_a_queued_common_illness_setting_out() {
+    let mut with = Sim::new_from_shipped_lot();
+    let mut without = Sim::new_from_shipped_lot();
+    let agent = household(&mut with)[0].1.index_u32();
+    let ordinary = [
+        SimCommand::SetSpeed(2),
+        SimCommand::SetJobSearch {
+            agent,
+            search: false,
+        },
+        SimCommand::GoToWork { agent },
+        SimCommand::ChangeShift { agent, shift: 1 },
+        SimCommand::SetSpeed(1),
+    ];
+    for command in ordinary.iter().cloned() {
+        push(&mut without, command);
+    }
+    for command in [
+        ordinary[0].clone(),
+        SimCommand::SetCommonIllness { enabled: false },
+        ordinary[1].clone(),
+        ordinary[2].clone(),
+        SimCommand::SetCommonIllness { enabled: true },
+        ordinary[3].clone(),
+        ordinary[4].clone(),
+    ] {
+        push(&mut with, command);
+    }
+    assert_eq!(with.save_snapshot_v14(), without.save_snapshot_v14());
+    assert_eq!(with.save_snapshot_v17(), without.save_snapshot_v17());
+    assert_eq!(with.save_snapshot_v18(), without.save_snapshot_v18());
+    assert_eq!(with.save_snapshot_v21(), without.save_snapshot_v21());
+    assert_eq!(with.save_snapshot_v23(), without.save_snapshot_v23());
+    assert_eq!(with.save_snapshot_v24(), without.save_snapshot_v24());
+    assert_eq!(with.save_snapshot_v30(), without.save_snapshot_v30());
+    assert_eq!(with.save_snapshot_v33(), without.save_snapshot_v33());
+    assert_eq!(
+        with.save_snapshot_v24().queued_work_commands,
+        vec![(2, SavedQueuedWorkCommand::GoToWork { agent })],
+        "Go to work keeps the position it has without the settings"
+    );
+    assert_eq!(with.save_snapshot_v35(), without.save_snapshot_v35());
+    let newest_older = with.save_snapshot_v36();
+    assert_eq!(newest_older, without.save_snapshot_v36());
+    let mut loaded = Sim::new_from_shipped_lot();
+    loaded.load_snapshot_v36(newest_older).expect("loads");
+    assert_eq!(
+        loaded.world().resource::<CommandQueue>().as_slice(),
+        ordinary.as_slice()
+    );
 }
 
 // ---- [CT-work]: the behavior ------------------------------------------

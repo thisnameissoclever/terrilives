@@ -494,6 +494,9 @@ pub struct TuningFile {
     pub bills: BillsTuningDef,
     pub company_mood: crate::pack::CompanyMoodTuning,
     pub hobby_mood: crate::pack::HobbyMoodTuning,
+    /// Issue 380 (`docs/specs/2026-11-28-illness.md`): the daily roll minute
+    /// and the illness kinds.
+    pub illness: IllnessTuningDef,
     pub need_mood: NeedMoodTuningDef,
     /// Issue 315 (`docs/specs/2026-11-15-full-bathroom-use.md`): the longest
     /// a toilet, shower or bath use may run while filling its need, from
@@ -535,6 +538,54 @@ pub struct TuningFile {
     /// Issue 359: the least a remembered dislike leaves of a topic's weight,
     /// above 0 and at most 1.
     pub topic_memory_min_factor: f32,
+}
+
+/// The `[illness]` section of `tuning.toml`, as authored ([IL-save] item 10
+/// in `docs/specs/2026-11-28-illness.md`). Compiled to
+/// [`crate::pack::IllnessTable`].
+#[derive(Debug, Clone, PartialEq, serde::Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IllnessTuningDef {
+    /// The game minute of each day at which every well housemate gets one
+    /// chance per kind of falling ill, from 0 up to `day_ticks`.
+    pub roll_minute: u32,
+    /// Tried in this order, which is ascending `code`.
+    pub kinds: Vec<IllnessKindDef>,
+}
+
+/// One illness kind as authored ([IL-model] item 1).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IllnessKindDef {
+    /// Stable: saves and the Log name a kind by this code.
+    pub code: u16,
+    /// The kind's name, such as "Flu".
+    pub label: String,
+    /// The ill housemate's mood row, such as "Has the flu".
+    pub mood_label: String,
+    /// `common` is the only class in slice 1.
+    pub class: String,
+    /// The shortest and longest course in whole game days.
+    pub min_days: u16,
+    pub max_days: u16,
+    /// The share of the course over which severity rises from 0 to 1, and
+    /// the share over which it falls back to 0, each above 0 and together
+    /// at most 1.
+    pub rise_share: f32,
+    pub fall_share: f32,
+    /// The chance per daily roll, from 0 to 1, and its multiplier on a day
+    /// the housemate worked a shift, at least 1.
+    pub daily_chance: f32,
+    pub shift_multiplier: f32,
+    /// Mood points the ill housemate loses at peak severity.
+    pub mood_penalty: f32,
+    /// Mood points a housemate loses at full closeness and peak severity
+    /// once the worry has built.
+    pub concern_strength: f32,
+    /// Game days over which another housemate's worry builds to full.
+    pub concern_build_days: u16,
+    /// Life satisfaction points lost per game day at peak severity.
+    pub satisfaction_loss_per_day: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, Deserialize)]
@@ -1942,6 +1993,10 @@ mod tests {
         ("bills", BILLS),
         ("company_mood", "{ positive_strength = 9.5, fade_units_per_minute = 500 }"),
         ("hobby_mood", "{ points_per_minute = 0.125 }"),
+        (
+            "illness",
+            "{ roll_minute = 1379, kinds = [{ code = 3, label = \"Cold\", mood_label = \"Has a cold\", class = \"common\", min_days = 2, max_days = 5, rise_share = 0.375, fall_share = 0.25, daily_chance = 0.0625, shift_multiplier = 1.5, mood_penalty = 12.5, concern_strength = 2.75, concern_build_days = 4, satisfaction_loss_per_day = 0.125 }] }",
+        ),
         ("need_fill_max_ticks", "245"),
         ("affinity_presence_fade_points_per_hour", "6.625"),
         (
@@ -2172,6 +2227,26 @@ mod tests {
         assert_eq!(parsed.need_mood.very_high_level, 92.5);
         assert_eq!(parsed.need_mood.very_high_gain_units, 5);
         assert_eq!(parsed.need_mood.balance_half_life_minutes, 679);
+        assert_eq!(parsed.illness.roll_minute, 1379);
+        assert_eq!(
+            parsed.illness.kinds,
+            vec![IllnessKindDef {
+                code: 3,
+                label: "Cold".into(),
+                mood_label: "Has a cold".into(),
+                class: "common".into(),
+                min_days: 2,
+                max_days: 5,
+                rise_share: 0.375,
+                fall_share: 0.25,
+                daily_chance: 0.0625,
+                shift_multiplier: 1.5,
+                mood_penalty: 12.5,
+                concern_strength: 2.75,
+                concern_build_days: 4,
+                satisfaction_loss_per_day: 0.125,
+            }]
+        );
         assert_eq!(parsed.go_to_work_window_ticks, 97);
         assert_eq!(parsed.career_input_history_weeks, 321);
         assert_eq!(parsed.admin_skip_max_hours, 169);

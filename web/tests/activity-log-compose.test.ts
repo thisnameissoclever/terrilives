@@ -22,7 +22,7 @@ const LABELS = [
   'cause:privacy-entry', 'cause:nuisance', 'television', 'Cooking', 'Senior clerk', 'Office clerk', 'Fight',
   'fight-dishes', 'Clean floor', 'radio', 'Join meal', 'cause:meal-shared', 'cause:chore-neglected', 'smalltalk',
   'Watch TV', 'cause:privacy-start', 'Shower', 'Toilet', 'Bathroom sink', 'TV stand', 'Bathtub',
-  'fight', 'lounging', 'bathroom_privacy', 'socialising', 'fight-random-4',
+  'fight', 'lounging', 'bathroom_privacy', 'socialising', 'fight-random-4', 'Cold', 'Flu',
 ] as const;
 const L = Object.fromEntries(LABELS.map((label, index) => [label, index])) as Record<(typeof LABELS)[number], number>;
 
@@ -418,5 +418,43 @@ describe('grouping and numbers', () => {
   it('names people it never saw as Someone', () => {
     const stranger = record({ seq: 1, kind: KIND.death, triggers: S, actor: 99 });
     expect(lines(storeOf(stranger), S)).toEqual(['Someone: Died']);
+  });
+});
+
+// Issue 380: an illness begins and ends under Social, as a death does.
+describe('illness lines', () => {
+  const began = (seq: number, actor: number, label: number) =>
+    record({ seq, tick: 100 + seq, kind: KIND.illnessBegan, triggers: S, actor, label, values: [label === L.Cold ? 1 : 2] });
+  const ended = (seq: number, actor: number, label: number, reason: number) =>
+    record({ seq, tick: 100 + seq, kind: KIND.illnessEnded, triggers: S, actor, label, values: [1, reason] });
+
+  it('says who caught what, with the article of the kind', () => {
+    const store = storeOf(began(1, CASEY, L.Flu), began(2, BILL, L.Cold));
+    expect(lines(store, S)).toEqual(['Casey: Caught the flu', 'Bill: Caught a cold']);
+  });
+
+  it('says a recovery, and says plainly when the setting or an admin ended it', () => {
+    const store = storeOf(ended(1, BILL, L.Cold, 0), ended(2, CASEY, L.Flu, 1), ended(3, TIM, L.Cold, 2));
+    expect(lines(store, S)).toEqual([
+      'Bill: Recovered from a cold', 'Casey: No longer has the flu', 'Tim: No longer has a cold',
+    ]);
+  });
+
+  it('shows under Social only, and narrows to the selected housemate', () => {
+    const store = storeOf(began(1, CASEY, L.Flu), ended(2, BILL, L.Cold, 0));
+    expect(lines(store, A | C | K | R)).toEqual([]);
+    expect(lines(store, DEFAULT_FILTERS)).toHaveLength(2);
+    expect(lines(store, S, BILL)).toEqual(['Bill: Recovered from a cold']);
+    expect(lines(store, S | T)).toEqual(['D1, T01:41 Casey: Caught the flu', 'D1, T01:42 Bill: Recovered from a cold']);
+  });
+
+  it('words the mood causes for illness and for worry about an ill housemate', () => {
+    const mood = (cause: number, other?: number) => record({
+      seq: 1, tick: 700, kind: KIND.mood, actor: CASEY, other, label: cause, label2: 0, values: [-460, 920, 0, -460],
+    });
+    const text = (record: number[]) => lines(storeOf(record), D);
+    expect(text(mood(23))).toEqual(['Casey: Mood fell 4.6 points to 9.2 (Okay)\nIllness: decreased over 700 game minutes.']);
+    expect(text(mood(24, BILL))).toEqual(["Casey: Mood fell 4.6 points to 9.2 (Okay)\nWorried about Bill: decreased over 700 game minutes."]);
+    expect(text(mood(24))).toEqual(['Casey: Mood fell 4.6 points to 9.2 (Okay)\nWorried about an ill housemate: decreased over 700 game minutes.']);
   });
 });

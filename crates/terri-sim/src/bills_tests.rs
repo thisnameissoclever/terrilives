@@ -416,7 +416,9 @@ fn a_use_on_a_months_first_tick_is_billed_to_the_new_month() {
 /// day, so Sunday's ends on Monday's first tick.
 #[test]
 fn a_trip_on_a_months_first_tick_is_billed_to_the_new_month() {
-    let mut pack = pack().clone();
+    // Without illness, so the week cannot change with the illness tuning
+    // ([IL-save] item 12 in docs/specs/2026-11-28-illness.md).
+    let mut pack = terri_data::shipped_without_illness().clone();
     for job in pack.careers.iter_mut().filter(|job| job.id == "office_job") {
         job.shift_start = 900;
         job.shift_ticks = 540;

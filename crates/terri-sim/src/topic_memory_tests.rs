@@ -372,6 +372,8 @@ fn an_empty_list_hashes_nothing() {
 fn the_same_seed_remembers_the_same_things() {
     let run = || {
         let mut sim = Sim::new_from_shipped_lot();
+        // Without illness, so this replay cannot change with the illness tuning.
+        crate::test_content::without_illness(&mut sim);
         for _ in 0..3 * DAY {
             sim.tick();
         }

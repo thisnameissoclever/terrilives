@@ -15,6 +15,14 @@ use crate::{portals::ActivePortals, Content, Sim};
 use terri_core::{Footprint, NeedId, SimRng, SmartObject};
 use terri_data::{CompiledInteraction, CompiledObject, ContentPack, Tuning};
 
+/// Swaps in the shipped pack without illness kinds, so a replay that guards
+/// another mechanism cannot change with the illness tuning ([IL-save] item
+/// 12 in docs/specs/2026-11-28-illness.md). Call it before the first tick.
+pub fn without_illness(sim: &mut Sim) {
+    sim.world_mut()
+        .insert_resource(Content(terri_data::shipped_without_illness()));
+}
+
 /// Historical envelopes omit owned books. Their fixtures must start with that same state.
 pub(crate) fn without_owned_books(mut sim: Sim) -> Sim {
     let seed = sim
@@ -377,6 +385,9 @@ pub fn pack_tuned(objects: Vec<CompiledObject>, tuning: Tuning) -> &'static Cont
         topics: without_subjects(&terri_data::pack().topics),
         company_mood: terri_data::pack().company_mood,
         hobby_mood: terri_data::pack().hobby_mood,
+        // No illness kinds: a test about illness installs its own through
+        // `pack_with_illness`.
+        illness: terri_data::pack::IllnessTable::HISTORICAL,
         reading: None,
         traits: Vec::new(),
         decay_per_tick: terri_data::pack().decay_per_tick,
@@ -458,6 +469,17 @@ pub fn pack_tuned(objects: Vec<CompiledObject>, tuning: Tuning) -> &'static Cont
         // affinities installs its own kinds.
         affinities: Vec::new(),
     }))
+}
+
+/// The fixture pack with these illness kinds, rolled at 23:00, for tests
+/// about illness (issue 380).
+pub fn pack_with_illness(kinds: Vec<terri_data::pack::IllnessKind>) -> &'static ContentPack {
+    let mut pack = pack(Vec::new()).clone();
+    pack.illness = terri_data::pack::IllnessTable {
+        roll_minute: 1380,
+        kinds,
+    };
+    Box::leak(Box::new(pack))
 }
 
 /// The knobs the simulation actually runs on, read from the same content
@@ -619,7 +641,7 @@ pub(crate) fn enclose(sim: &mut Sim) {
 /// Assert complete current admission without changing the live fixture.
 pub(crate) fn assert_current_admission(sim: &Sim) {
     let before = sim.current_v19_view();
-    let restored = crate::save::v36::restore(
+    let restored = crate::save::v37::restore(
         before.0.clone(),
         sim.world().resource::<Content>().0,
         crate::save::Carried::for_load(sim.world()),

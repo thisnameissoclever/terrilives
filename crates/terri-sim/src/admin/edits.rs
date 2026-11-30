@@ -13,6 +13,7 @@ enum Group {
     Relationships,
     Household,
     Career,
+    Illness,
 }
 
 fn group(edit: &AdminEdit) -> Group {
@@ -42,6 +43,7 @@ fn group(edit: &AdminEdit) -> Group {
         | AdminEdit::SetGoodWeeks { .. }
         | AdminEdit::SetPoorWeeks { .. }
         | AdminEdit::SetJobSearch { .. } => Group::Career,
+        AdminEdit::StartIllness { .. } | AdminEdit::EndIllness { .. } => Group::Illness,
     }
 }
 
@@ -51,6 +53,7 @@ pub(super) fn validate(world: &World, edit: &AdminEdit) -> Result<(), AdminRefus
         Group::Relationships => super::relationships::validate(world, edit),
         Group::Household => super::household::validate(world, edit),
         Group::Career => super::career::validate(world, edit),
+        Group::Illness => super::illness::validate(world, edit),
     }
 }
 
@@ -63,6 +66,7 @@ pub(super) fn apply(world: &mut World, edit: &AdminEdit) {
         Group::Relationships => super::relationships::apply(world, edit),
         Group::Household => super::household::apply(world, edit),
         Group::Career => super::career::apply(world, edit),
+        Group::Illness => super::illness::apply(world, edit),
     }
 }
 
@@ -127,6 +131,8 @@ fn touched(edits: &[AdminEdit]) -> Touched {
             // A fight order waits in the queue; nothing it touches is saved
             // state the loader checks beyond the queue's own rules.
             AdminEdit::StartFight { .. } => {}
+            // Schema thirty-seven's illness checks run on every change below.
+            AdminEdit::StartIllness { .. } | AdminEdit::EndIllness { .. } => {}
         }
     }
     touched
@@ -147,6 +153,7 @@ pub(super) fn post_condition(world: &World, edits: &[AdminEdit]) -> Result<(), (
     crate::save::v31::validate_live(world).map_err(|_| ())?;
     crate::save::v33::validate_live(world).map_err(|_| ())?;
     crate::save::v35::validate_live(world).map_err(|_| ())?;
+    crate::save::v37::validate_live(world).map_err(|_| ())?;
     #[cfg(test)]
     super::tests_stub::post_condition(world, edits)?;
     Ok(())

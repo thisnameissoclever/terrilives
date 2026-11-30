@@ -39,6 +39,10 @@ pub(crate) enum CauseKind {
     Chores = 20,
     DislikedObjectUse = 21,
     Hobby = 22,
+    /// Issue 380: the housemate's own illness.
+    Illness = 23,
+    /// Issue 380: worry about the ill housemate named by `other`.
+    Concern = 24,
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]

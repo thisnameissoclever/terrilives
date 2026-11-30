@@ -80,7 +80,7 @@ Floor grime comes from actual use on eligible flooring. Grass and street do not 
 
 ## Death and grief {#death}
 
-With Sims can die if hunger or energy stays empty enabled in [Options](ui-elements/#options), prolonged deprivation can kill a housemate. New games enable this. A critical warning does not cancel your explicit orders, so cancel or replace a queue that keeps someone from food or sleep.
+With Sims can die if hunger or energy stays empty enabled in [Options](ui-elements/#options), prolonged deprivation can kill a housemate. New games enable this. A critical warning does not cancel your explicit orders, so cancel or replace a queue that keeps someone from food or sleep. When a housemate's hunger or energy has stayed empty long enough, a warning box appears above the dock; see [death warnings](ui-elements/#death-warnings). Colds and flu do not kill anyone; see [colds and flu](mood-and-personality/#illness).
 
 Death removes the person from active household life and releases their work and claims. Their identity, family connections and survivors' feelings remain available in the household history. Orders naming a dead partner cannot continue.
 

@@ -147,6 +147,10 @@ pub fn drain_commands(world: &mut World) {
                     .resource_mut::<terri_core::save::SavedMortality>()
                     .enabled = enabled;
             }
+            SimCommand::SetCommonIllness { enabled } => {
+                flush_ordinary(world);
+                crate::illness::set_common(world, enabled);
+            }
             SimCommand::PlaceObject {
                 object,
                 x,

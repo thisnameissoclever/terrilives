@@ -1091,6 +1091,43 @@ impl SimHandle {
         self.sim.death_warning(index).unwrap_or_default()
     }
 
+    /// Whether colds and flu can begin, on by default (issue 380).
+    pub fn common_illness_enabled(&self) -> bool {
+        self.sim.common_illness_enabled()
+    }
+
+    /// Stages the common illness setting. True means the command was
+    /// queued; the drain applies it, and Build mode refuses it there.
+    pub fn set_common_illness_enabled(&mut self, enabled: bool) -> bool {
+        let bytes = postcard::to_allocvec(&SimCommand::SetCommonIllness { enabled })
+            .expect("common illness setting serializes");
+        self.enqueue_command(&bytes)
+    }
+
+    /// `[kind code, whole days since onset, stage code]` for the living
+    /// housemate at `entity_index`, with stage 0 worsening, 1 peak and 2
+    /// easing; empty for a well housemate and anything else. The length is
+    /// left out on purpose ([IL-calls] item 16).
+    pub fn illness_of(&self, entity_index: u32) -> Vec<f64> {
+        self.sim
+            .illness_of(entity_index)
+            .map_or_else(Vec::new, |view| {
+                vec![
+                    f64::from(view.kind),
+                    view.days_so_far as f64,
+                    f64::from(view.stage as u8),
+                ]
+            })
+    }
+
+    /// The label of the housemate's illness, such as "Flu", or an empty
+    /// string when they are well or are not a living housemate.
+    pub fn illness_label_of(&self, entity_index: u32) -> String {
+        self.sim
+            .illness_of(entity_index)
+            .map_or_else(String::new, |view| view.label)
+    }
+
     /// Stages recording that the sim at entity index `who` is `relation` to
     /// the sim at index `to`, with 4 for no relation at all - [FM-tie].
     /// False when the numbers are not two indices and a relation.
@@ -2769,10 +2806,10 @@ impl SimHandle {
     /// and the shell's `saveBytes` turns it into a thrown error so no caller
     /// stores it.
     pub fn save_bytes(&self) -> Vec<u8> {
-        let Ok(snapshot) = self.sim.try_save_snapshot_v36() else {
+        let Ok(snapshot) = self.sim.try_save_snapshot_v37() else {
             return Vec::new();
         };
-        let payload = postcard::to_allocvec(&snapshot).expect("SaveSnapshotV36 serializes");
+        let payload = postcard::to_allocvec(&snapshot).expect("SaveSnapshotV37 serializes");
         let mut bytes = Vec::with_capacity(SAVE_HEADER_BYTES + payload.len());
         bytes.extend_from_slice(&SAVE_MAGIC);
         bytes.extend_from_slice(&SAVE_SCHEMA_VERSION.to_le_bytes());
@@ -2807,6 +2844,12 @@ impl SimHandle {
             return false;
         }
         if version == SAVE_SCHEMA_VERSION {
+            return match postcard::take_from_bytes::<terri_core::SaveSnapshotV37>(payload) {
+                Ok((snapshot, [])) => self.sim.load_snapshot_v37(snapshot).is_ok(),
+                _ => false,
+            };
+        }
+        if version == 36 {
             return match postcard::take_from_bytes::<terri_core::SaveSnapshotV36>(payload) {
                 Ok((snapshot, [])) => self.sim.load_snapshot_v36(snapshot).is_ok(),
                 _ => false,
@@ -5351,7 +5394,7 @@ mod boundary_tests {
         let bytes = uninterrupted.save_bytes();
         assert_eq!(
             decode_current(&bytes),
-            uninterrupted.sim.save_snapshot_v36()
+            uninterrupted.sim.save_snapshot_v37()
         );
         assert_eq!(&bytes[..SAVE_MAGIC.len()], &SAVE_MAGIC);
         assert_eq!(
@@ -11617,6 +11660,10 @@ mod career_tab_boundary_tests;
 mod company_mood_boundary_tests;
 #[cfg(test)]
 mod hobby_mood_boundary_tests;
+#[cfg(test)]
+mod illness_boundary_tests;
+#[cfg(test)]
+mod illness_save_tests;
 #[cfg(test)]
 mod need_mood_boundary_tests;
 #[cfg(test)]

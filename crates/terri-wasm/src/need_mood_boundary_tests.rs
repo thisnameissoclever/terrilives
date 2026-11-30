@@ -185,12 +185,15 @@ fn v28_preserves_the_private_editable_payload_and_admits_published_v27() {
         postcard::take_from_bytes::<SaveSnapshotV26>(&current[SAVE_HEADER_BYTES..]).unwrap();
     assert_eq!(editable, snapshot.editable);
     // The need mood rows precede the topic memory, hobby mood, company mood,
-    // and walk step rows.
+    // walk step and schema thirty-seven illness rows.
     let mut expected_tail = postcard::to_allocvec(&snapshot.need_mood).unwrap();
     expected_tail.extend(postcard::to_allocvec(&snapshot.topic_memory).unwrap());
     expected_tail.extend(postcard::to_allocvec(&snapshot.hobby_mood).unwrap());
     expected_tail.extend(postcard::to_allocvec(&snapshot.company_mood).unwrap());
     expected_tail.extend(postcard::to_allocvec(&snapshot.walk_steps).unwrap());
+    expected_tail.extend(postcard::to_allocvec(&snapshot.common_illness_off).unwrap());
+    expected_tail.extend(postcard::to_allocvec(&snapshot.illnesses).unwrap());
+    expected_tail.extend(postcard::to_allocvec(&snapshot.queued_common_illness).unwrap());
     assert_eq!(tail, expected_tail);
 
     use terri_core::admin::{AdminChange, AdminEdit};
@@ -228,5 +231,5 @@ fn v28_preserves_the_private_editable_payload_and_admits_published_v27() {
     let migrated = decode_current(&live.save_bytes());
     assert_eq!(migrated.need_mood, published.need_mood);
     assert!(migrated.baths.is_empty());
-    assert_eq!(live.sim.save_snapshot_v36(), migrated);
+    assert_eq!(live.sim.save_snapshot_v37(), migrated);
 }

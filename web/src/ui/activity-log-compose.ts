@@ -471,6 +471,9 @@ class LineText {
       case KIND.weeklyReview: return this.review(actor);
       case KIND.careerChange: return this.change(actor);
       case KIND.death: return words.head(actor, words.DIED);
+      case KIND.illnessBegan: return words.head(actor, words.caughtIllness(this.label(store.label(index))));
+      case KIND.illnessEnded:
+        return words.head(actor, words.illnessEnded(this.label(store.label(index)), store.value(index, 1)));
       default: return words.head(actor, words.SOMETHING);
     }
   }

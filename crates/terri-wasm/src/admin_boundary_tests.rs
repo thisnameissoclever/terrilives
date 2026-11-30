@@ -320,7 +320,39 @@ fn reads_are_empty_for_anyone_who_is_not_a_living_housemate() {
         assert!(handle.admin_moodlets(nobody).is_empty());
         assert!(handle.admin_timers(nobody).is_empty());
         assert!(handle.admin_affinities(nobody).is_empty());
+        assert!(handle.admin_illness(nobody).is_empty());
     }
+}
+
+/// `admin_illness` (issue 380): `[kind, start, length, severity, outbreak
+/// first case, outbreak start]` after a start through `admin_apply`, and -1
+/// then zeros for a well housemate.
+#[test]
+fn admin_illness_reads_a_started_illness_and_a_well_housemate() {
+    let mut handle = opened();
+    let people = people(&mut handle);
+    let (ill, well) = (people[0], people[1]);
+    let start = AdminEdit::StartIllness {
+        sim: ill,
+        kind: 2,
+        length_days: 7,
+        elapsed_minutes: 0,
+    };
+    assert_eq!(
+        handle.admin_apply(&admin_bytes(vec![start])),
+        vec![1, 0, 0, 1]
+    );
+    let now = handle.sim.world().resource::<terri_core::SimClock>().tick as f64;
+    let read = handle.admin_illness(ill);
+    assert_eq!(read.len(), 6);
+    assert_eq!([read[0], read[1], read[2]], [2.0, now, 7.0]);
+    assert!((0.0..=1.0).contains(&read[3]), "severity {}", read[3]);
+    assert_eq!([read[4], read[5]], [f64::from(ill), now]);
+    assert_eq!(
+        handle.admin_illness(well),
+        vec![-1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    );
+    assert_eq!(queue_len(&handle), 0);
 }
 
 /// `admin_repetition`: `[object, row, value, food]` per entry, and a set value

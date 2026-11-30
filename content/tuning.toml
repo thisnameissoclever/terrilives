@@ -1219,3 +1219,52 @@ very_high_level = 90.0
 very_high_gain_hundredths_per_hour = 4
 # The existing balance fades by half over this many game minutes.
 balance_half_life_minutes = 720
+
+# Illness (issue 380, docs/specs/2026-11-28-illness.md). Once a day, at
+# roll_minute, each well housemate gets one chance per kind of falling ill,
+# tried in code order; the first success ends that housemate's rolls for
+# the day. Severity rises over rise_share of the course, holds at 1, and
+# falls over fall_share. Every effect scales with severity.
+[illness]
+# 23:00, after day shifts have settled, so a housemate wakes up ill.
+roll_minute = 1380
+
+# Each daily_chance comes from measurement 3 and the flu's
+# satisfaction_loss_per_day from measurement 2 in
+# docs/specs/2026-11-28-illness-verification.md; the coordinator approved
+# all three on 2026-11-29.
+# UNMEASURED starting values: shift_multiplier, the shares, the concern
+# values and the cold's satisfaction_loss_per_day. The course range and
+# the peak mood penalty come from the spec.
+[[illness.kinds]]
+code = 1
+label = "Cold"
+mood_label = "Has a cold"
+class = "common"
+min_days = 3
+max_days = 6
+rise_share = 0.3
+fall_share = 0.4
+daily_chance = 0.0054
+shift_multiplier = 2.0
+mood_penalty = 15.0
+concern_strength = 3.0
+concern_build_days = 1
+satisfaction_loss_per_day = 0.2
+
+# Measured and UNMEASURED values as marked for the cold.
+[[illness.kinds]]
+code = 2
+label = "Flu"
+mood_label = "Has the flu"
+class = "common"
+min_days = 7
+max_days = 14
+rise_share = 0.25
+fall_share = 0.4
+daily_chance = 0.0021
+shift_multiplier = 2.0
+mood_penalty = 30.0
+concern_strength = 6.0
+concern_build_days = 2
+satisfaction_loss_per_day = 0.334

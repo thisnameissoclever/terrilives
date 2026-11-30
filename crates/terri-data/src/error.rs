@@ -1398,6 +1398,7 @@ pub enum ContentError {
     InvalidMoodTuning,
     InvalidCompanyMoodTuning,
     InvalidHobbyMoodTuning,
+    InvalidIllnessTuning,
     InvalidInterpersonalTuning,
     InvalidNeedMoodTuning,
     InvalidSharedActivity {
@@ -2786,6 +2787,7 @@ impl fmt::Display for ContentError {
             ContentError::InvalidMoodTuning => write!(f, "mood tuning requires finite nonnegative values, ordered need and waiting bands, a positive radius, fractions at most one and a neutral band below 100"),
             ContentError::InvalidCompanyMoodTuning => write!(f, "company_mood requires a positive strength from 0 to 100 and a fade from 0 to 40000 proximity units per game minute"),
             ContentError::InvalidHobbyMoodTuning => write!(f, "hobby_mood requires a rate from 0 to 2.5 mood points per active game minute"),
+            ContentError::InvalidIllnessTuning => write!(f, "illness requires a roll minute within the day; kinds in ascending code order with distinct nonblank labels and mood labels, the common class, courses from 1 to 255 days, rise and fall shares above 0 summing to at most 1 and each at least one minute of the shortest course, a daily chance from 0 to 1, a shift multiplier of at least 1 with their product at most 1, and finite nonnegative penalties, strengths and losses"),
             ContentError::InvalidNeedMoodTuning => write!(f, "need_mood requires thresholds with 0 <= high level < very high level < 100, rates from 0 to 10000 hundredths per game hour, and a very high gain at least as large as the high gain"),
             ContentError::InvalidInterpersonalTuning => write!(f, "interpersonal penalties, hated_communal_chance and meal_appreciation_gain must be finite, from zero to one, with the critical penalty at least the low penalty"),
             ContentError::InvalidSharedActivity { owner, interaction } => write!(f, "shared activity on {owner}.{interaction} must name one of its activity tags and cannot describe a conversation or private use"),

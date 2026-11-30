@@ -639,6 +639,18 @@ pub fn pack() -> &'static ContentPack {
     })
 }
 
+/// The shipped pack with no illness kinds, built once on first use. Tests
+/// that guard a mechanism unrelated to illness run on it, so an illness
+/// cannot change their recorded results ([IL-save] item 12 in
+/// `docs/specs/2026-11-28-illness.md`).
+pub fn shipped_without_illness() -> &'static ContentPack {
+    static PACK: OnceLock<ContentPack> = OnceLock::new();
+    PACK.get_or_init(|| ContentPack {
+        illness: crate::pack::IllnessTable::HISTORICAL,
+        ..pack().clone()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -231,6 +231,22 @@ fn cases() -> Vec<(&'static str, Vec<AdminEdit>, Vec<u8>)> {
             vec![41, 1, 25, 112, 0, 128, 192, 168, 202, 154, 58, 0],
         ),
         (
+            // Issue 380: every field above 127 takes two varint bytes.
+            "StartIllness",
+            vec![StartIllness {
+                sim: 300,
+                kind: 2,
+                length_days: 200,
+                elapsed_minutes: 1_500,
+            }],
+            vec![41, 1, 26, 172, 2, 2, 200, 1, 220, 11],
+        ),
+        (
+            "EndIllness",
+            vec![EndIllness { sim: 300 }],
+            vec![41, 1, 27, 172, 2],
+        ),
+        (
             "Two edits",
             vec![
                 SetNeed {
@@ -258,7 +274,7 @@ fn every_admin_edit_keeps_its_golden_bytes_and_code_41() {
         .flat_map(|(_, edits, _)| edits.iter().map(AdminEdit::code))
         .collect();
     codes.dedup();
-    assert_eq!(codes, (0..=25).chain([0]).collect::<Vec<u8>>());
+    assert_eq!(codes, (0..=27).chain([0]).collect::<Vec<u8>>());
     for (name, edits, expected) in cases {
         let command = admin(edits);
         let bytes = postcard::to_allocvec(&command).unwrap();
@@ -294,7 +310,7 @@ fn go_to_work_keeps_code_40() {
 /// An unknown edit code after the last one is refused at decode.
 #[test]
 fn an_unknown_edit_code_does_not_decode() {
-    assert!(postcard::from_bytes::<SimCommand>(&[41, 1, 26, 3]).is_err());
+    assert!(postcard::from_bytes::<SimCommand>(&[41, 1, 28, 3]).is_err());
 }
 
 /// Equality compares floats by their bits, so `Eq` is sound even for a NaN
@@ -415,6 +431,18 @@ fn json_fields(edit: &AdminEdit) -> Vec<(&'static str, String)> {
         | DeleteBill { due_day, kind } => {
             vec![("due_day", n(due_day)), ("kind", b(kind))]
         }
+        StartIllness {
+            sim,
+            kind,
+            length_days,
+            elapsed_minutes,
+        } => vec![
+            ("sim", n(sim)),
+            ("kind", n(kind)),
+            ("length_days", n(length_days)),
+            ("elapsed_minutes", n(elapsed_minutes)),
+        ],
+        EndIllness { sim } => vec![("sim", n(sim))],
     }
 }
 

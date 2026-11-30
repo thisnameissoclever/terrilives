@@ -20,7 +20,8 @@
       "window-models",
       "build-floors",
       "build-room-outline",
-      "help-shortcuts"
+      "help-shortcuts",
+      "overview"
     ],
     "snapshots": [
       {
@@ -3026,6 +3027,279 @@
         }
       },
       "mobile": "images/ui-2026-11-25-edit-housemate-save-mobile.png"
+    },
+    {
+      "id": "illness-household",
+      "section": "household",
+      "description": "The dock for a selected housemate who is ill and in danger: the status line, the roster buttons with their marks, and the need meters.",
+      "access": "Select a housemate, then read the bottom dock.",
+      "sourceSnapshot": "2026-11-29-illness-screens",
+      "desktop": "images/guide/illness-household-desktop.png",
+      "mobile": "images/guide/illness-household-mobile.png",
+      "imageSha256": {
+        "desktop": "825940397cf1d415ceaf0b320c28a8064fede9c7d3009fdaba1ec3528fd35b87",
+        "mobile": "c8b5dce72be9e93156b861afb27f140c08214c9c26455afdf218140b47325908"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 1100,
+          "height": 150,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Bill selected. He has a cold and his hunger is empty, and the warning box is closed. The scratch build reads the simulation's death warning from a stand-in, because 3,000 empty game minutes cannot be reached inside the page; the game draws everything else.",
+          "sourceImageSha256": "acafd9d8485855efb069b5e98d2f2f6434a57282781dd202d67ff87a644081a6"
+        },
+        "mobile": {
+          "width": 390,
+          "height": 174,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Bill selected. He has a cold and his hunger is empty, and the warning box is closed. The scratch build reads the simulation's death warning from a stand-in, because 3,000 empty game minutes cannot be reached inside the page; the game draws everything else.",
+          "sourceImageSha256": "17f1e171ad492401d012d201c6a66f20b8659e9430eb3519af73171e8fb78b62"
+        }
+      },
+      "htmlSha256": "edc0743e929d0431b68998aaa70d2671c6614cd728679bee228f0949f47505c8",
+      "bundleSha256": "647aced29434ebf91c2da5ac4e67b35304452b7214e01c843bc48c14fe079441"
+    },
+    {
+      "id": "illness-household-warnings",
+      "section": "household",
+      "description": "The warning box above the dock, and a roster button with the danger outline, the warning triangle and the thermometer.",
+      "access": "A housemate whose hunger or energy stays empty makes the box appear above the bottom dock.",
+      "sourceSnapshot": "2026-11-29-illness-screens",
+      "desktop": "images/guide/illness-household-warnings-desktop.png",
+      "mobile": "images/guide/illness-household-warnings-mobile.png",
+      "imageSha256": {
+        "desktop": "0ff69318540ad0c3a4adab4ee60e963dd99050d8bd486d90f93c3b14306e4cf5",
+        "mobile": "5f64918c077cde09602779dc44cb2b8ab6521d8813b20cc6e7ac29dd489886ca"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 1100,
+          "height": 200,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Tim selected. Bill has a cold and his hunger is empty. The scratch build reads the simulation's death warning from a stand-in, because 3,000 empty game minutes cannot be reached inside the page; the game draws everything else.",
+          "sourceImageSha256": "37c51141ac19fab85ee7675c17c068033737cf8833a5862f64eba1cea95b1ddc"
+        },
+        "mobile": {
+          "width": 390,
+          "height": 236,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Tim selected. Bill has a cold and his hunger is empty. The scratch build reads the simulation's death warning from a stand-in, because 3,000 empty game minutes cannot be reached inside the page; the game draws everything else.",
+          "sourceImageSha256": "47a042b431222df60f0ecf66c1052a6e5fd33dcfc41c7c39577254f794564752"
+        }
+      },
+      "htmlSha256": "edc0743e929d0431b68998aaa70d2671c6614cd728679bee228f0949f47505c8",
+      "bundleSha256": "647aced29434ebf91c2da5ac4e67b35304452b7214e01c843bc48c14fe079441"
+    },
+    {
+      "id": "illness-overview",
+      "section": "sim-details",
+      "description": "Overview with the illness line among the mood reasons.",
+      "access": "Select a housemate, choose Sim details, then Overview.",
+      "sourceSnapshot": "2026-11-29-illness-screens",
+      "desktop": "images/guide/illness-overview-desktop.png",
+      "mobile": "images/guide/illness-overview-mobile.png",
+      "imageSha256": {
+        "desktop": "ebe68bdba74ca1cebeff220244b4315a82eec8859e9bc085649a87e120e8f7d8",
+        "mobile": "d69f6bd8470e59bc406d1ac4dd8888b997ee3fde8f9bafd4ad0f7e573fdff889"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 566,
+          "height": 282,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Bill selected, at the worst of a cold.",
+          "sourceImageSha256": "d3d2e991ad8dc3f2df3283998524cb458be4486df7dd217ea92c00583d984591"
+        },
+        "mobile": {
+          "width": 390,
+          "height": 397,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Bill selected, at the worst of a cold.",
+          "sourceImageSha256": "7eaabbde61e669538a60c49b4770682b819324c2ef1dbd94aaf73443b0f23c92"
+        }
+      },
+      "htmlSha256": "edc0743e929d0431b68998aaa70d2671c6614cd728679bee228f0949f47505c8",
+      "bundleSha256": "647aced29434ebf91c2da5ac4e67b35304452b7214e01c843bc48c14fe079441"
+    },
+    {
+      "id": "illness-options",
+      "section": "options",
+      "description": "Options with the Sims can catch colds and flu checkbox below the death checkbox.",
+      "access": "Choose Options beside Build.",
+      "sourceSnapshot": "2026-11-29-illness-screens",
+      "desktop": "images/guide/illness-options-desktop.png",
+      "mobile": "images/guide/illness-options-mobile.png",
+      "imageSha256": {
+        "desktop": "35ac9f61764e549aeb42f5d61ff9b42bbbcbf52dbddcb55459ca8e63572321d7",
+        "mobile": "60e05422857f6ced55f73f64055c28c86234594e05c9cef5b04790df925a9009"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 250,
+          "height": 645,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Options open in a new game.",
+          "sourceImageSha256": "669961b85084438a461c76109113ef9e95d146c2bc0b6e6a4966e86f8d16c9f6"
+        },
+        "mobile": {
+          "width": 250,
+          "height": 680,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Options open in a new game.",
+          "sourceImageSha256": "6e9608269bec389f92823dc8e3406db19b9bf1419565fc889651c9ef3c29f0c9"
+        }
+      },
+      "htmlSha256": "edc0743e929d0431b68998aaa70d2671c6614cd728679bee228f0949f47505c8",
+      "bundleSha256": "647aced29434ebf91c2da5ac4e67b35304452b7214e01c843bc48c14fe079441"
+    },
+    {
+      "id": "illness-log",
+      "section": "log",
+      "description": "The Log with a housemate catching a cold and, days later, recovering from it.",
+      "access": "Choose Log at the top right of the screen.",
+      "sourceSnapshot": "2026-11-29-illness-screens",
+      "desktop": "images/guide/illness-log-desktop.png",
+      "mobile": "images/guide/illness-log-mobile.png",
+      "imageSha256": {
+        "desktop": "7edaf074fbc8318ac60fcee05475a1332e464316c55365ec8ccc5f39b303dcda",
+        "mobile": "e0accfb342724ec898de28becbe320e5c85e9d6ee8a2b4334a631e5940c411cc"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 366,
+          "height": 712,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Social filter on and Only Bill ticked. Bill caught a cold, it ran its three days and ended on its own.",
+          "sourceImageSha256": "daa608880e199c461caccc5553377beaca7ed1568d2f94534221e5d1290c6475"
+        },
+        "mobile": {
+          "width": 390,
+          "height": 672,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Social filter on and Only Bill ticked. Bill caught a cold, it ran its three days and ended on its own.",
+          "sourceImageSha256": "4f091688f15aabf746dd953db8ff6ba5777a7c2f578495696ddb4c3ef5393aea"
+        }
+      },
+      "htmlSha256": "edc0743e929d0431b68998aaa70d2671c6614cd728679bee228f0949f47505c8",
+      "bundleSha256": "647aced29434ebf91c2da5ac4e67b35304452b7214e01c843bc48c14fe079441"
+    },
+    {
+      "id": "illness-no-selection",
+      "section": "household",
+      "description": "Hollow mood, life satisfaction and need tracks show that nobody is selected; the roster is its own row.",
+      "access": "Select empty floor, then expand the dock if it is collapsed.",
+      "sourceSnapshot": "2026-11-29-illness-screens",
+      "desktop": "images/guide/illness-no-selection-desktop.png",
+      "mobile": "images/guide/illness-no-selection-mobile.png",
+      "imageSha256": {
+        "desktop": "5163b98ae79934a036b84803ba59a4bb855aa700b9af3550da04a15527d4b242",
+        "mobile": "b2a98a09940d9d0c56d3d051a1a577908a2eec184065b7a251aba12b4cdf13e2"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 1100,
+          "height": 145,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Selection cleared with the dock expanded.",
+          "sourceImageSha256": "c6fd36a1900798d84ac2dfa05a1730c92cbebd07c8a25a90b0c98bf21d8d78ae"
+        },
+        "mobile": {
+          "width": 390,
+          "height": 244,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Selection cleared with the dock expanded.",
+          "sourceImageSha256": "3c0776b5cd4f72b4b9d237fe931b24e0a935eb82396aad77a9cbefc2b5996395"
+        }
+      },
+      "htmlSha256": "edc0743e929d0431b68998aaa70d2671c6614cd728679bee228f0949f47505c8",
+      "bundleSha256": "647aced29434ebf91c2da5ac4e67b35304452b7214e01c843bc48c14fe079441"
+    },
+    {
+      "id": "illness-personality",
+      "section": "schedule",
+      "description": "Overview with Personality, habits, and bed expanded.",
+      "access": "Open Sim details, Overview, then Personality, habits, and bed.",
+      "sourceSnapshot": "2026-11-29-illness-screens",
+      "desktop": "images/guide/illness-personality-desktop.png",
+      "mobile": "images/guide/illness-personality-mobile.png",
+      "imageSha256": {
+        "desktop": "b92802fb3e61dae0cb9bf2834ae23a67f72f84a9fa8131ce53cb86c715579cbe",
+        "mobile": "2f69b0c4719bd7320cb806c45893e77b68e673ce0e77fa0b3a2cfe70ccb94ef4"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 564,
+          "height": 694,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Tim selected with the disclosure open.",
+          "sourceImageSha256": "b1305264e01208eacd9b36564534771833e0b8c43fac32de8f9c584c9068c19f"
+        },
+        "mobile": {
+          "width": 390,
+          "height": 397,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Tim selected with the disclosure open.",
+          "sourceImageSha256": "cfe3133df0ae73d9847592b94e364a21bb32b16f52a974c2b0365907984a822c"
+        }
+      },
+      "htmlSha256": "edc0743e929d0431b68998aaa70d2671c6614cd728679bee228f0949f47505c8",
+      "bundleSha256": "647aced29434ebf91c2da5ac4e67b35304452b7214e01c843bc48c14fe079441"
     }
   ],
   "uiSections": {

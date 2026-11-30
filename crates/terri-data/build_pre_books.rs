@@ -266,6 +266,16 @@ pub fn compile(root: &Path) -> pack::ContentPack {
             "hobby_mood",
             toml::Value::try_from(pack::HobbyMoodTuning::HISTORICAL).unwrap(),
         ),
+        // Issue 380: no illness kinds, so a pack published before illness
+        // never produces one.
+        (
+            "illness",
+            toml::Value::try_from(schema::IllnessTuningDef {
+                roll_minute: 0,
+                kinds: Vec::new(),
+            })
+            .unwrap(),
+        ),
         (
             "need_mood",
             toml::Value::try_from(schema::NeedMoodTuningDef::default()).unwrap(),

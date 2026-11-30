@@ -1822,6 +1822,65 @@ pub struct ContentPack {
     pub topics: Vec<crate::topics::CompiledTopic>,
     pub company_mood: CompanyMoodTuning,
     pub hobby_mood: HobbyMoodTuning,
+    /// Issue 380: the daily illness roll and the illness kinds. Appended at
+    /// the pack tail; older published packs carry
+    /// [`IllnessTable::HISTORICAL`], so they never produce an illness.
+    pub illness: IllnessTable,
+}
+
+/// The longest illness course in whole game days, so a saved length fits
+/// in a byte's range ([IL-model] item 1).
+pub const MAX_ILLNESS_DAYS: u16 = 255;
+
+/// The compiled `[illness]` table ([IL-save] item 10 in
+/// `docs/specs/2026-11-28-illness.md`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct IllnessTable {
+    /// The game minute of the day at which well housemates roll.
+    pub roll_minute: u32,
+    /// In ascending `code` order, which is the order kinds are tried.
+    pub kinds: Vec<IllnessKind>,
+}
+
+impl IllnessTable {
+    /// No kinds: the table of every pack published before illness.
+    pub const HISTORICAL: Self = Self {
+        roll_minute: 0,
+        kinds: Vec::new(),
+    };
+
+    pub fn kind(&self, code: u16) -> Option<&IllnessKind> {
+        self.kinds
+            .binary_search_by_key(&code, |kind| kind.code)
+            .ok()
+            .map(|at| &self.kinds[at])
+    }
+}
+
+/// Which household setting governs a kind ([IL-settings]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum IllnessClass {
+    Common,
+}
+
+/// One compiled illness kind. The rise and fall shares are whole
+/// thousandths, so a course's phases are exact whole minutes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct IllnessKind {
+    pub code: u16,
+    pub label: String,
+    pub mood_label: String,
+    pub class: IllnessClass,
+    pub min_days: u16,
+    pub max_days: u16,
+    pub rise_permille: u16,
+    pub fall_permille: u16,
+    pub daily_chance: f32,
+    pub shift_multiplier: f32,
+    pub mood_penalty: f32,
+    pub concern_strength: f32,
+    pub concern_build_days: u16,
+    pub satisfaction_loss_per_day: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -2588,6 +2647,7 @@ mod tests {
             topics: Vec::new(),
             company_mood: CompanyMoodTuning::HISTORICAL,
             hobby_mood: HobbyMoodTuning::HISTORICAL,
+            illness: IllnessTable::HISTORICAL,
             circadian: None,
             sleep_tag: String::new(),
             decay_per_tick: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7],

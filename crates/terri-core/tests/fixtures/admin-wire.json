@@ -192,6 +192,20 @@
       "bytes": [41, 1, 25, 112, 0, 128, 192, 168, 202, 154, 58, 0]
     },
     {
+      "name": "StartIllness",
+      "edits": [
+        { "edit": "StartIllness", "code": 26, "sim": 300, "kind": 2, "length_days": 200, "elapsed_minutes": 1500 }
+      ],
+      "bytes": [41, 1, 26, 172, 2, 2, 200, 1, 220, 11]
+    },
+    {
+      "name": "EndIllness",
+      "edits": [
+        { "edit": "EndIllness", "code": 27, "sim": 300 }
+      ],
+      "bytes": [41, 1, 27, 172, 2]
+    },
+    {
       "name": "Two edits",
       "edits": [
         { "edit": "SetNeed", "code": 0, "sim": 3, "need": 0, "value": 100 },

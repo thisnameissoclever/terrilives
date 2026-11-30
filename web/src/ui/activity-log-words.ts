@@ -10,6 +10,7 @@
  */
 
 import { topicRow, type TopicRow } from '../topic-table.js';
+import { illnessNoun } from './household-words.js';
 import type { Reaction } from '../reaction-band.js';
 
 /** The toggle, the panel and its filters ([AL-panel]). */
@@ -155,6 +156,13 @@ export function quitAs(title: string): string { return `Quit as ${title}`; }
 /** Household. */
 export const DIED = 'Died';
 
+/** Illness (issue 380): `label` is the kind's label from the simulation's table, such as "Flu". */
+export function caughtIllness(label: string): string { return `Caught ${illnessNoun(label)}`; }
+/** The illness's end, by the reason code the record carries: 0 recovered; 1 the setting was switched off; 2 an admin edit. */
+export function illnessEnded(label: string, reason: number): string {
+  return reason === 0 ? `Recovered from ${illnessNoun(label)}` : `No longer has ${illnessNoun(label)}`;
+}
+
 /** Details numbers ([AL-numbers]); callers omit a number that rounds to zero. */
 export function signed(value: number): string { return value > 0 ? `+${value}` : `${value}`; }
 export function socialGained(points: number): string { return `${signed(points)} Social`; }
@@ -177,6 +185,8 @@ export function moodChange(actor: string, delta: number, result: number, cause: 
     7: 'Fight', 8: 'Promotion', 9: 'Raise', 10: 'Demotion', 11: 'Dismissal', 12: 'Work satisfaction',
     13: 'Overdue bills', 14: 'Waiting', 15: 'Grief', 16: 'Condition', 17: 'Mess', 18: 'Bed assignment',
     19: 'Repetition', 20: 'Chores', 21: 'Disliked object use', 22: 'Enjoying a hobby',
+    // The record names no kind for either, so the words stay general.
+    23: 'Illness', 24: other ? `Worried about ${other}` : 'Worried about an ill housemate',
   };
   const label = labels[cause] ?? labels[0];
   const effect = causeDelta < 0 ? 'decreased' : 'increased';

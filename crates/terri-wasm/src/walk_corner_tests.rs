@@ -77,7 +77,7 @@ fn public_save_bytes_keep_a_corner_walkers_incoming_direction() {
     // still uses the next leg.
     let resaved = loaded.save_bytes();
     let (snapshot, tail) =
-        postcard::take_from_bytes::<terri_core::SaveSnapshotV36>(&resaved[SAVE_HEADER_BYTES..])
+        postcard::take_from_bytes::<terri_core::SaveSnapshotV37>(&resaved[SAVE_HEADER_BYTES..])
             .unwrap();
     assert!(tail.is_empty());
     assert!(snapshot.walk_steps.is_empty());
@@ -108,15 +108,15 @@ fn corner_walker_bytes() -> (SimHandle, u32, Vec<u8>) {
     (source, agent.index_u32(), bytes)
 }
 
-fn decode(bytes: &[u8]) -> terri_core::SaveSnapshotV36 {
+fn decode(bytes: &[u8]) -> terri_core::SaveSnapshotV37 {
     let (snapshot, tail) =
-        postcard::take_from_bytes::<terri_core::SaveSnapshotV36>(&bytes[SAVE_HEADER_BYTES..])
+        postcard::take_from_bytes::<terri_core::SaveSnapshotV37>(&bytes[SAVE_HEADER_BYTES..])
             .unwrap();
     assert!(tail.is_empty());
     snapshot
 }
 
-fn encode(snapshot: &terri_core::SaveSnapshotV36) -> Vec<u8> {
+fn encode(snapshot: &terri_core::SaveSnapshotV37) -> Vec<u8> {
     let mut bytes = SAVE_MAGIC.to_vec();
     bytes.extend(SAVE_SCHEMA_VERSION.to_le_bytes());
     bytes.extend(postcard::to_allocvec(snapshot).unwrap());
@@ -143,8 +143,9 @@ fn a_walk_step_row_that_does_not_fit_the_world_is_dropped_on_load() {
         assert!(target.load_bytes(&encode(&snapshot)));
         assert_eq!(target.world_hash(), source.world_hash());
         let resaved = decode(&target.save_bytes());
-        assert_eq!(resaved.previous, saved.previous);
-        assert!(resaved.walk_steps.is_empty());
+        let mut expected = saved.clone();
+        expected.previous.walk_steps.clear();
+        assert_eq!(resaved, expected);
         assert_eq!(facing_of(&target, person), facing::POSITIVE_Y);
     }
 

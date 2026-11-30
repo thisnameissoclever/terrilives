@@ -1,0 +1,153 @@
+//! Illness across the wasm boundary (issue 380, [IL-calls] in
+//! `docs/specs/2026-11-28-illness.md`): what a housemate's illness reads as,
+//! its label, and the household setting, which is only staged here and
+//! applied by the drain. `web/tests/illness-wasm.test.ts` repeats the kind,
+//! day and stage cases through the release wasm.
+use super::*;
+use terri_core::admin::{AdminChange, AdminEdit};
+use terri_core::SimClock;
+
+/// Replaces the handle's content with the same pack without illness kinds,
+/// so a test that guards an unrelated mechanism cannot change with the
+/// illness tuning ([IL-save] item 12). This crate cannot name
+/// `terri_data::shipped_without_illness`, so it builds the same pack here.
+/// A load keeps the handle's content, so call it before loading.
+pub(crate) fn without_illness(handle: &mut SimHandle) {
+    let mut pack = handle.sim.world().resource::<Content>().0.clone();
+    pack.illness.kinds.clear();
+    handle
+        .sim
+        .world_mut()
+        .insert_resource(Content(Box::leak(Box::new(pack))));
+}
+
+/// The shipped tuning's flu code.
+const FLU: u32 = 2;
+
+/// Entity indices of the living housemates, then of one piece of furniture.
+fn housemates_and_furniture(handle: &SimHandle) -> (Vec<u32>, u32) {
+    let entities = handle.sim.save_snapshot_v6().legacy.world.entities;
+    let people = entities
+        .iter()
+        .filter(|e| e.agent)
+        .map(|e| e.index)
+        .collect();
+    let furniture = entities
+        .iter()
+        .find(|e| !e.agent)
+        .expect("the shipped lot has furniture")
+        .index;
+    (people, furniture)
+}
+
+fn day_ticks(handle: &SimHandle) -> u32 {
+    handle.sim.world().resource::<Content>().0.tuning.day_ticks
+}
+
+/// The shipped household a week in, with the clock moved rather than run so
+/// nothing else changes, and its first housemate given a seven-day flu
+/// `elapsed` minutes into its course.
+fn flu_at(elapsed: u32) -> (SimHandle, u32) {
+    let mut handle = SimHandle::from_lot();
+    let week = 7 * u64::from(day_ticks(&handle));
+    handle.sim.world_mut().resource_mut::<SimClock>().tick = week;
+    let (people, _) = housemates_and_furniture(&handle);
+    let index = people[0];
+    assert_eq!(handle.admin_begin(), 0);
+    let start = AdminEdit::StartIllness {
+        sim: handle.sim_id_of(index),
+        kind: FLU,
+        length_days: 7,
+        elapsed_minutes: elapsed,
+    };
+    let bytes = postcard::to_allocvec(&SimCommand::Admin(Box::new(AdminChange {
+        edits: vec![start],
+    })))
+    .unwrap();
+    assert_eq!(handle.admin_apply(&bytes), vec![1, 0, 0, 1]);
+    handle.admin_end();
+    (handle, index)
+}
+
+#[test]
+fn illness_of_is_empty_for_a_well_housemate_and_for_furniture() {
+    let handle = SimHandle::from_lot();
+    let (people, furniture) = housemates_and_furniture(&handle);
+    for index in people {
+        assert!(handle.illness_of(index).is_empty(), "housemate {index}");
+    }
+    assert!(handle.illness_of(furniture).is_empty());
+    assert!(handle.illness_of(u32::MAX).is_empty());
+}
+
+/// `[kind code, whole days since onset, stage code]`. The first and last
+/// minutes hold for any valid stage shares.
+#[test]
+fn illness_of_reports_kind_days_and_stage() {
+    let day = day_ticks(&SimHandle::from_lot());
+    let (handle, index) = flu_at(0);
+    assert_eq!(handle.illness_of(index), vec![2.0, 0.0, 0.0]);
+    let (handle, index) = flu_at(3 * day);
+    assert_eq!(handle.illness_of(index)[..2], [2.0, 3.0]);
+    let (handle, index) = flu_at(7 * day - 1);
+    assert_eq!(handle.illness_of(index), vec![2.0, 6.0, 2.0]);
+}
+
+#[test]
+fn illness_label_of_is_empty_when_well() {
+    let handle = SimHandle::from_lot();
+    let (people, furniture) = housemates_and_furniture(&handle);
+    assert_eq!(handle.illness_label_of(people[0]), "");
+    assert_eq!(handle.illness_label_of(furniture), "");
+    let (ill, index) = flu_at(0);
+    assert_eq!(ill.illness_label_of(index), "Flu");
+}
+
+/// True means the command was queued; nothing changes until the drain.
+#[test]
+fn set_common_illness_enabled_is_queue_acceptance_only() {
+    let mut handle = SimHandle::from_lot();
+    assert!(handle.common_illness_enabled());
+    assert!(handle.set_common_illness_enabled(false));
+    assert!(
+        handle.common_illness_enabled(),
+        "not applied before the drain"
+    );
+    handle.flush_commands();
+    assert!(!handle.common_illness_enabled());
+    assert!(handle.set_common_illness_enabled(true));
+    handle.flush_commands();
+    assert!(handle.common_illness_enabled());
+}
+
+/// The cross-target golden for illness ([L13]): the shipped household with
+/// a seven-day flu started through the admin panel at tick 0, then 28 game
+/// days, in which the origin roll also starts at least one illness.
+/// `web/tests/illness-wasm.test.ts` runs the same scenario through the
+/// release wasm and holds the same constant.
+const ILLNESS_REPLAY_GOLDEN: u64 = 3_325_737_841_328_781_816;
+
+#[test]
+fn shipped_household_illness_replay_matches_its_golden_vector() {
+    let mut handle = SimHandle::from_lot();
+    let (people, _) = housemates_and_furniture(&handle);
+    assert_eq!(handle.admin_begin(), 0);
+    let start = AdminEdit::StartIllness {
+        sim: handle.sim_id_of(people[0]),
+        kind: FLU,
+        length_days: 7,
+        elapsed_minutes: 0,
+    };
+    let bytes = postcard::to_allocvec(&SimCommand::Admin(Box::new(AdminChange {
+        edits: vec![start],
+    })))
+    .unwrap();
+    assert_eq!(handle.admin_apply(&bytes), vec![1, 0, 0, 1]);
+    handle.admin_end();
+    for _ in 0..28 * day_ticks(&handle) {
+        handle.tick();
+    }
+    let onsets = handle.sim.illness_diagnostics().onsets;
+    assert!(onsets >= 1, "the replay also rolls an illness");
+    assert_eq!(handle.world_hash(), ILLNESS_REPLAY_GOLDEN);
+}

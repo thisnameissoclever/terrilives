@@ -89,10 +89,17 @@ pub enum LogKind {
     CareerChange = 11,
     Death = 12,
     MoodChange = 13,
+    /// Issue 380: a housemate fell ill. `label` is the kind's label and
+    /// `v0` its code.
+    IllnessBegan = 14,
+    /// Issue 380: an illness ended. As [`LogKind::IllnessBegan`], with `v1`
+    /// the reason: 0 recovered, 1 the setting was switched off, 2 ended by
+    /// an admin edit.
+    IllnessEnded = 15,
 }
 
 impl LogKind {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 15] = [
         Self::ActionDone,
         Self::ChatDone,
         Self::FightDone,
@@ -106,6 +113,8 @@ impl LogKind {
         Self::CareerChange,
         Self::Death,
         Self::MoodChange,
+        Self::IllnessBegan,
+        Self::IllnessEnded,
     ];
 
     pub fn from_code(code: u8) -> Option<Self> {
@@ -325,6 +334,11 @@ impl Labels {
         // A subject chat carries `subject:{id}` as its topic ([RT-subjects]).
         for (row, _) in crate::subjects::subject_rows(pack) {
             topics.insert(labels.add(&crate::subjects::tag_of(row)));
+        }
+        // Issue 380: appended after every older name, so no earlier index
+        // moves.
+        for kind in &pack.illness.kinds {
+            labels.add(&kind.label);
         }
         labels.topic_rows = labels
             .names
@@ -985,6 +999,33 @@ impl ActivityLog {
     /// Kind 12: a death, under Social ([R3]).
     pub(crate) fn death(&mut self, tick: u64, actor: u32) {
         self.push(LogRecord::new(LogKind::Death, SOCIAL, tick, actor));
+    }
+
+    /// Kind 14: `actor` fell ill with the kind whose label index is
+    /// `label`, under Social as a death is.
+    pub(crate) fn illness_began(&mut self, tick: u64, actor: u32, label: u32, kind: u16) {
+        self.push(
+            LogRecord::new(LogKind::IllnessBegan, SOCIAL, tick, actor)
+                .with_label(label)
+                .with_value(0, i32::from(kind)),
+        );
+    }
+
+    /// Kind 15: `actor`'s illness ended for `reason`.
+    pub(crate) fn illness_ended(
+        &mut self,
+        tick: u64,
+        actor: u32,
+        label: u32,
+        kind: u16,
+        reason: i32,
+    ) {
+        self.push(
+            LogRecord::new(LogKind::IllnessEnded, SOCIAL, tick, actor)
+                .with_label(label)
+                .with_value(0, i32::from(kind))
+                .with_value(1, reason),
+        );
     }
 
     /// Kind 9: each skill `actor` took to a new level. The link pass makes

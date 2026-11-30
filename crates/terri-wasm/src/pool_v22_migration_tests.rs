@@ -59,8 +59,8 @@ fn frozen_v22_pool_controls_preserve_every_field_except_owned_coordinates() {
             handle.load_bytes(bytes),
             "unchanged historical control must load: {name}"
         );
-        let actual = CurrentV5View(terri_core::SaveSnapshotV36 {
-            previous: terri_core::SaveSnapshotV35 {
+        let actual = CurrentV5View(crate::current_test_snapshot::current_from_v35(
+            terri_core::SaveSnapshotV35 {
                 previous: terri_core::SaveSnapshotV33 {
                     previous: terri_core::SaveSnapshotV31 {
                         current: handle.sim.save_snapshot_v28(),
@@ -70,10 +70,9 @@ fn frozen_v22_pool_controls_preserve_every_field_except_owned_coordinates() {
                 },
                 company_mood: Vec::new(),
             },
-            walk_steps: Vec::new(),
-        });
-        let mut expected = CurrentV5View(terri_core::SaveSnapshotV36 {
-            previous: terri_core::SaveSnapshotV35 {
+        ));
+        let mut expected = CurrentV5View(crate::current_test_snapshot::current_from_v35(
+            terri_core::SaveSnapshotV35 {
                 previous: terri_core::SaveSnapshotV33 {
                     previous: terri_core::SaveSnapshotV31 {
                         current: terri_core::SaveSnapshotV28 {
@@ -117,8 +116,7 @@ fn frozen_v22_pool_controls_preserve_every_field_except_owned_coordinates() {
                 },
                 company_mood: Vec::new(),
             },
-            walk_steps: Vec::new(),
-        });
+        ));
         assert_eq!(expected.world.content_fingerprint, 0x7229_9218_57a2_e3ae);
         expected.world.content_fingerprint = current_test_snapshot::CURRENT_CATALOGUE_FINGERPRINT;
         for row in &mut expected.0.pools {

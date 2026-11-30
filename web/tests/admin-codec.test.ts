@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ADMIN_COMMAND_CODE, ADMIN_EDIT_CODES, ADMIN_REFUSAL_CODES, AdminWireError, MAX_ADMIN_EDITS, MAX_ADMIN_FUNDS_CENTS,
   decodeAdminAffinities, decodeAdminApply, decodeAdminBegin, decodeAdminBills, decodeAdminJobOptions, decodeAdminLimits,
-  decodeAdminMoodlets, decodeAdminPerson, decodeAdminTraitSkills,
+  decodeAdminIllness, decodeAdminMoodlets, decodeAdminPerson, decodeAdminTraitSkills,
   decodeAdminRepetition, decodeAdminTimers, decodeAdminUndo, encodeAdminChange, parseDollars,
   type AdminChange, type AdminEdit,
 } from '../src/admin/codec.js';
@@ -33,7 +33,7 @@ describe('the shared wire fixture', () => {
     expect(FIXTURE.command_code).toBe(ADMIN_COMMAND_CODE);
     const named = new Set(FIXTURE.cases.flatMap(row => row.edits.map(e => e.edit)));
     expect([...named].sort()).toEqual(Object.keys(ADMIN_EDIT_CODES).sort());
-    expect(Object.keys(ADMIN_EDIT_CODES)).toHaveLength(26);
+    expect(Object.keys(ADMIN_EDIT_CODES)).toHaveLength(28);
   });
 
   it('gives every edit the code the Rust side writes', () => {
@@ -205,6 +205,7 @@ describe('reads', () => {
       31, 7, 2.5, -1,
       32, 0, -12, -1,
       40, 0, -20, 900, 45, 0, -30, 1200,
+      50, 2, -8, -1, 51, 4, -2.5, -1,
     ];
     expect(decodeAdminMoodlets(rows).map(m => m.source)).toEqual([
       { kind: 'other' },
@@ -212,10 +213,12 @@ describe('reads', () => {
       { kind: 'feeling', sim: 7 },
       { kind: 'bills' },
       { kind: 'timer', timer: 0, endsTick: 900 }, { kind: 'timer', timer: 5, endsTick: 1200 },
+      // Issue 380: the housemate's own illness and worry about an ill housemate.
+      { kind: 'illness', illness: 2 }, { kind: 'concern', sim: 4 },
     ]);
     expect(decodeAdminMoodlets(rows)[3].score).toBe(-12);
     // 10 to 26 named a need below a mood band before needs affected mood over time.
-    for (const kind of [1, 9, 10, 16, 17, 19, 20, 26, 27, 33, 39, 46, 100, -1]) {
+    for (const kind of [1, 9, 10, 16, 17, 19, 20, 26, 27, 33, 39, 46, 49, 52, 100, -1]) {
       expect(() => decodeAdminMoodlets([kind, 0, 0, -1]), String(kind)).toThrow(AdminWireError);
     }
     expect(() => decodeAdminMoodlets([0, 0, 0])).toThrow(AdminWireError);
@@ -234,6 +237,18 @@ describe('reads', () => {
     expect(() => decodeAdminBills([1, 28, 1, 6100])).toThrow(AdminWireError);
     expect(() => decodeAdminBills([-1])).toThrow(AdminWireError);
     expect(() => decodeAdminBills([0.5])).toThrow(AdminWireError);
+  });
+
+  it('reads an illness in the layout admin_illness documents', () => {
+    expect(decodeAdminIllness([2, 2790, 10, 0.25, 7, 2790])).toEqual({
+      kind: 2, startTick: 2790, lengthDays: 10, severity: 0.25, outbreakFirstCase: 7, outbreakStartTick: 2790,
+    });
+    expect(decodeAdminIllness([-1, 0, 0, 0, 0, 0])).toBeNull();
+    expect(decodeAdminIllness([])).toBeNull();
+    expect(() => decodeAdminIllness([2, 2790, 10, 0.25, 7])).toThrow(AdminWireError);
+    expect(() => decodeAdminIllness([-1, 5, 0, 0, 0, 0])).toThrow(AdminWireError);
+    expect(() => decodeAdminIllness([1.5, 0, 1, 0, 0, 0])).toThrow(AdminWireError);
+    expect(() => decodeAdminIllness([2, NaN, 10, 0.25, 7, 2790])).toThrow(AdminWireError);
   });
 });
 
