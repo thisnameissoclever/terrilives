@@ -162,7 +162,9 @@ fn idle(sim: &Sim, person: Entity) -> bool {
         && !entity.contains::<Eating>()
         && !entity.contains::<Reserved>()
         && !entity.contains::<crate::reading::ReadingJourney>()
-        && entity.get::<IntentQueue>().is_none_or(IntentQueue::is_empty)
+        && entity
+            .get::<IntentQueue>()
+            .is_none_or(IntentQueue::is_empty)
 }
 
 /// Whether the game still owns `person`'s fight order `id`, still queued.
