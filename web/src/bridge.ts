@@ -137,13 +137,6 @@ export interface CareerResult {
   readonly reason: string | null;
 }
 
-/**
- * What the Go to work box shows for one person ([CT-web] item 2 of the
- * Career tab spec). Due, late and early name the shift with its start and
- * end and the tick from which the command applies; early with no shift in
- * the coming week and every other state leave what they do not know null,
- * and at work keeps only the end of the shift.
- */
 /** The stage of an illness's course (issue 380): it worsens, peaks, then eases. */
 export type IllnessStage = 'worsening' | 'peak' | 'easing';
 
@@ -159,6 +152,13 @@ export interface IllnessStatus {
   readonly stage: IllnessStage;
 }
 
+/**
+ * What the Go to work box shows for one person ([CT-web] item 2 of the
+ * Career tab spec). Due, late and early name the shift with its start and
+ * end and the tick from which the command applies; early with no shift in
+ * the coming week and every other state leave what they do not know null,
+ * and at work keeps only the end of the shift.
+ */
 export type GoToWorkState = 'none' | 'due' | 'late' | 'early' | 'atWork' | 'outbound' | 'inbound';
 
 export interface GoToWorkStatus {
@@ -3129,8 +3129,8 @@ export class SimBridge {
    * available way: every bar drawn, every number right, and the labels
    * shifted against them. See `SimHandle::need_names`.
    *
-   * Called once at load, so the seven strings it allocates are not on
-   * any per-frame path.
+   * Called at load and on each roster refresh, so the seven strings it
+   * allocates each time are not on any per-frame path.
    */
   needNames(): string[] {
     return this.handle.need_names();
