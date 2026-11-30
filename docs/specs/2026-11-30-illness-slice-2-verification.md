@@ -24,3 +24,16 @@ Every mutation check below follows `docs/testing-protocol.md` section 1: the fil
 | `well_sleep_lengths_and_draw_counts_are_unchanged` | Twenty lie-downs on a 437-minute bed through `follow_path`: each drawn length and the generator state after them. |
 
 `cargo test -j 2 -p terri-sim --lib illness::identity` passed 4 tests, exit 0, on the unchanged tree.
+
+## Task 2: tuning schema, compilation and historical values
+
+New keys: the root `walk_ticks_per_tile` (4), `[illness] sick_day_score_share` (0.5), and per kind `need_decay`, `sleep_length`, `extra_walk_ticks`, `activity_multipliers` and `stay_home_severity`, at the plan's proposed values, each marked unmeasured until Task 10. Every pack published before this slice converts with `Tuning::SHIPPED_WALK_TICKS_PER_TILE = 4` and `IllnessTable::HISTORICAL.sick_day_score_share = 0.5`.
+
+**Changed pinned values, with reasons.**
+
+1. `crates/terri-data/tests/fixtures/inherited-runtime.pack` was regenerated with `TERRI_WRITE_RUNTIME_FIXTURE=1`: 26,832 bytes, SHA-256 `b0d40734d8d828da2d826778d2dc319f37ede40c1323dd5164882a7e1ba80768`, became 26,837 bytes, SHA-256 `077648258a7acaddfaf6fb87ca340d1c6933870ad8a4c4bf05e3e483072c2eb6`. The compiled tuning gained the walking pace (a one-byte varint) and the illness table gained the share (four bytes); the fixture has no illness kinds, so nothing else moved. Behavior is unchanged.
+2. `a_compiled_pack_serialises_to_a_stable_golden_vector` did not fail and needed no change: it compares the compiled pack with the two published conversions, and the test tuning carries the historical walking pace and share.
+3. `the_appended_tuning_knobs_keep_their_slots` in `pack.rs` was extended, not re-pinned: the walking pace is now the last byte of `Tuning`, and the topic memory knobs it already pinned are the thirteen bytes before it.
+4. `shipped_migration_scopes_retirement_balance_and_seating_changes` in `content_hierarchy.rs` compiles the pre-hierarchy objects with today's tuning. Those objects have no exercise bike and no pool, so the new tag check refused the `exercise` and `pool_swimming` multipliers. Its compile helper already strips the bills marks for objects that old; it now also clears the illness activity multipliers there. Its pinned fingerprints are unchanged.
+
+`cargo test -j 2 -p terri-data --no-fail-fast` failed only `inherited_runtime_fixture_compiles_real_model_actions_and_rounding`, exit 101, before the fixture was regenerated; every other target passed. After regenerating, `cargo test -j 2 -p terri-data --test inherited_runtime` passed 3 tests, exit 0. `cargo test -j 2 -p terri-sim --lib illness` passed 45 tests, exit 0, the identity tests unchanged.

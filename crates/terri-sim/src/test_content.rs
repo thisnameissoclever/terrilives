@@ -478,6 +478,7 @@ pub fn pack_with_illness(kinds: Vec<terri_data::pack::IllnessKind>) -> &'static 
     pack.illness = terri_data::pack::IllnessTable {
         roll_minute: 1380,
         kinds,
+        sick_day_score_share: 0.5,
     };
     Box::leak(Box::new(pack))
 }

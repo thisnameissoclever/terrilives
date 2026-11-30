@@ -24,6 +24,7 @@ fn compile_fixture(
     tuning.illness = terri_data::schema::IllnessTuningDef {
         roll_minute: 0,
         kinds: Vec::new(),
+        sick_day_score_share: terri_data::pack::IllnessTable::HISTORICAL.sick_day_score_share,
     };
     // Preserve the retained pack's original need mood balance in both gain tiers.
     tuning.need_mood.high_level = 80.0;
