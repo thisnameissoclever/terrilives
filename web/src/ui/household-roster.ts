@@ -198,6 +198,7 @@ export function createHouseholdRosterSurface(
           button = doc.createElement('button');
           button.type = 'button';
           button.className = 'household-member';
+          button.setAttribute('data-sim-id', String(member.simId));
           button.addEventListener('click', () => select?.(member.simId));
           buttons.set(member.simId, button);
         }

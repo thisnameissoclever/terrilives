@@ -1688,7 +1688,9 @@
     </div>
     <section id="sim-dock" aria-label="Selected Sim and household">
       <!-- Household warnings: a box of its own above the dock, filled and closed by ui/dock-status.ts. -->
-      <p id="dock-alert" role="status" aria-live="polite"></p>
+      <p id="dock-alert"></p>
+      <!-- The warnings, said once when they change; the box above is rebuilt on every selection and so is not a live region. -->
+      <p id="dock-alert-announcement" role="status" aria-live="polite"></p>
       <div id="sim-dock-header">
         <div id="sim-identity"><strong id="needs-caption">Select a person</strong><span class="dock-activity-line"><button id="dock-activity" type="button"></button><span id="dock-illness" hidden></span><span id="dock-danger" hidden></span><span id="dock-critical"></span></span></div>
         <button id="edit-housemate" class="hud-button" type="button" hidden disabled>Edit</button>

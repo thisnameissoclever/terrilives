@@ -7,7 +7,8 @@ import {
   dangerStatus,
   emptyNeedsSentence,
   illnessStatus,
-  selectWarningLabel,
+  selectWarningHint,
+  warningAnnouncement,
   warningRow,
 } from './household-words.js';
 import { chevronIcon, dangerIcon, thermometerIcon } from './status-icons.js';
@@ -16,13 +17,19 @@ import { chevronIcon, dangerIcon, thermometerIcon } from './status-icons.js';
 export interface DockStatusElements {
   /** The warning box above the dock. */
   readonly alert: HTMLElement;
+  /**
+   * A polite live region out of sight. It carries the announcement, so the
+   * box itself, which is rebuilt whenever the selection changes, is not a
+   * live region and a screen reader hears the warnings only when they change.
+   */
+  readonly announcement: HTMLElement;
   /** Illness status after the activity: a thermometer and "Ill: cold". */
   readonly illness: HTMLElement;
   /** Danger status after the illness: a triangle and "Will die if hunger stays empty". */
   readonly danger: HTMLElement;
   /** The critical needs, which now leave out an empty need the warning names. */
   readonly critical: HTMLElement;
-  /** The roster's buttons, where focus goes when the warning box closes. */
+  /** The roster's buttons, where focus goes when the warning box closes or a row is pressed. */
   readonly roster: HTMLElement;
 }
 
@@ -34,7 +41,7 @@ interface WarningRow {
   readonly sentence: string;
   /** The row's words when several are listed: "Name: need", or the whole sentence when the needs are unknown. */
   readonly detail: string;
-  /** The sentence a pressable row's accessible name carries. */
+  /** The sentence a pressable row's description carries. */
   readonly spoken: string;
 }
 
@@ -54,6 +61,9 @@ function warningRows(members: readonly HouseholdMember[]): WarningRow[] {
   return rows;
 }
 
+/** Where focus was inside the box before a rebuild: its close button, or the row of a housemate. */
+type BoxFocus = 'close' | number;
+
 /**
  * The dock's household status: the warning box above the dock, and the
  * illness, danger and critical statuses on the selected housemate's
@@ -64,11 +74,15 @@ function warningRows(members: readonly HouseholdMember[]): WarningRow[] {
  *
  * The box stays closed until the set of warnings changes: a housemate
  * entering or leaving danger, or a different need running empty. The closed
- * state is not saved, so a load shows the box again.
+ * state is not saved, and a load or a new game clears it, so the box shows
+ * again in a world that starts fresh.
  *
  * It renders at the roster's cadence and rebuilds DOM only when what it
- * shows changes, because the box is a live region with focusable rows: a
- * rebuild every refresh would take focus away and announce it again.
+ * shows changes, because the box has focusable rows: a rebuild every refresh
+ * would take focus away. A rebuild while focus is inside the box puts focus
+ * back on the same row or close button, or on the roster when that one is
+ * gone. The announcement is separate and changes only with the set of
+ * warnings.
  */
 export class DockStatus implements HouseholdRosterSurface {
   private members: readonly HouseholdMember[] = [];
@@ -76,6 +90,8 @@ export class DockStatus implements HouseholdRosterSurface {
   private select: (simId: number) => void = () => {};
   /** The set of warnings the player closed the box on, or null while it is not closed. */
   private closedOn: string | null = null;
+  /** The set of warnings last announced, or '' while there are none. */
+  private announcedKey = '';
   private boxKey = '';
   private illnessKey = '';
   private dangerKey = '';
@@ -113,8 +129,14 @@ export class DockStatus implements HouseholdRosterSurface {
     this.closedOn = key;
     this.apply();
     // A focused close button is removed with the box; focus goes to the selected housemate.
-    const buttons = Array.from(this.elements.roster.querySelectorAll<HTMLElement>('.household-member'));
-    (buttons.find((button) => button.getAttribute('aria-pressed') === 'true') ?? buttons[0])?.focus();
+    this.focusRoster(null);
+  }
+
+  /** A load or a new game starts fresh: the box shows again whatever it was closed on. */
+  resetAfterLoad(): void {
+    this.closedOn = null;
+    this.announcedKey = '';
+    this.boxKey = '';
   }
 
   private warnedKey(): string {
@@ -127,11 +149,30 @@ export class DockStatus implements HouseholdRosterSurface {
     const open = key !== '' && this.closedOn === null;
     const own = this.members.find((member) => member.simId === this.selectedSimId);
     this.showBox(open);
+    this.announce(open, key);
     this.showIllness(own?.illness ?? null);
     const ownNeeds = own?.warning ? own.emptyNeeds ?? [] : [];
     this.showDanger(!open && ownNeeds.length > 0 ? ownNeeds : []);
     this.ownNeeds = ownNeeds;
     this.showCritical();
+  }
+
+  /**
+   * Says the warnings once when the set changes while the box is open, and
+   * goes quiet when there are none. A new selection rebuilds the box but
+   * says nothing.
+   */
+  private announce(open: boolean, key: string): void {
+    const { announcement } = this.elements;
+    if (key === '') {
+      this.announcedKey = '';
+      if (announcement.textContent !== '') announcement.textContent = '';
+      return;
+    }
+    if (!open || key === this.announcedKey) return;
+    this.announcedKey = key;
+    const rows = warningRows(this.members);
+    announcement.textContent = warningAnnouncement(rows.map((row) => row.sentence), rows.map((row) => row.detail));
   }
 
   private showBox(open: boolean): void {
@@ -140,6 +181,7 @@ export class DockStatus implements HouseholdRosterSurface {
     if (key === this.boxKey) return;
     this.boxKey = key;
     const { alert } = this.elements;
+    const focus = this.focusInBox();
     if (!open) {
       alert.replaceChildren();
     } else {
@@ -150,6 +192,33 @@ export class DockStatus implements HouseholdRosterSurface {
       parts.push(this.closeButton());
       alert.replaceChildren(...parts);
     }
+    if (focus !== null) this.restoreFocus(focus);
+  }
+
+  /** Where focus is inside the box, so a rebuild can put it back. */
+  private focusInBox(): BoxFocus | null {
+    const active = this.doc.activeElement as HTMLElement | null;
+    if (active === null || !this.elements.alert.contains(active)) return null;
+    if (active.className === 'dock-alert-close') return 'close';
+    const simId = active.getAttribute('data-sim-id');
+    return simId === null ? null : Number(simId);
+  }
+
+  /** The same row or close button if it still exists, else the roster. */
+  private restoreFocus(focus: BoxFocus): void {
+    const { alert } = this.elements;
+    const target = focus === 'close'
+      ? alert.querySelector<HTMLElement>('.dock-alert-close')
+      : alert.querySelector<HTMLElement>(`button[data-sim-id="${focus}"]`);
+    if (target !== null) target.focus();
+    else this.focusRoster(null);
+  }
+
+  /** Focus on a housemate's roster button, or on the selected one when none is named or found. */
+  private focusRoster(simId: number | null): void {
+    const buttons = Array.from(this.elements.roster.querySelectorAll<HTMLElement>('.household-member'));
+    const named = simId === null ? undefined : buttons.find((button) => button.getAttribute('data-sim-id') === String(simId));
+    (named ?? buttons.find((button) => button.getAttribute('aria-pressed') === 'true') ?? buttons[0])?.focus();
   }
 
   /**
@@ -157,32 +226,46 @@ export class DockStatus implements HouseholdRosterSurface {
    * "Name: need". The selected housemate's row is plain text, because
    * pressing it would do nothing; the others are buttons that select who
    * they name, with a chevron after the last word so a wrapped sentence
-   * keeps it beside the text.
+   * keeps it beside the text. A button's name is its visible words; what it
+   * does, and the full sentence when the words are short, is its description.
    */
   private rowNode(row: WarningRow, several: boolean): Node {
     const current = row.simId === this.selectedSimId;
     const line = this.element(current ? 'span' : 'button', 'dock-alert-line');
-    if (!current) {
-      line.setAttribute('type', 'button');
-      line.setAttribute('aria-label', selectWarningLabel(row.name, several ? row.spoken : row.sentence));
-      line.addEventListener('click', () => this.select(row.simId));
-    }
     const text = this.element('span', 'dock-alert-text');
     const words = several ? row.detail : row.sentence;
     if (current) {
       text.textContent = words;
     } else {
+      line.setAttribute('type', 'button');
+      line.setAttribute('data-sim-id', String(row.simId));
+      line.addEventListener('click', () => {
+        this.select(row.simId);
+        // The row is replaced by a plain one once they are selected, so focus goes to their roster button.
+        this.focusRoster(row.simId);
+      });
       const cut = words.lastIndexOf(' ') + 1;
       const last = this.element('span', 'dock-alert-last', words.slice(cut));
       last.append(chevronIcon(this.doc, 'dock-alert-chevron'));
       text.append(this.doc.createTextNode(words.slice(0, cut)), last);
     }
     line.append(dangerIcon(this.doc, 'dock-alert-mark'), text);
+    if (!current) {
+      const hint = this.element('span', 'dock-alert-hint', selectWarningHint(row.name, several ? row.spoken : null));
+      hint.id = `dock-alert-hint-${row.simId}`;
+      hint.hidden = true;
+      line.setAttribute('aria-describedby', hint.id);
+      line.append(hint);
+    }
     return line;
   }
 
+  /** The close button's name is "Close warnings"; its visible "×" is hidden from a screen reader. */
   private closeButton(): Node {
-    const button = this.element('button', 'dock-alert-close', CLOSE_WARNINGS_MARK);
+    const button = this.element('button', 'dock-alert-close');
+    const mark = this.element('span', 'dock-alert-close-mark', CLOSE_WARNINGS_MARK);
+    mark.setAttribute('aria-hidden', 'true');
+    button.append(mark);
     button.setAttribute('type', 'button');
     button.setAttribute('aria-label', CLOSE_WARNINGS);
     button.addEventListener('click', () => this.closeBox());

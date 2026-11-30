@@ -249,6 +249,17 @@
 @media (hover: hover) {
   #dock-alert .dock-alert-close:hover { background: #4c3537; }
 }
+/* The announcement is for a screen reader only: out of sight, still read. */
+#dock-alert-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 #dock-alert .dock-alert-close:focus-visible { outline: 2px solid var(--need-fill); outline-offset: -2px; }
 /* Household panel, the status line: the activity and the illness, danger and
    critical statuses. A status never shrinks into a narrow column: it keeps
@@ -282,32 +293,34 @@
   #sim-dock #dock-illness, #sim-dock #dock-danger, #sim-dock #dock-critical { position: relative; flex: 0 1 auto; min-width: min-content; }
   #sim-dock #dock-illness::before, #sim-dock #dock-danger::before, #sim-dock #dock-critical:not(:empty)::before {
     content: '|';
+    content: '|' / '';
     position: absolute;
     left: -7px;
     color: var(--hud-muted);
   }
 }
 
-/* Household panel, the status line on a phone: one run of text that wraps
+/* Household panel, the status line on a phone: a run of text that wraps
    between words. The name and the line share a row while they fit; when they
    do not, the whole line moves to its own row under the name, at the panel's
    full width (a wrapping row, not a grid, so the move needs no measuring).
-   The activity becomes plain text in the run (display: contents), so a long
-   activity wraps between words and the statuses follow its last word. It
-   stays a button for the keyboard and a screen reader, but a phone never
-   clips it, so it needs no tooltip and no focus stop, and a keyboard focus
-   outlines the whole run. Each "|" ends the text before it, after a
-   no-break space, so it never starts a line. */
+   The activity is an inline box that wraps its words, so a long activity
+   shows whole, and the statuses follow it on the same line when it is short
+   and on the next line when it fills the width. It stays a real button with
+   its own focus ring; a phone never clips it, so it needs no tooltip and no
+   focus stop. Each "|" ends the text before it, after a no-break space, so
+   it never starts a line, and its second declaration gives it an empty
+   alternative text, so a screen reader skips it. */
 @media (max-width: 600px), (max-height: 480px) {
   #sim-dock #sim-identity { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
   #sim-dock #needs-caption { flex: 0 1 auto; min-width: 0; }
   #sim-dock .dock-activity-line { display: block; flex: 1 1 auto; }
-  #sim-dock #dock-activity { display: contents; white-space: normal; overflow-wrap: normal; }
-  #sim-dock .dock-activity-line:has(> #dock-activity:focus-visible) { outline: 2px solid var(--need-fill); outline-offset: 2px; border-radius: 2px; }
+  #sim-dock #dock-activity { display: inline-block; max-width: 100%; vertical-align: baseline; white-space: normal; overflow: visible; overflow-wrap: normal; }
   #sim-dock #dock-activity:is(:has(~ #dock-illness:not([hidden])), :has(~ #dock-danger:not([hidden])), :has(~ #dock-critical:not(:empty)))::after,
   #sim-dock #dock-illness:not([hidden]):is(:has(~ #dock-danger:not([hidden])), :has(~ #dock-critical:not(:empty)))::after,
   #sim-dock #dock-danger:not([hidden]):has(~ #dock-critical:not(:empty))::after {
     content: '\a0| ';
+    content: '\a0| ' / '';
     color: var(--hud-muted);
   }
 }

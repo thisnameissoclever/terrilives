@@ -12,6 +12,16 @@ export const WARNING_BOX_GAP = 13;
 /** The clear gap between a surface and what it stops above. */
 export const SURFACE_GAP = 6;
 
+/**
+ * True while the dock takes no room on screen: the `hidden` attribute, or no
+ * layout box at all, which is what Build mode gives it. A dock with no box
+ * reports a top of 0, so a measurement taken from it would claim the whole
+ * window.
+ */
+export function dockIsGone(dock: HTMLElement): boolean {
+  return dock.hidden || dock.getClientRects().length === 0;
+}
+
 /** The pixels the warning box takes above the dock, with its gap, or 0 while it is empty. */
 export function warningBoxSpace(alert: HTMLElement | null): number {
   if (alert === null || alert.childElementCount === 0) return 0;
@@ -22,7 +32,8 @@ export function warningBoxSpace(alert: HTMLElement | null): number {
  * The distance from the window's bottom edge up to where a surface above the
  * dock must stop: the top of the warning box when it shows, else the dock's
  * top, plus a gap. The dock is fixed, so its `offsetTop` is its distance
- * from the top of the window. 0 means the dock is hidden and the surface
+ * from the top of the window. 0 means the dock is hidden (or, in Build mode,
+ * has no box) and the surface
  * keeps its own default.
  */
 export function clearanceAboveDock(
@@ -30,7 +41,7 @@ export function clearanceAboveDock(
   dock: HTMLElement,
   alert: HTMLElement | null,
 ): number {
-  if (dock.hidden) return 0;
+  if (dockIsGone(dock)) return 0;
   return Math.max(8, Math.round(page.innerHeight - dock.offsetTop + warningBoxSpace(alert) + SURFACE_GAP));
 }
 
@@ -42,7 +53,7 @@ export function clearanceAboveDock(
  * the controls. 0 means there is nothing to measure.
  */
 export function sheetRoomBelowHud(dock: HTMLElement, alert: HTMLElement | null, hud: HTMLElement | null): number {
-  if (hud === null || hud.hidden || dock.hidden) return 0;
+  if (hud === null || hud.hidden || dockIsGone(dock)) return 0;
   const sheetBottom = dock.getBoundingClientRect().top + dock.clientTop - SURFACE_GAP - warningBoxSpace(alert);
   const room = Math.floor(sheetBottom - hud.getBoundingClientRect().bottom - SURFACE_GAP);
   return Math.max(0, room);

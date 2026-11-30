@@ -35,6 +35,8 @@ class FakeView implements ActivityLogView {
   focused = 0;
   fits = 0;
   focusInside = false;
+  toggleFocused = false;
+  closeFocused = 0;
 
   reflectOpen(open: boolean) { this.calls++; this.open = open; }
   reflectToggleHidden(hidden: boolean) { this.calls++; this.toggleHidden = hidden; }
@@ -72,6 +74,8 @@ class FakeView implements ActivityLogView {
   scrollToBottom() { this.calls++; this.scrolled++; }
   jumpToBottom() { this.calls++; this.jumped++; }
   focusToggle() { this.calls++; this.focused++; }
+  toggleHoldsFocus() { this.calls++; return this.toggleFocused; }
+  focusClose() { this.calls++; this.closeFocused++; }
   holdsFocus() { this.calls++; return this.focusInside; }
   fitAboveDock() { this.calls++; this.fits++; }
   texts() { return this.rows.map(entry => entry.text); }
@@ -176,6 +180,23 @@ describe('the activity log panel', () => {
     view.focusInside = true;
     panel.close();
     expect(view.focused).toBe(1);
+  });
+
+  it('moves focus from the Log button to the Close button of the panel when it opens, since a phone hides the button', () => {
+    const { panel, view } = setup();
+    view.toggleFocused = true;
+    panel.open();
+    expect(view.closeFocused).toBe(1);
+    view.focusInside = true;
+    panel.close();
+    expect(view.focused, 'closing returns focus to the Log button').toBe(1);
+  });
+
+  it('leaves focus where it is when the panel opens with focus elsewhere', () => {
+    const { panel, view } = setup();
+    view.toggleFocused = false;
+    panel.open();
+    expect(view.closeFocused).toBe(0);
   });
 
   it('leaves focus alone when Build closes the panel, because Build hides the Log button', () => {
@@ -694,7 +715,7 @@ function fakePage() {
     get scrollTop() { layoutReads++; return scrollTop; },
     set scrollTop(value: number) { scrollTop = Math.min(value, content.height - 100); },
   };
-  const dock = { ...element(), get offsetTop() { layoutReads++; return 700; } };
+  const dock = { ...element(), get offsetTop() { layoutReads++; return 700; }, getClientRects() { layoutReads++; return [{}]; } };
   class Observer {
     constructor(callback: () => void) { observed = callback; }
     observe() { observing = true; fresh = true; }

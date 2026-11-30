@@ -81,6 +81,7 @@ function setup() {
   const { fake, doc } = fakeDocument();
   const elements = {
     alert: fake.createElement('p'),
+    announcement: fake.createElement('p'),
     illness: fake.createElement('span'),
     danger: fake.createElement('span'),
     critical: fake.createElement('span'),
@@ -88,9 +89,10 @@ function setup() {
   };
   elements.illness.hidden = true;
   elements.danger.hidden = true;
-  const buttons = ['Tim', 'Bill', 'Casey'].map((name) => {
+  const buttons = ['Tim', 'Bill', 'Casey'].map((name, index) => {
     const button = fake.createElement('button');
     button.className = 'household-member';
+    button.setAttribute('data-sim-id', String(index));
     button.textContent = name;
     elements.roster.append(button);
     return button;
@@ -105,7 +107,8 @@ function setup() {
   const show = (list: HouseholdMember[], selected: number | null) =>
     status.render(list, selected, (simId) => picked.push(simId));
   const rows = () => elements.alert.nodes.map((node) => node.className);
-  const text = (node: FakeNode) => node.textContent;
+  // A row's words, without the hidden description inside it.
+  const text = (node: FakeNode) => node.querySelector('.dock-alert-text')?.textContent ?? node.textContent;
   return { fake, status, elements, buttons, picked, members, show, rows, text };
 }
 
@@ -129,11 +132,15 @@ describe('the dock status', () => {
     expect(t.rows()).toEqual(['dock-alert-line', 'dock-alert-close']);
     const row = t.elements.alert.nodes[0];
     expect(row.tagName).toBe('button');
-    expect(row.getAttribute('aria-label')).toBe(`Select Bill: ${SENTENCE('Bill', 'hunger')}`);
+    // The name is the visible sentence; what pressing does is the description.
+    expect(row.getAttribute('aria-label')).toBeNull();
     expect(t.text(row)).toBe(SENTENCE('Bill', 'hunger'));
+    expect(row.getAttribute('aria-describedby')).toBe('dock-alert-hint-1');
+    expect(row.querySelector('.dock-alert-hint')?.textContent).toBe('Selects Bill.');
     const close = t.elements.alert.nodes[1];
     expect(close.getAttribute('aria-label')).toBe('Close warnings');
     expect(t.text(close)).toBe('×');
+    expect(close.querySelector('.dock-alert-close-mark')?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('selects the housemate a row names, and shows the selected housemate as plain text', () => {
@@ -155,7 +162,11 @@ describe('the dock status', () => {
     expect(t.text(t.elements.alert.nodes[0])).toBe('These Sims will die if a need stays empty:');
     expect(t.text(t.elements.alert.nodes[1])).toBe('Bill: hunger');
     expect(t.text(t.elements.alert.nodes[2])).toBe('Casey: hunger and energy');
-    expect(t.elements.alert.nodes[2].getAttribute('aria-label')).toBe("Select Casey: Casey's hunger and energy are empty");
+    // The name is the visible words, so a spoken "Casey: hunger and energy" works; the sentence and the action are the description.
+    const casey = t.elements.alert.nodes[2];
+    expect(casey.getAttribute('aria-label')).toBeNull();
+    expect(casey.querySelector('.dock-alert-hint')?.textContent).toBe("Casey's hunger and energy are empty. Selects Casey.");
+    expect(t.elements.alert.nodes[1].querySelector('.dock-alert-hint')?.textContent).toBe("Bill's hunger is empty. Selects Bill.");
   });
 
   it('falls back to the sentence when the empty needs are not known', () => {
@@ -206,6 +217,94 @@ describe('the dock status', () => {
     t.elements.alert.nodes[1].focus();
     t.elements.alert.nodes[1].click();
     expect(t.fake.activeElement).toBe(t.buttons[1]);
+  });
+
+  it('moves focus to the roster button of the housemate a pressed row selects', () => {
+    const t = setup();
+    t.show([danger(t.members.Bill), t.members.Tim], 0);
+    t.elements.alert.nodes[0].focus();
+    t.elements.alert.nodes[0].click();
+    expect(t.picked).toEqual([1]);
+    expect(t.fake.activeElement).toBe(t.buttons[1]);
+  });
+
+  it('puts focus back on the same row, or the close button, when the box is rebuilt around it', () => {
+    const t = setup();
+    const list = [danger(t.members.Bill), danger(t.members.Casey)];
+    t.show(list, 0);
+    const caseyRow = t.elements.alert.nodes.find((node) => node.getAttribute('data-sim-id') === '2')!;
+    caseyRow.focus();
+    t.show(list, 1);
+    const rebuilt = t.elements.alert.nodes.find((node) => node.getAttribute('data-sim-id') === '2')!;
+    expect(rebuilt).not.toBe(caseyRow);
+    expect(t.fake.activeElement).toBe(rebuilt);
+    const close = t.elements.alert.nodes.find((node) => node.className === 'dock-alert-close')!;
+    close.focus();
+    t.show(list, 0);
+    expect(t.fake.activeElement?.className).toBe('dock-alert-close');
+    expect(t.elements.alert.contains(t.fake.activeElement)).toBe(true);
+  });
+
+  it('puts focus on the roster when the row it was on is gone', () => {
+    const t = setup();
+    const list = [danger(t.members.Bill), danger(t.members.Casey)];
+    t.show(list, 0);
+    const caseyRow = t.elements.alert.nodes.find((node) => node.getAttribute('data-sim-id') === '2')!;
+    caseyRow.focus();
+    // Casey becomes the selected housemate, so their row is plain text now.
+    t.buttons[2].setAttribute('aria-pressed', 'true');
+    t.show(list, 2);
+    expect(t.fake.activeElement).toBe(t.buttons[2]);
+    // The warnings go away altogether while focus is on a row.
+    const billRow = t.elements.alert.nodes.find((node) => node.getAttribute('data-sim-id') === '1')!;
+    billRow.focus();
+    t.show([t.members.Tim, t.members.Bill, t.members.Casey], 2);
+    expect(t.fake.activeElement).toBe(t.buttons[2]);
+  });
+
+  it('leaves focus alone when the box is rebuilt and focus is elsewhere', () => {
+    const t = setup();
+    t.show([danger(t.members.Bill), t.members.Tim], 0);
+    t.buttons[0].focus();
+    t.show([danger(t.members.Bill), t.members.Tim], 2);
+    expect(t.fake.activeElement).toBe(t.buttons[0]);
+  });
+
+  it('shows the box again after a load or a new game, whatever it was closed on', () => {
+    const t = setup();
+    const list = [t.members.Tim, danger(t.members.Bill)];
+    t.show(list, 0);
+    t.elements.alert.nodes[1].click();
+    expect(t.elements.alert.nodes).toHaveLength(0);
+    t.status.resetAfterLoad();
+    t.show(list, 0);
+    expect(t.rows()).toEqual(['dock-alert-line', 'dock-alert-close']);
+    expect(t.elements.announcement.textContent).toBe(SENTENCE('Bill', 'hunger'));
+  });
+
+  it('announces the warnings only when the set changes, not on a selection change or a close', () => {
+    const t = setup();
+    const announced = () => t.elements.announcement.textContent;
+    t.show([t.members.Tim, danger(t.members.Bill)], 0);
+    expect(announced()).toBe(SENTENCE('Bill', 'hunger'));
+    // Mark what was said, so a second announcement of the same words would show as a change.
+    t.elements.announcement.textContent = 'said';
+    t.show([t.members.Tim, danger(t.members.Bill)], 1);
+    t.show([t.members.Tim, danger(t.members.Bill)], 0);
+    expect(announced(), 'a selection change rebuilds the box and says nothing').toBe('said');
+    t.elements.alert.nodes[1].click();
+    expect(announced(), 'closing says nothing').toBe('said');
+    // Casey runs out of energy: the set changes, the box opens again, and it is said once.
+    t.show([t.members.Tim, danger(t.members.Bill), danger(t.members.Casey, ['energy'])], 0);
+    expect(announced()).toBe('These Sims will die if a need stays empty: Bill: hunger; Casey: energy');
+    // Everyone recovers: quiet.
+    t.show([t.members.Tim, t.members.Bill, t.members.Casey], 0);
+    expect(announced()).toBe('');
+  });
+
+  it('keeps the box itself out of the live region', () => {
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    expect(html).toContain('<p id="dock-alert"></p>');
   });
 
   it('shows the illness status for the selected housemate only', () => {
@@ -280,7 +379,9 @@ describe('the Overview illness row', () => {
 
 describe('clearance above the dock', () => {
   const box = (children: number, height: number) => ({ childElementCount: children, offsetHeight: height }) as unknown as HTMLElement;
-  const dock = (top: number, hidden = false) => ({ offsetTop: top, hidden }) as unknown as HTMLElement;
+  const dock = (top: number, hidden = false) => ({ offsetTop: top, hidden, getClientRects: () => [{}] }) as unknown as HTMLElement;
+  // Build mode: the dock has no layout box, and no top to measure from.
+  const boxless = () => ({ offsetTop: 0, hidden: false, clientTop: 0, getClientRects: () => [] }) as unknown as HTMLElement;
 
   it('takes no space while the box is empty, and its height and gap while it shows', () => {
     expect(warningBoxSpace(null)).toBe(0);
@@ -297,7 +398,7 @@ describe('clearance above the dock', () => {
 
   it('leaves the phone Sim details sheet the room between the controls at the top left and what it stops above', () => {
     const hud = (bottom: number, hidden = false) => ({ hidden, getBoundingClientRect: () => ({ bottom }) }) as unknown as HTMLElement;
-    const phoneDock = (top: number, hidden = false) => ({ hidden, clientTop: 1, getBoundingClientRect: () => ({ top }) }) as unknown as HTMLElement;
+    const phoneDock = (top: number, hidden = false) => ({ hidden, clientTop: 1, getClientRects: () => [{}], getBoundingClientRect: () => ({ top }) }) as unknown as HTMLElement;
     // The dock's inner top is 681, 6 pixels of gap each side: 681 - 6 - 281.2 - 6 rounds down to 387.
     expect(sheetRoomBelowHud(phoneDock(680), box(0, 0), hud(281.2))).toBe(387);
     // The Bills row makes the controls taller, and the warning box takes 109 pixels more.
@@ -306,6 +407,13 @@ describe('clearance above the dock', () => {
     expect(sheetRoomBelowHud(phoneDock(680), box(0, 0), hud(281, true))).toBe(0);
     expect(sheetRoomBelowHud(phoneDock(680), box(0, 0), null)).toBe(0);
     expect(sheetRoomBelowHud(phoneDock(100), box(0, 0), hud(281))).toBe(0);
+  });
+
+  it('gives up measuring from a dock with no layout box, as Build mode leaves it, so Options keeps its own height', () => {
+    const hud = { hidden: false, getBoundingClientRect: () => ({ bottom: 230 }) } as unknown as HTMLElement;
+    expect(clearanceAboveDock({ innerHeight: 900 }, boxless(), box(0, 0))).toBe(0);
+    expect(clearanceAboveDock({ innerHeight: 900 }, boxless(), null)).toBe(0);
+    expect(sheetRoomBelowHud(boxless(), box(0, 0), hud)).toBe(0);
   });
 });
 
@@ -371,10 +479,11 @@ describe('the page', () => {
     // Desktop: a wrapping row whose items keep their words together, with each bar drawn in the gap and clipped at the row's edge.
     expect(css).toMatch(/#sim-dock \.dock-activity-line \{ display: flex; flex-wrap: wrap;[^}]*overflow-x: clip;/);
     expect(css).toMatch(/#sim-dock #dock-critical \{ position: relative; flex: 0 1 auto; min-width: min-content; \}/);
-    expect(css).toMatch(/#dock-critical:not\(:empty\)::before \{\s*content: '\|';\s*position: absolute;\s*left: -7px;/);
+    expect(css).toMatch(/#dock-critical:not\(:empty\)::before \{\s*content: '\|';\s*content: '\|' \/ '';\s*position: absolute;\s*left: -7px;/);
     // Phone: one inline run; the activity is plain text in it and each bar ends the text before it.
     expect(css).toMatch(/#sim-dock \.dock-activity-line \{ display: block; flex: 1 1 auto; \}/);
-    expect(css).toMatch(/#sim-dock #dock-activity \{ display: contents;/);
+    expect(css).toMatch(/#sim-dock #dock-activity \{ display: inline-block; max-width: 100%;/);
+    expect(css).not.toContain('display: contents');
     expect(css).toContain("content: '"+'\\'+"a0| ';");
     expect(css).not.toContain('text-indent: -');
   });

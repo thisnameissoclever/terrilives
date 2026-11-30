@@ -270,7 +270,9 @@ it('keeps household death warnings in a box of their own above the dock, outside
   const alert = html.indexOf('id="dock-alert"');
   expect(alert).toBeGreaterThan(dock);
   expect(alert).toBeLessThan(html.indexOf('id="sim-dock-header"'));
-  expect(html.slice(alert, alert + 80)).toContain('aria-live="polite"');
+  // The box is rebuilt on every selection, so it is not a live region; a separate hidden one says the warnings when they change.
+  expect(html.slice(alert, alert + 40)).not.toContain('aria-live');
+  expect(html).toContain('<p id="dock-alert-announcement" role="status" aria-live="polite"></p>');
 });
 
 it('keeps the current activity on the dock, then the illness, danger and critical statuses', () => {
