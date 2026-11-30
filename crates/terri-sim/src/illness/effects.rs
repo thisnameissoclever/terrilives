@@ -85,6 +85,8 @@ impl IllnessEffects<'_> {
             })
     }
 
+    /// Whether these are a well housemate's values; only tests ask.
+    #[cfg(test)]
     pub(crate) fn is_well(&self) -> bool {
         self.kind.is_none()
     }

@@ -107,3 +107,25 @@ A pace of 4 is a quarter tile a minute, exact in binary. Steps of a fifth or a s
 | the `survival_penalty` recovery delay divides by 0.25 | the estimates test fails, exit 101 | matches `6ae649f4262f16c8` |
 
 `travel_cost_uses_the_tuned_walk_speed` replaces `travel_cost_uses_the_declared_walk_speed`, at the shipped pace of 4. `cargo test -j 2 -p terri-sim --lib illness::` passed 39 tests, exit 0, the identity constants unchanged. `cargo test -j 2 -p terri-sim --no-fail-fast` passed 2,611 tests with 4 ignored, exit 0, so every terri-sim pin of a world without illness held; the terri-wasm goldens run in Task 11. `cargo test -j 2 -p terri-wasm --lib sick_day` passed 1 test, exit 0. `cargo check -j 2 -p terri-sim --all-targets` exit 0, with the expected unused-code warnings for the sleep factor and the activity multiplier that Task 6 consumes.
+
+## Task 6: sleep length and activity multipliers
+
+`follow_path` reads a housemate's illness effects once a minute. After `sample_duration` draws a use's length exactly as before, a use whose tags carry the pack's sleep tag lasts `illness::effects::sleep_ticks(drawn, sleep factor)`, which keeps the drawn length when the factor is exactly 1. The activity multiplier is multiplied in beside `trait_effects::disposition_multiplier` at the object, chain and both social sites of `select_action` and in `reading::planning::disposition`; `books/commands.rs` ranks titles, not actions, and is unchanged. A player's order is served without scoring, so it still runs.
+
+**Test first.** With only the test module declared, `cargo test -j 2 -p terri-sim --lib illness::daily_life` failed 3 of 4 tests, exit 101: the sleep test (364 minutes against the expected 491), the score test (the bike scored 0.36234692 ill against 0.05435204 expected), and the share test (the bike chosen 81% of the time ill and well). `an_order_to_exercise_still_runs_while_ill` passed, as it should: it guards that the multiplier never reaches an order.
+
+**Two corrections while writing the tests.**
+
+1. A one-tile object with the `pool_swimming` tag was never a candidate, because a pool is approached at its ladder, west of its second row, which a one-tile object puts on a diagonal. The test pool is two tiles square.
+2. With the bike, the pool and the television in one room, the ill housemate swam more often than the well one (3.2% against 2.25%), because the share the bike lost went partly to the pool. Each activity is now offered beside the television alone, so its lost share can only go to the television. The plan's test wording allows this; it asks only that each share be lower by more than four standard errors.
+
+**Mutation checks**, run with `cargo test -j 2 -p terri-sim --lib illness::daily_life_tests -- --skip exercises_and_swims_less`, each restored by the reverse edit with its SHA-256 compared:
+
+| Mutation | Result | Restore |
+| --- | --- | --- |
+| the object site drops the activity multiplier | the score test fails, exit 101 | matches `8bf6a223b02008a5` |
+| `follow_path` lengthens a sleep by a factor of 1 | the sleep test fails, exit 101 | matches `280598e7dacbbc21` |
+
+A first run of both used two test filters, which `cargo test` refuses (exit 1, no test ran); its restores also matched, and it is not counted ([L21]).
+
+`cargo test -j 2 -p terri-sim --lib illness::daily_life` passed 4 tests, exit 0. `cargo test -j 2 -p terri-sim --lib illness::` with the 2,000-choice test skipped passed 42 tests, exit 0, the identity constants unchanged, and `cargo test -j 2 -p terri-sim --lib reading` passed 109 tests with 1 ignored, exit 0.

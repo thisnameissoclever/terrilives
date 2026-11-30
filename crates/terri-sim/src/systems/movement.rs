@@ -181,6 +181,16 @@ pub fn follow_path(
         else {
             continue;
         };
+        // What an illness changes for this housemate this minute: their
+        // walking pace and the length of a sleep they lie down for
+        // (illness slice 2, [IL-effects] items 3 and 4). A well housemate's
+        // values are the tuned pace and a factor of exactly 1.
+        let ill = match (illnesses.as_deref(), identities.get(entity)) {
+            (Some(illnesses), Ok(id)) => {
+                crate::illness::effects::effects(content.0, illnesses, *id, clock.tick)
+            }
+            _ => crate::illness::effects::well(content.0),
+        };
         let Some((tx, ty)) = path.next_step() else {
             if reading {
                 commands.entity(entity).remove::<Path>();
@@ -336,6 +346,17 @@ pub fn follow_path(
                         tuning.min_interaction_ticks,
                         &mut rng,
                     )
+                };
+                // An ill sleeper sleeps longer ([IL-effects] item 3). The
+                // draw above is taken exactly as for a well one, so the
+                // random stream does not change; only its result is
+                // lengthened, and a factor of 1 keeps it as drawn.
+                let sleeping =
+                    !content.0.sleep_tag.is_empty() && act.tags.contains(&content.0.sleep_tag);
+                let remaining_ticks = if sleeping {
+                    crate::illness::effects::sleep_ticks(remaining_ticks, ill.sleep)
+                } else {
+                    remaining_ticks
                 };
                 // **The capability roll, at the attempt's start** - [E3].
                 // Rolled here beside the duration draw, from the same
@@ -544,14 +565,7 @@ pub fn follow_path(
         // tuned `walk_ticks_per_tile` plus any illness slowing, the same
         // pace every travel estimate reads ([IL-effects] item 4). A pace
         // of 4 is exactly a quarter tile, today's speed.
-        let pace = match (illnesses.as_deref(), identities.get(entity)) {
-            (Some(illnesses), Ok(id)) => {
-                crate::illness::effects::effects(content.0, illnesses, *id, clock.tick)
-                    .walk_ticks_per_tile
-            }
-            _ => content.0.tuning.walk_ticks_per_tile,
-        };
-        let speed = 1.0 / pace as f32;
+        let speed = 1.0 / ill.walk_ticks_per_tile as f32;
         let dx = tx as f32 - pos.x;
         if beds.pools.iter().any(|(owner, episode)| {
             owner != entity && episode.approach == (tx, ty) && episode.uses_ladder()

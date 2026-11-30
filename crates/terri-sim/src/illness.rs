@@ -16,6 +16,8 @@ use terri_core::{Agent, SimClock, SimId};
 use terri_data::pack::{IllnessClass, IllnessKind};
 
 #[cfg(test)]
+mod daily_life_tests;
+#[cfg(test)]
 mod decay_tests;
 pub(crate) mod effects;
 #[cfg(test)]

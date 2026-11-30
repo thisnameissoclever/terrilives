@@ -27,16 +27,21 @@ fn shelf(world: &World, copy: BookCopyId) -> Option<Entity> {
     crate::dining::entity(world, u32::try_from(home.shelf.0).ok()?)
 }
 
+/// How much this person likes reading here: their personality, their
+/// traits, and any illness's activity multiplier, exactly 1 when well
+/// (illness slice 2, [IL-effects] item 5).
 fn disposition(world: &World, person: Entity, target: Target) -> f32 {
     let object = world.get::<SmartObject>(target.object).unwrap().0;
+    let tags = &action(world, target).unwrap().tags;
     world
         .get::<Personality>(person)
         .map_or(1.0, |p| p.disposition(object, target.interaction))
         * crate::systems::trait_effects::disposition_multiplier(
             world.get::<Traits>(person),
             world.resource::<Content>().0,
-            &action(world, target).unwrap().tags,
+            tags,
         )
+        * crate::illness::effects::of_entity(world, person).activity(tags)
 }
 
 fn benefit(a: &terri_data::CompiledInteraction, need: NeedId) -> f32 {

@@ -1989,6 +1989,9 @@ pub fn select_action(
                         content.0,
                         tags,
                     )
+                    // Illness puts a housemate off exercise and swimming
+                    // ([IL-effects] item 5); exactly 1 when well.
+                    * ill.activity(tags)
                     * super::circadian::sleep_drive(
                         content.0,
                         &clock,
@@ -2211,7 +2214,8 @@ pub fn select_action(
                         traits.as_ref(),
                         content.0,
                         &tags,
-                    );
+                    )
+                    * ill.activity(&tags);
                 let mut score = 0.0;
                 for (need_index, delta) in &chain.advertises {
                     // Cooking cannot promise company before diners actually sit together.
@@ -2332,7 +2336,8 @@ pub fn select_action(
                         traits.as_ref(),
                         content.0,
                         &advert.tags,
-                    );
+                    )
+                    * ill.activity(&advert.tags);
                 let mut score = 0.0;
                 for (need_index, delta) in &advert.advertises {
                     let satisfaction = personality.satisfaction[*need_index as usize];
@@ -2346,7 +2351,7 @@ pub fn select_action(
                             traits.as_ref(),
                             content.0,
                             &advert.tags,
-                        )
+                        ) * ill.activity(&advert.tags)
                     };
                     let delta = scaled_delta(*delta, need_scale * satisfaction);
                     let id = NeedId::ALL[*need_index as usize];
