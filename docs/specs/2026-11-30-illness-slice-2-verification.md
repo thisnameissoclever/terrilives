@@ -73,3 +73,37 @@ The first runs of the second and fourth mutations passed, so the tests were stre
 **Gap.** No test fails when `select_action` forecasts an ill housemate with a well housemate's scale; the bedtime test passes because play's faster drain alone brings bedtime forward. The forecast functions are tested directly, and `select_action` passes `ill.need` to all nine forecast calls by inspection. The plan asks for no wiring test here.
 
 `cargo test -j 2 -p terri-sim --lib illness::decay` passed 5 tests, exit 0, and `cargo test -j 2 -p terri-sim --lib illness::identity` passed 4 tests, exit 0, the identity constants unchanged. `cargo test -j 2 -p terri-sim --no-fail-fast` passed 2,609 tests with 4 ignored, exit 0, before two of the decay tests were strengthened; that touched only `decay_tests.rs`, and the five tests pass after it.
+
+## Task 5: walking pace and the six travel estimates
+
+`systems::advertise::TILES_PER_TICK` is gone. `follow_path` moves each housemate `1 / pace` tiles a minute, where the pace is the tuned `walk_ticks_per_tile` (4) plus the illness's extra minutes at the current severity, rounded. The six travel estimates take the same pace: `travel_ticks`, `score_advertisement`, the three in `autonomy.rs` (the leisure term of `need_score`, and the time and the recovery delay of `survival_penalty`), and the wait conversion in `select_action`, now `advertise::wait_tiles`. `recipe_outcome` takes the pace for its `travel_ticks`. A well housemate's pace is 4, and multiplying by 4 is exact where dividing by 0.25 was, so their arithmetic is bit-identical; `a_well_housemate_walks_a_long_path_on_the_same_positions` and the forecast pins pass unchanged.
+
+**Beyond the plan.** The wander risk in `select_action` estimated a wander as `wander_pause_ticks + wander_radius_tiles * 4`, a literal copy of the pace. It now reads `walk_ticks_per_tile` from tuning, which gives the same value for everyone. Whether an ill housemate's wander estimate should use their slower pace is not covered by the plan or the spec, which name six estimates; it is left at the tuned well pace for the coordinator to decide.
+
+**Measured minutes per tile** on a straight 12-tile path (`an_ill_housemate_takes_longer_per_tile_and_a_well_one_does_not`), from the start to the minute the walker stands on the last tile:
+
+| Course point | Cold (pace) | Cold minutes a tile | Flu (pace) | Flu minutes a tile |
+| --- | --- | --- | --- | --- |
+| Severity about 0 | 4 | 4.0 | 4 | 4.0 |
+| Severity just above 0.5, easing | 5 | 5.75 | 5 | 5.75 |
+| Severity 1 | 5 | 5.75 | 6 | 6.4166665 |
+
+A pace of 4 is a quarter tile a minute, exact in binary. Steps of a fifth or a sixth of a tile can leave the walker a hair short of the tile, so the snap onto it takes one more minute, as [IL-effects] item 4 allows: 9 of 12 tiles take 6 minutes at a pace of 5, and 5 of 12 take 7 at a pace of 6. The estimates assume the nominal pace, so an ill housemate's walk takes up to about 15% longer than its forecast.
+
+**Browser build.** `crates/terri-wasm/src/sick_day_boundary_tests.rs` `ill_walking_minutes_per_tile_match_in_the_browser_build` runs the shipped household two days, gives its first housemate a cold at its worst, a flu at its worst, or nothing, and counts over 1,200 minutes of ordinary life the minutes the housemate moved and the tiles they arrived on. On this commit it measured well 324 minutes over 69 tiles (4.70 a tile), cold 488 over 90 (5.42), and flu 551 over 95 (5.80). Ordinary life has diagonal steps and stops, so these are not the straight-line paces. The counts depend on the shipped illness tuning, so by the plan's global constraint 11 they are not pinned yet: the test asserts that each kind that slows walking makes a tile take longer, and Task 11 pins the counts here and in `web/tests/sick-day-wasm.test.ts`, which Task 9 creates.
+
+**Test first.** As in Task 4, the tests were written against the new signatures, so the red state was a compile error, not an assertion. The first assertion run of `an_ill_housemate_takes_longer_per_tile_and_a_well_one_does_not` failed with placeholder values, exit 101, and the measured values above were read from its output ([L33]); a first version that counted to the end of the path measured a well walk at 4.0833335 minutes a tile, because the path ends a minute after the arrival, so the test now counts to the arrival. The mutation checks below remove the behavior one estimate at a time.
+
+**Mutation checks** (plan Step 5, extended to every estimate), each run with `cargo test -j 2 -p terri-sim --lib illness::walk`, each file restored by the reverse edit with its SHA-256 compared:
+
+| Mutation | Result | Restore |
+| --- | --- | --- |
+| `follow_path` walks a quarter tile a minute for everyone | the ill walking test fails, exit 101 | matches `45c7d0cf9cc147ff` |
+| `travel_ticks` divides by 0.25 | the estimates test fails, exit 101 | matches `dca80760527b7b13` |
+| `score_advertisement` divides by 0.25 | the estimates test fails, exit 101 | matches `128b5d75cb5eb868` |
+| `wait_tiles` multiplies by 0.25 | the estimates test fails, exit 101 | matches `128b5d75cb5eb868` |
+| the `need_score` leisure term divides by 0.25 | the estimates test fails, exit 101 | matches `6ae649f4262f16c8` |
+| the `survival_penalty` time divides by 0.25 | the estimates test fails, exit 101 | matches `6ae649f4262f16c8` |
+| the `survival_penalty` recovery delay divides by 0.25 | the estimates test fails, exit 101 | matches `6ae649f4262f16c8` |
+
+`travel_cost_uses_the_tuned_walk_speed` replaces `travel_cost_uses_the_declared_walk_speed`, at the shipped pace of 4. `cargo test -j 2 -p terri-sim --lib illness::` passed 39 tests, exit 0, the identity constants unchanged. `cargo test -j 2 -p terri-sim --no-fail-fast` passed 2,611 tests with 4 ignored, exit 0, so every terri-sim pin of a world without illness held; the terri-wasm goldens run in Task 11. `cargo test -j 2 -p terri-wasm --lib sick_day` passed 1 test, exit 0. `cargo check -j 2 -p terri-sim --all-targets` exit 0, with the expected unused-code warnings for the sleep factor and the activity multiplier that Task 6 consumes.

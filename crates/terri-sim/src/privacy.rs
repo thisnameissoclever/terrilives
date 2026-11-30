@@ -774,6 +774,7 @@ pub(crate) fn substitute(
                         deprivation,
                         death_enabled,
                         false,
+                        crate::illness::effects::of_entity(world, actor).walk_ticks_per_tile,
                     );
                     let (preference, ordinal) = match admission {
                         crate::beds::Admission::Sleep {

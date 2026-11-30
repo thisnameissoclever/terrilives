@@ -229,6 +229,7 @@ fn forecasts_of_a_well_housemate_return_the_same_bits() {
             30,
             true,
             terminal,
+            4,
         );
         bits.push(penalty.to_bits());
     }
@@ -245,7 +246,7 @@ fn forecasts_of_a_well_housemate_return_the_same_bits() {
     );
     bits.push(fill.expect("the shower fills"));
     for distance in [0.0, 1.0, 7.3, 30.0] {
-        bits.push(travel_ticks(distance));
+        bits.push(travel_ticks(distance, 4));
     }
     let expected: Vec<u32> = vec![
         1114395745, 1114364222, 1114322030, 1113993223, 1114548024, 1114356947, 1114473339,

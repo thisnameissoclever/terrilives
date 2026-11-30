@@ -8129,7 +8129,7 @@ mod determinism_tests {
         // vector is silent about it because of arithmetic in the fixture:
         //
         //   the agents start at (1..8, 1) and the fridge is at (18, 14), so
-        //   the walk is 17 + 13 = 30 tiles; at TILES_PER_TICK = 0.25 that is
+        //   the walk is 17 + 13 = 30 tiles; at walk_ticks_per_tile = 4 that is
         //   120 ticks, and TICKS is 100.
         //
         // **No agent ever arrives.** The adjacent path differs from the

@@ -30,6 +30,8 @@ pub(crate) mod roll;
 mod setting_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod walk_tests;
 
 /// One housemate's illness: everything stored about it in slice 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

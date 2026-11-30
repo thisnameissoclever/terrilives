@@ -15,8 +15,10 @@ pub(crate) enum Phase<'a> {
     Payment(Effects),
 }
 
-pub(crate) fn travel_ticks(distance: f32) -> u32 {
-    (distance / super::super::advertise::TILES_PER_TICK).ceil() as u32
+/// The whole minutes a walk of `distance` tiles takes at `ticks_per_tile`
+/// minutes a tile.
+pub(crate) fn travel_ticks(distance: f32, ticks_per_tile: u32) -> u32 {
+    (distance * ticks_per_tile as f32).ceil() as u32
 }
 
 /// The needs a person has after `ticks` of drain and no delivery: what they

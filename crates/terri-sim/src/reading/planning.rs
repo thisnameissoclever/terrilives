@@ -289,6 +289,7 @@ fn enumerate_plans(
                 .and_then(|m| m.counts.iter().find(|(e, _)| *e == person.index_u32()))
                 .map_or(0, |(_, n)| *n);
             let activity_ticks = duration + tuning.pickup_ticks + tuning.shelve_ticks;
+            let pace = crate::illness::effects::of_entity(world, person).walk_ticks_per_tile;
             let risk = crate::systems::autonomy::survival_penalty(
                 pack,
                 &needs,
@@ -302,6 +303,7 @@ fn enumerate_plans(
                 deprivation,
                 mortality.is_some_and(|m| m.enabled),
                 false,
+                pace,
             );
             let score = [(NeedId::Fun, fun), (NeedId::Comfort, comfort)]
                 .into_iter()
@@ -314,6 +316,7 @@ fn enumerate_plans(
                         distance,
                         instinct,
                         &pack.tuning,
+                        pace,
                     )
                 })
                 .sum::<f32>()
@@ -359,6 +362,7 @@ fn enumerate_plans(
                     crate::systems::critical_choices::Phase::Decay(
                         crate::systems::critical_choices::travel_ticks(
                             (fetch.len() + travel.len()) as f32,
+                            pace,
                         )
                         .saturating_add(tuning.pickup_ticks),
                     ),
@@ -369,7 +373,7 @@ fn enumerate_plans(
                         asleep: false,
                     },
                     crate::systems::critical_choices::Phase::Decay(
-                        crate::systems::critical_choices::travel_ticks(travel.len() as f32)
+                        crate::systems::critical_choices::travel_ticks(travel.len() as f32, pace)
                             .saturating_add(tuning.shelve_ticks),
                     ),
                 ],

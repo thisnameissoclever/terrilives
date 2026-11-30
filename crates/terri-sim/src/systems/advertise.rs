@@ -1,11 +1,12 @@
-/// Tiles per tick an agent walks. Used to convert distance into a time
-/// cost so travel and duration are commensurable.
-///
-/// Public and shared on purpose: Task 6's movement system consumes this
-/// same constant rather than declaring its own. If the two ever drift,
-/// the scoring function's travel estimate silently becomes a lie and no
-/// test fails.
-pub const TILES_PER_TICK: f32 = 0.25;
+/// A wait of `wait` minutes as the tiles a housemate walking one tile per
+/// `ticks_per_tile` minutes would cover in it, so a wait can be added to a
+/// walk's distance. Movement (`movement::follow_path`) and every travel
+/// estimate read the same per-housemate pace, `walk_ticks_per_tile` in
+/// `content/tuning.toml` plus any illness slowing ([IL-effects] item 4); if
+/// the two ever drift, the travel estimates silently become a lie.
+pub(crate) fn wait_tiles(wait: u32, ticks_per_tile: u32) -> f32 {
+    wait as f32 / ticks_per_tile as f32
+}
 
 /// How much of an interaction's BENEFIT a sim still gets, given how
 /// habituated it is to that interaction - [S2].
@@ -134,7 +135,14 @@ pub fn relationship_scale(relationship: f32, delta_scale: f32) -> f32 {
 /// - **The clamp still binds.** `urgency` is in `0.0..=1.0`, so a cost
 ///   can never exceed its own delta in magnitude however large the
 ///   deficit argument is.
-pub fn score_advertisement(deficit: f32, delta: f32, duration_ticks: u32, distance: f32) -> f32 {
+/// `ticks_per_tile` is the walker's pace, the minutes one tile takes.
+pub fn score_advertisement(
+    deficit: f32,
+    delta: f32,
+    duration_ticks: u32,
+    distance: f32,
+    ticks_per_tile: u32,
+) -> f32 {
     // Written as negated `>` / `>=` rather than `<=` / `<` so that NaN
     // is rejected. Every comparison against NaN is false, so `NaN <= 0.0`
     // is false and a `<=` guard would pass NaN straight through; f32
@@ -187,7 +195,7 @@ pub fn score_advertisement(deficit: f32, delta: f32, duration_ticks: u32, distan
     // which are cross-machine, and Task 7's determinism test runs twice
     // in one process so it would never catch such a divergence.
     let urgency = d * d * d;
-    let travel_ticks = distance / TILES_PER_TICK;
+    let travel_ticks = distance * ticks_per_tile as f32;
     let time_cost = travel_ticks + duration_ticks as f32;
     // The +1 keeps a zero-cost interaction from producing infinity.
     (urgency * delta) / (time_cost + 1.0)
@@ -304,8 +312,8 @@ mod tests {
 
     #[test]
     fn desperate_agents_score_far_higher_than_comfortable_ones() {
-        let desperate = score_advertisement(0.95, 35.0, 15, 5.0);
-        let comfortable = score_advertisement(0.40, 35.0, 15, 5.0);
+        let desperate = score_advertisement(0.95, 35.0, 15, 5.0, 4);
+        let comfortable = score_advertisement(0.40, 35.0, 15, 5.0, 4);
         assert!(
             desperate > comfortable * 4.0,
             "deficit weighting must be steeply nonlinear: {desperate} vs {comfortable}"
@@ -320,8 +328,8 @@ mod tests {
         // and 0.40 with everything else equal the ratio is
         // (0.95 / 0.40)^3 = 13.4. A 12.0..15.0 window admits only
         // exponents in roughly (2.87, 3.13).
-        let desperate = score_advertisement(0.95, 35.0, 15, 5.0);
-        let comfortable = score_advertisement(0.40, 35.0, 15, 5.0);
+        let desperate = score_advertisement(0.95, 35.0, 15, 5.0, 4);
+        let comfortable = score_advertisement(0.40, 35.0, 15, 5.0, 4);
         let ratio = desperate / comfortable;
         assert!(
             (12.0..15.0).contains(&ratio),
@@ -330,22 +338,24 @@ mod tests {
     }
 
     #[test]
-    fn travel_cost_uses_the_declared_walk_speed() {
-        // Nothing else in this file constrains TILES_PER_TICK; every
-        // other test passes identically at 1.0, 0.25 or 0.01, so the
-        // "travel and duration are commensurable" claim would be
-        // untested. Here 5 tiles of travel must cost exactly the same as
-        // 20 ticks of interaction: both denominators equal 36 only when
-        // TILES_PER_TICK is exactly 0.25.
+    fn travel_cost_uses_the_tuned_walk_speed() {
+        // Nothing else in this file constrains the pace; every other test
+        // passes identically at 1, 4 or 16 minutes a tile, so the "travel
+        // and duration are commensurable" claim would be untested. Here 5
+        // tiles of travel must cost exactly the same as 20 ticks of
+        // interaction: both denominators equal 36 only at the shipped
+        // pace of 4 minutes a tile.
+        let pace = terri_data::pack().tuning.walk_ticks_per_tile;
+        assert_eq!(pace, 4);
         assert_eq!(
-            score_advertisement(0.5, 35.0, 35, 0.0),
-            score_advertisement(0.5, 35.0, 15, 5.0)
+            score_advertisement(0.5, 35.0, 35, 0.0, pace),
+            score_advertisement(0.5, 35.0, 15, 5.0, pace)
         );
     }
 
     #[test]
     fn zero_deficit_scores_zero() {
-        assert_eq!(score_advertisement(0.0, 35.0, 15, 1.0), 0.0);
+        assert_eq!(score_advertisement(0.0, 35.0, 15, 1.0, 4), 0.0);
     }
 
     #[test]
@@ -358,9 +368,9 @@ mod tests {
         // the result rather than leaving that to the reader's grasp of
         // NaN comparison semantics.
         for (label, score) in [
-            ("deficit", score_advertisement(f32::NAN, 35.0, 15, 5.0)),
-            ("delta", score_advertisement(0.5, f32::NAN, 15, 5.0)),
-            ("distance", score_advertisement(0.5, 35.0, 15, f32::NAN)),
+            ("deficit", score_advertisement(f32::NAN, 35.0, 15, 5.0, 4)),
+            ("delta", score_advertisement(0.5, f32::NAN, 15, 5.0, 4)),
+            ("distance", score_advertisement(0.5, 35.0, 15, f32::NAN, 4)),
         ] {
             assert!(score.is_finite(), "NaN {label} produced {score}");
             assert_eq!(score, 0.0, "NaN {label} must score zero");
@@ -373,9 +383,9 @@ mod tests {
         // on `Needs` having produced it: any caller can hand it anything.
         // Cubing an out-of-range value would inflate the score without
         // bound, so scoring clamps its own input.
-        let sane = score_advertisement(1.0, 35.0, 15, 5.0);
-        assert_eq!(score_advertisement(1.6, 35.0, 15, 5.0), sane);
-        assert_eq!(score_advertisement(-0.4, 35.0, 15, 5.0), 0.0);
+        let sane = score_advertisement(1.0, 35.0, 15, 5.0, 4);
+        assert_eq!(score_advertisement(1.6, 35.0, 15, 5.0, 4), sane);
+        assert_eq!(score_advertisement(-0.4, 35.0, 15, 5.0, 4), 0.0);
     }
 
     #[test]
@@ -383,7 +393,7 @@ mod tests {
         // Zero distance and zero duration make the raw time cost zero.
         // Without the +1 in the denominator this divides by zero and
         // returns infinity, which would then beat every real candidate.
-        let score = score_advertisement(1.0, 35.0, 0, 0.0);
+        let score = score_advertisement(1.0, 35.0, 0, 0.0, 4);
         assert!(score.is_finite(), "zero-cost interaction produced {score}");
     }
 
@@ -399,7 +409,7 @@ mod tests {
         // no travel at all - is where subtracting actually divides by
         // zero. This is reachable content, not a contrived input: a
         // one-tick object an agent is already standing on.
-        let unit_cost = score_advertisement(1.0, 35.0, 1, 0.0);
+        let unit_cost = score_advertisement(1.0, 35.0, 1, 0.0, 4);
         assert!(
             unit_cost.is_finite(),
             "a unit time cost must not divide by zero; got {unit_cost}"
@@ -410,27 +420,27 @@ mod tests {
         // benefit rather than the negation of it. A negative score loses
         // every `>` in selection, so the object would be silently
         // invisible instead of irresistible.
-        assert_eq!(score_advertisement(1.0, 35.0, 0, 0.0), 35.0);
+        assert_eq!(score_advertisement(1.0, 35.0, 0, 0.0, 4), 35.0);
     }
 
     #[test]
     fn closer_objects_score_higher() {
-        let near = score_advertisement(0.5, 35.0, 15, 1.0);
-        let far = score_advertisement(0.5, 35.0, 15, 40.0);
+        let near = score_advertisement(0.5, 35.0, 15, 1.0, 4);
+        let far = score_advertisement(0.5, 35.0, 15, 40.0, 4);
         assert!(near > far, "{near} should beat {far}");
     }
 
     #[test]
     fn larger_need_delta_scores_higher() {
-        let big = score_advertisement(0.5, 60.0, 15, 5.0);
-        let small = score_advertisement(0.5, 10.0, 15, 5.0);
+        let big = score_advertisement(0.5, 60.0, 15, 5.0, 4);
+        let small = score_advertisement(0.5, 10.0, 15, 5.0, 4);
         assert!(big > small);
     }
 
     #[test]
     fn slower_interactions_score_lower_all_else_equal() {
-        let quick = score_advertisement(0.5, 35.0, 10, 5.0);
-        let slow = score_advertisement(0.5, 35.0, 120, 5.0);
+        let quick = score_advertisement(0.5, 35.0, 10, 5.0, 4);
+        let slow = score_advertisement(0.5, 35.0, 120, 5.0, 4);
         assert!(quick > slow);
     }
 
@@ -448,11 +458,11 @@ mod tests {
     /// benefit formula produces this value.
     #[test]
     fn a_negative_delta_is_a_cost_weighted_by_the_same_cubic_urgency() {
-        // 0.5^3 * 12.0 / (0.0/0.25 + 3 + 1) = 1.5 / 4 = 0.375
-        assert_eq!(score_advertisement(0.5, 12.0, 3, 0.0), 0.375);
+        // 0.5^3 * 12.0 / (0.0*4 + 3 + 1) = 1.5 / 4 = 0.375
+        assert_eq!(score_advertisement(0.5, 12.0, 3, 0.0, 4), 0.375);
         // The cost is the same magnitude with the sign flipped, and
         // nothing else about the shape changes.
-        assert_eq!(score_advertisement(0.5, -12.0, 3, 0.0), -0.375);
+        assert_eq!(score_advertisement(0.5, -12.0, 3, 0.0, 4), -0.375);
     }
 
     /// The behavioural claim the sign carries: a cost is nearly free to
@@ -468,8 +478,8 @@ mod tests {
     /// exponents in roughly (2.87, 3.13).
     #[test]
     fn a_cost_bites_harder_the_emptier_the_need_it_drains_already_is() {
-        let exhausted = score_advertisement(0.95, -12.0, 45, 5.0);
-        let rested = score_advertisement(0.40, -12.0, 45, 5.0);
+        let exhausted = score_advertisement(0.95, -12.0, 45, 5.0, 4);
+        let rested = score_advertisement(0.40, -12.0, 45, 5.0, 4);
 
         assert!(
             exhausted < rested,
@@ -497,11 +507,11 @@ mod tests {
     fn summed_costs_can_outweigh_summed_benefits() {
         // A grubby, rested agent: hygiene deficit high, energy deficit
         // low. The shower's numbers, from content/objects.toml.
-        let worth_it =
-            score_advertisement(0.8, 70.0, 45, 4.0) + score_advertisement(0.05, -12.0, 45, 4.0);
+        let worth_it = score_advertisement(0.8, 70.0, 45, 4.0, 4)
+            + score_advertisement(0.05, -12.0, 45, 4.0, 4);
         // The same grubbiness, but the agent is running on empty.
-        let not_worth_it =
-            score_advertisement(0.8, 70.0, 45, 4.0) + score_advertisement(0.99, -12.0, 45, 4.0);
+        let not_worth_it = score_advertisement(0.8, 70.0, 45, 4.0, 4)
+            + score_advertisement(0.99, -12.0, 45, 4.0, 4);
 
         assert!(
             worth_it > 0.0,
@@ -516,8 +526,8 @@ mod tests {
         // And a cost large enough to dominate must take the whole sum
         // negative, or "the costs outweigh the benefits" has no way to
         // express itself.
-        let net =
-            score_advertisement(0.2, 70.0, 45, 4.0) + score_advertisement(1.0, -60.0, 45, 4.0);
+        let net = score_advertisement(0.2, 70.0, 45, 4.0, 4)
+            + score_advertisement(1.0, -60.0, 45, 4.0, 4);
         assert!(
             net < 0.0,
             "an interaction whose costs dominate must score below zero, \
@@ -536,7 +546,7 @@ mod tests {
     #[test]
     fn an_infinite_delta_scores_zero_rather_than_beating_every_rival() {
         for delta in [f32::INFINITY, f32::NEG_INFINITY] {
-            let score = score_advertisement(0.5, delta, 15, 5.0);
+            let score = score_advertisement(0.5, delta, 15, 5.0, 4);
             assert!(score.is_finite(), "a delta of {delta} produced {score}");
             assert_eq!(score, 0.0, "a delta of {delta} must score zero");
         }

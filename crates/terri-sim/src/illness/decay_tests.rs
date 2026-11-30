@@ -317,6 +317,7 @@ fn each_forecast_includes_the_scale_of_its_minute() {
             30,
             true,
             false,
+            4,
         )
     };
     // Hand-computed for energy only, the one need below critical.
@@ -418,6 +419,7 @@ fn a_faster_energy_drain_brings_bedtime_forward() {
             7.0,
             128,
             &sim.world().resource::<Content>().0.tuning,
+            4,
         )
     };
     assert_eq!(score(&ill), score(&well));

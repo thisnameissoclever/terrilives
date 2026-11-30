@@ -1866,6 +1866,7 @@ mod tests {
                 delta,
                 total_duration,
                 distance + leg,
+                4,
             );
             let _ = need;
         }

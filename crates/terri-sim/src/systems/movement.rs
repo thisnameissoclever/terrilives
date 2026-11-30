@@ -4,14 +4,8 @@ use terri_core::{
     Socialising, Target, TileGrid,
 };
 
-use super::advertise::TILES_PER_TICK;
 use super::interact::sample_duration;
 use crate::Content;
-
-/// Tiles travelled per tick. Imported rather than redeclared so the
-/// scoring function's travel estimate cannot silently drift out of step
-/// with actual movement.
-const SPEED: f32 = TILES_PER_TICK;
 
 #[cfg(test)]
 #[path = "movement_edge_tests.rs"]
@@ -546,6 +540,18 @@ pub fn follow_path(
             continue;
         };
 
+        // Tiles walked this minute: one tile per the housemate's pace, the
+        // tuned `walk_ticks_per_tile` plus any illness slowing, the same
+        // pace every travel estimate reads ([IL-effects] item 4). A pace
+        // of 4 is exactly a quarter tile, today's speed.
+        let pace = match (illnesses.as_deref(), identities.get(entity)) {
+            (Some(illnesses), Ok(id)) => {
+                crate::illness::effects::effects(content.0, illnesses, *id, clock.tick)
+                    .walk_ticks_per_tile
+            }
+            _ => content.0.tuning.walk_ticks_per_tile,
+        };
+        let speed = 1.0 / pace as f32;
         let dx = tx as f32 - pos.x;
         if beds.pools.iter().any(|(owner, episode)| {
             owner != entity && episode.approach == (tx, ty) && episode.uses_ladder()
@@ -555,15 +561,15 @@ pub fn follow_path(
         let dy = ty as f32 - pos.y;
         let dist = (dx * dx + dy * dy).sqrt();
 
-        let next = if dist <= SPEED {
+        let next = if dist <= speed {
             Position {
                 x: tx as f32,
                 y: ty as f32,
             }
         } else {
             Position {
-                x: pos.x + dx / dist * SPEED,
-                y: pos.y + dy / dist * SPEED,
+                x: pos.x + dx / dist * speed,
+                y: pos.y + dy / dist * speed,
             }
         };
         if interpersonal.entry_blocked(entity, next)
@@ -593,13 +599,13 @@ pub fn follow_path(
         }
 
         let grime_from = (pos.x.round() as i32, pos.y.round() as i32);
-        if dist <= SPEED {
+        if dist <= speed {
             pos.x = tx as f32;
             pos.y = ty as f32;
             path.cursor += 1;
         } else {
-            pos.x += dx / dist * SPEED;
-            pos.y += dy / dist * SPEED;
+            pos.x += dx / dist * speed;
+            pos.y += dy / dist * speed;
         }
         let grime_to = (pos.x.round() as i32, pos.y.round() as i32);
         if grime_from != grime_to {

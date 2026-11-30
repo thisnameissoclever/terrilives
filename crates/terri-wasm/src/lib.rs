@@ -11673,6 +11673,8 @@ mod published_v21_tests;
 #[cfg(test)]
 mod published_v24_tests;
 #[cfg(test)]
+mod sick_day_boundary_tests;
+#[cfg(test)]
 mod topic_memory_boundary_tests;
 
 #[cfg(test)]

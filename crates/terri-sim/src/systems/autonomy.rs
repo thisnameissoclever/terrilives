@@ -47,16 +47,22 @@ pub fn need_score(
     distance: f32,
     instinct: u8,
     tuning: &Tuning,
+    ticks_per_tile: u32,
 ) -> f32 {
-    let mut score =
-        super::advertise::score_advertisement(needs.deficit(id), delta, duration, distance);
+    let mut score = super::advertise::score_advertisement(
+        needs.deficit(id),
+        delta,
+        duration,
+        distance,
+        ticks_per_tile,
+    );
     if needs.get(id) <= tuning.mood_low_need_level {
         score *= preservation_multiplier(tuning, instinct);
     }
     // Enjoyment remains appealing even when there is no meter deficit.
     if delta > 0.0 && matches!(id, NeedId::Fun | NeedId::Social) {
         score += comfort(needs, tuning) * tuning.leisure_appeal * delta
-            / (duration as f32 + distance / super::advertise::TILES_PER_TICK + 1.0);
+            / (duration as f32 + distance * ticks_per_tile as f32 + 1.0);
     }
     score
 }
@@ -64,7 +70,7 @@ pub fn need_score(
 /// A penalty rather than an eligibility gate. Both need urgency and elapsed deprivation matter.
 #[allow(clippy::too_many_arguments)]
 /// `scale` is the person's illness drain scale (illness slice 2), the last
-/// factor of the drain.
+/// factor of the drain, and `ticks_per_tile` their walking pace.
 pub fn survival_penalty(
     pack: &ContentPack,
     needs: &Needs,
@@ -78,13 +84,14 @@ pub fn survival_penalty(
     deprivation: u32,
     death_enabled: bool,
     terminal: bool,
+    ticks_per_tile: u32,
 ) -> f32 {
     if !death_enabled {
         return 0.0;
     }
     let tuning = &pack.tuning;
-    let time = duration as f32 * (1.0 + tuning.duration_variance)
-        + distance / super::advertise::TILES_PER_TICK;
+    let time =
+        duration as f32 * (1.0 + tuning.duration_variance) + distance * ticks_per_tile as f32;
     let instinct = preservation_multiplier(tuning, instinct);
     let mut risk = 0.0;
     for id in [NeedId::Hunger, NeedId::Energy] {
@@ -117,7 +124,7 @@ pub fn survival_penalty(
         let recovery_delay = if terminal {
             time
         } else {
-            distance / super::advertise::TILES_PER_TICK
+            distance * ticks_per_tile as f32
         };
         let effective_recovery =
             positive_delta > 0.0 && (terminal || positive_delta / duration.max(1) as f32 > decay);
@@ -351,12 +358,12 @@ mod tests {
     fn full_fun_and_social_still_have_appeal_and_preferences_weight_it() {
         let tuning = &terri_data::pack().tuning;
         let needs = Needs::all_at(100.0);
-        let liked = need_score(&needs, NeedId::Fun, 40.0, 30, 0.0, 50, tuning);
-        let disliked = need_score(&needs, NeedId::Fun, 10.0, 30, 0.0, 50, tuning);
+        let liked = need_score(&needs, NeedId::Fun, 40.0, 30, 0.0, 50, tuning, 4);
+        let disliked = need_score(&needs, NeedId::Fun, 10.0, 30, 0.0, 50, tuning, 4);
         assert!(liked > disliked && disliked > 0.0);
-        assert!(need_score(&needs, NeedId::Social, 40.0, 30, 0.0, 50, tuning) > 0.0);
+        assert!(need_score(&needs, NeedId::Social, 40.0, 30, 0.0, 50, tuning, 4) > 0.0);
         assert_eq!(
-            need_score(&needs, NeedId::Hunger, 40.0, 30, 0.0, 50, tuning),
+            need_score(&needs, NeedId::Hunger, 40.0, 30, 0.0, 50, tuning, 4),
             0.0
         );
     }
@@ -367,7 +374,7 @@ mod tests {
         let needs = Needs::all_at(100.0);
         let scores: Vec<_> = [NeedId::Fun, NeedId::Social, NeedId::Hunger, NeedId::Hygiene]
             .iter()
-            .map(|id| need_score(&needs, *id, 40.0, 30, 0.0, 50, tuning))
+            .map(|id| need_score(&needs, *id, 40.0, 30, 0.0, 50, tuning, 4))
             .collect();
         let (temperature, exploration) = choice_parameters(&needs, tuning);
         let p = probabilities(
@@ -455,6 +462,7 @@ mod tests {
                 pack.tuning.death_after_ticks - 20,
                 true,
                 terminal,
+                4,
             )
         };
         assert_eq!(penalty(30, 1.0, false), 0.0);
@@ -476,7 +484,8 @@ mod tests {
                 false,
                 pack.tuning.death_after_ticks - 20,
                 true,
-                false
+                false,
+                4
             ),
             0.0
         );
@@ -503,8 +512,8 @@ mod tests {
         let mut previous = 0.0;
         let mut previous_recoveries = 0;
         for instinct in [0, 5, 30, 50, 70, 100] {
-            let food = need_score(&needs, NeedId::Hunger, 40.0, 30, 0.0, instinct, tuning);
-            let nap = need_score(&needs, NeedId::Energy, 60.0, 180, 0.0, instinct, tuning);
+            let food = need_score(&needs, NeedId::Hunger, 40.0, 30, 0.0, instinct, tuning, 4);
+            let nap = need_score(&needs, NeedId::Energy, 60.0, 180, 0.0, instinct, tuning, 4);
             let risk = survival_penalty(
                 pack,
                 &needs,
@@ -518,6 +527,7 @@ mod tests {
                 tuning.death_after_ticks - 50,
                 true,
                 false,
+                4,
             );
             let p = probabilities(
                 &[food, nap - risk],
@@ -567,7 +577,8 @@ mod tests {
                 false,
                 3500,
                 false,
-                false
+                false,
+                4
             ),
             0.0
         );
