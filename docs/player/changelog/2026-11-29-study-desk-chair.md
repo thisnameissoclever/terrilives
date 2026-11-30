@@ -15,7 +15,7 @@ Housemates can catch colds and the flu, the warning that a housemate will die no
 
 - The death warning is now a separate box above the household panel. With one housemate in danger it gives a full sentence. With several it lists each housemate and the need that is empty, and each row selects that housemate.
 - The warning box has a close button. Once closed, it stays closed until the set of warnings changes. Whether it is closed is not saved with the game. While it is closed, the status line shows "Will die if hunger stays empty".
-- The warning box works with a keyboard and a screen reader. Pressing a row moves focus to that housemate's name, rebuilding the box keeps your place in it, and a screen reader reads the warnings out when they change. On a phone, opening the Log moves focus to its Close button.
+- The warning box works with a keyboard and a screen reader. Pressing a row moves focus to that housemate's name. If the warnings change while keyboard focus is in the box, focus stays on the same row or on the close button. A screen reader reads the warnings out when they change. On a phone, opening the Log moves focus to its Close button.
 - A housemate in danger now has a red outline and a warning triangle on their roster button, instead of a sentence in place of their name. An ill housemate in danger shows both marks.
 - Sim details no longer repeats the "Doing" line, since the status line already shows the activity.
 
