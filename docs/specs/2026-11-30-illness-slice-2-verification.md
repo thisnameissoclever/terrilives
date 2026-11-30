@@ -288,3 +288,18 @@ Unchanged from slice 1: days ill per housemate depend on the daily chances and t
 | `satisfaction_loss_per_day` | 0.2 | 0.334 | Kept: the 14-day flu lowers life satisfaction by 3.380 to 4.889. |
 
 `content/tuning.toml` now names this record in the comments of the slice 2 keys instead of calling them unmeasured. With those comments, `cargo test -j 2 -p terri-data` passed 397 and its smaller suites, exit 0, and `cargo test -j 2 -p terri-sim --lib illness` passed 62, exit 0.
+
+## Task 11: pinned results
+
+**Not run, by the brief.** Step 1's `cargo test -j 2 --workspace --no-fail-fast` and Step 2's tripwire rerun, which needs the same workspace run, were not run: the worker brief allows only targeted runs. The targeted runs in Tasks 8 to 10 cover `terri-core`, `terri-data`, every `terri-wasm` lib test and the `terri-sim` save, Build, admin, determinism, walking, attendance, reading, dining, sick-day and illness tests.
+
+**Step 3 is not done; it needs a decision.** `shipped_household_illness_replay_matches_its_golden_vector` now fails before its hash, at its check that the 28-day replay also rolls an illness. The daily roll compares a hash of the world's relationship stream digest with each kind's chance, so any change in how housemates live changes every later draw. Slice 2 changes how the ill housemate lives, so the onset slice 1 saw no longer happens in those 28 days. With about 77 well housemate-days and a combined chance near 0.0075 a day, raised on shift days, the expected count is about 0.7, so a replay with no onset is about as likely as one with an onset. Re-pinning the hash alone would drop the check that a rolled illness is covered. Lengthening the replay, changing its scenario or dropping that check is not covered by the plan and is left to the coordinator, as is the same constant in `web/tests/illness-wasm.test.ts`.
+
+**Pinned after Task 10 settled the tuning** (plan global constraint 11), each read from a failure with a placeholder and held in both files, each naming the other ([L13]):
+
+| Test | Value | Reason |
+| --- | --- | --- |
+| `ill_walking_minutes_per_tile_match_in_the_browser_build`, and its twin in `web/tests/sick-day-wasm.test.ts` | well (322, 70), cold (633, 114), flu (518, 89) as minutes moving and tiles arrived on | The Task 5 test waited for the settled `extra_walk_ticks`; ordinary life includes diagonals and stops, so these are not the straight-line paces. |
+| `shipped_worker_sick_day_replay_matches_its_golden_vector` (new, Step 4), and its twin in `web/tests/sick-day-wasm.test.ts` | `5408427261476430280` | The shipped household with a 10-day flu for the shipped worker from tick 0, then 14 game days; the test first checks that at least two sick days settled. |
+
+With the values pinned, `cargo test -j 2 --release -p terri-wasm --lib` over the two tests passed, exit 0, in 18.9 seconds; the debug run with placeholders took 359 seconds. The release wasm, rebuilt with `wasm-pack`, passed `npx vitest run --maxWorkers=1 tests/sick-day-wasm.test.ts`, 6 tests, exit 0, with the same three walking counts and the same replay hash.

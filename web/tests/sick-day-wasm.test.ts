@@ -25,6 +25,22 @@ const END = 10_920;
 /** The fixture's saved tick. */
 const SAVED_AT = 10_410;
 
+/**
+ * Minutes moving and tiles arrived on for a well housemate, a cold and a flu:
+ * the same constants as `ill_walking_minutes_per_tile_match_in_the_browser_build`
+ * in crates/terri-wasm/src/sick_day_boundary_tests.rs ([L13]).
+ */
+const WALKING_WELL: [number, number] = [322, 70];
+const WALKING_COLD: [number, number] = [633, 114];
+const WALKING_FLU: [number, number] = [518, 89];
+
+/**
+ * The cross-target golden ([L13]): the same scenario and constant as
+ * `shipped_worker_sick_day_replay_matches_its_golden_vector` in
+ * crates/terri-wasm/src/sick_day_boundary_tests.rs.
+ */
+const SICK_DAY_REPLAY_GOLDEN = 5408427261476430280n;
+
 let memory: WebAssembly.Memory;
 beforeAll(async () => {
   memory = (await init({ module_or_path: readFileSync('src/wasm/terri_wasm_bg.wasm') })).memory;
@@ -123,18 +139,22 @@ describe('sick days through the released wasm', () => {
     withGame(sim => expect(sim.sickDayScoreShare()).toBe(0.5));
   });
 
-  // The counts depend on the shipped illness tuning, so they are pinned, here
-  // and natively in `ill_walking_minutes_per_tile_match_in_the_browser_build`,
-  // only once plan Task 10 settles it (plan global constraint 11). Until then
-  // this asserts what holds for the shipped kinds, which both slow walking.
-  it('walks each tile more slowly with a cold or the flu, as natively', () => {
-    const perTile = ([moving, tiles]: [number, number]) => moving / tiles;
-    const well = walking(null);
-    for (const illness of [{ kind: COLD, lengthDays: 3, elapsed: 1_296 }, { kind: FLU, lengthDays: 7, elapsed: 2_520 }]) {
-      const ill = walking(illness);
-      expect(ill[1]).toBeGreaterThan(0);
-      expect(well[1]).toBeGreaterThan(0);
-      expect(perTile(ill)).toBeGreaterThan(perTile(well));
-    }
+  it('walks each tile in the same minutes as natively, more slowly with a cold or the flu', () => {
+    expect(walking(null)).toEqual(WALKING_WELL);
+    expect(walking({ kind: COLD, lengthDays: 3, elapsed: 1_296 })).toEqual(WALKING_COLD);
+    expect(walking({ kind: FLU, lengthDays: 7, elapsed: 2_520 })).toEqual(WALKING_FLU);
+  }, 180_000);
+
+  it('replays a flu that keeps the shipped worker home to the native golden hash', () => {
+    withGame(sim => {
+      expect(sim.simIdOf(WORKER)).toBe(0);
+      expect(sim.adminBegin()).toBe('ok');
+      expect(sim.adminApply({
+        edits: [{ edit: 'StartIllness', sim: 0, kind: FLU, length_days: 10, elapsed_minutes: 0 }],
+      })).toEqual({ applied: true, depth: 1 });
+      sim.adminEnd();
+      for (let minute = 0; minute < 14 * sim.dayTicks(); minute += 1) sim.tick();
+      expect(sim.worldHash()).toBe(SICK_DAY_REPLAY_GOLDEN);
+    });
   }, 180_000);
 });

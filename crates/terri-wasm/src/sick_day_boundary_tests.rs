@@ -84,23 +84,22 @@ fn walking(illness: Option<(u32, u32, u32)>) -> (u32, u32) {
 /// `illness::walk_tests` measures; what matters is that the browser build
 /// reproduces them exactly.
 ///
-/// The counts depend on the shipped illness tuning, so they are pinned, here
-/// and in the browser test, only after plan Task 10 settles it (plan global
-/// constraint 11). Until then the test asserts what holds for any valid
-/// tuning: a kind that slows walking makes each tile take longer.
+/// The counts depend on the shipped illness tuning, so they were pinned in
+/// plan Task 11, after Task 10 settled it (plan global constraint 11), each
+/// as minutes moving and tiles arrived on. `web/tests/sick-day-wasm.test.ts`
+/// holds the same constants.
+const WALKING_WELL: (u32, u32) = (322, 70);
+const WALKING_COLD: (u32, u32) = (633, 114);
+const WALKING_FLU: (u32, u32) = (518, 89);
+
 #[test]
 fn ill_walking_minutes_per_tile_match_in_the_browser_build() {
     let well = walking(None);
+    let cold = walking(Some((COLD, 3, 1_296)));
+    let flu = walking(Some((FLU, 7, 2_520)));
+    assert_eq!((well, cold, flu), (WALKING_WELL, WALKING_COLD, WALKING_FLU));
     let per_tile = |(moving, tiles): (u32, u32)| f64::from(moving) / f64::from(tiles);
-    let pack = SimHandle::from_lot().sim.world().resource::<Content>().0;
-    for (code, illness) in [(COLD, (COLD, 3, 1_296)), (FLU, (FLU, 7, 2_520))] {
-        let ill = walking(Some(illness));
-        let kind = pack.illness.kind(code as u16).expect("a shipped kind");
-        assert!(ill.1 > 0 && well.1 > 0, "{code}: {ill:?} {well:?}");
-        if kind.extra_walk_ticks > 0 {
-            assert!(per_tile(ill) > per_tile(well), "{code}: {ill:?} {well:?}");
-        }
-    }
+    assert!(per_tile(cold) > per_tile(well) && per_tile(flu) > per_tile(cold));
 }
 
 /// The schema 37 save of the shipped worker with a flu at its peak, 30
@@ -217,4 +216,45 @@ fn sick_day_score_share_reads_the_tuning() {
         .world_mut()
         .insert_resource(Content(Box::leak(Box::new(pack))));
     assert_eq!(handle.sick_day_score_share(), 0.375);
+}
+
+/// Plan Task 11: the sick-day replay's world hash, the same natively and in
+/// the browser build. `web/tests/sick-day-wasm.test.ts` runs the same
+/// scenario and holds the same constant ([L13]).
+const SICK_DAY_REPLAY_GOLDEN: u64 = 5_408_427_261_476_430_280;
+
+/// Plan Task 11: the shipped household, a 10-day flu for the shipped worker
+/// from tick 0 through the admin panel, then 14 game days. The flu keeps
+/// the worker home for at least two shifts, checked before the hash.
+#[test]
+fn shipped_worker_sick_day_replay_matches_its_golden_vector() {
+    let mut handle = SimHandle::from_lot();
+    let worker = handle.sim_id_of(34);
+    assert_eq!(worker, 0, "entity 34 is the shipped worker");
+    assert_eq!(handle.admin_begin(), 0);
+    let start = AdminEdit::StartIllness {
+        sim: worker,
+        kind: FLU,
+        length_days: 10,
+        elapsed_minutes: 0,
+    };
+    let bytes = postcard::to_allocvec(&SimCommand::Admin(Box::new(AdminChange {
+        edits: vec![start],
+    })))
+    .unwrap();
+    assert_eq!(handle.admin_apply(&bytes), vec![1, 0, 0, 1]);
+    handle.admin_end();
+    let day = handle.sim.world().resource::<Content>().0.tuning.day_ticks;
+    for _ in 0..14 * day {
+        handle.tick();
+    }
+    let settled = handle
+        .sim
+        .save_snapshot_v38()
+        .sick_days
+        .iter()
+        .filter(|row| row.sim.0 == worker)
+        .count();
+    assert!(settled >= 2, "{settled} sick days settled");
+    assert_eq!(handle.world_hash(), SICK_DAY_REPLAY_GOLDEN);
 }
