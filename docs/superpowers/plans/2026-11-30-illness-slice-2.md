@@ -58,11 +58,11 @@ These are the plan's answers to what [IL-work] leaves to slice 2. They follow fr
 1. **The moment of decision.** In `attendance::start_tick`, which `systems::career::start_shift` runs after `illness::tick` and `careers::tick` in the same minute, in the minute equal to the open shift's `start_tick`. The worker must be at home: no `AtWork`, no `Commuting`, and no manual work trip. The rule: the worker has an illness whose kind is known and `illness::severity(kind, illness, now, day_ticks) >= kind.stay_home_severity`. Then the shift is marked kept home and one Log record is written.
 2. **Where the check sits.** Directly after `active` is computed and before `fights::withdraw_waiting_for_shift`, so a kept-home worker keeps a waiting fight and a book being read ([IL-work] item 1). For every later minute of the shift, a marked shift with no manual trip skips the rest of the departure loop.
 3. **A worker already on the way.** A worker who is outbound or at work at the start, including one sent by Go to work before the start, is not kept home. The player's order stands ([IL-work] item 2).
-4. **Go to work during a kept-home shift.** It is accepted at any time during the shift, as for a late worker. The mark stays. The shift settles from the minutes worked: any minutes worked make it an ordinary shift; none make it a sick day ([IL-work] items 2 and 3, read literally). After a recall the marked worker stays home again, because the departure loop skips a marked shift without a manual trip.
+4. **Go to work during a kept-home shift.** It is accepted at any time during the shift, as for a late worker, and the mark stays while no minute has been worked. The mark is cleared in `account_and_settle` in the minute the shift first accrues a worked minute; from then on the shift is an ordinary late shift, settled from the minutes worked, and a recalled worker goes back to work on their own as any recalled worker does today. A worker sent and recalled before arriving has worked no minutes, keeps the mark, stays home, and the shift settles as a sick day ([IL-work] items 2 and 3, read literally).
 5. **The mark outlives the illness.** Recovery, the common setting switched off, or an admin end during the shift leave the mark in place. The decision is made once ([IL-work] item 1).
 6. **Readers of an open shift.** `attendance::work_conflicts` reports no conflict for a marked shift while the worker is at home, so an order raises no confirmation. `ShiftContext::lateness` returns `None` for a marked shift, so the lateness ramp never applies. `lateness::waits_for_needs` is never reached for a marked shift. `careers::go_to_work_status` returns the new `WorkStatus::SickDay(ShiftTimes)` for a marked shift while the worker is at home with no manual trip; `can_go` is true and `go_to_work_or_refuse` treats it as `Late`. `attendance::review_must_wait` is unchanged: the open shift owns the week's review until it settles, as it does for any started shift.
-7. **Settlement paths.** `attendance::settle` decides a sick day when the shift is marked and `worked_ticks == 0`. With `Scoring::Week` (the scheduled end, `close_for_career_change`), the sick score joins the week and a settled mark is recorded. With `Scoring::Forfeit` (`close_for_shift_change`), the shift is forfeited as today and no settled mark is recorded. The kept-home mark is removed at every settlement and by `remove_registration`.
-8. **Death.** `attendance::forget` also removes the person's kept-home mark and every settled mark.
+7. **Settlement paths.** `attendance::settle` decides a sick day when the shift is marked (so no minute was worked). With `Scoring::Week` (the scheduled end, `close_for_career_change` from a command or from the admin career edits), the sick score joins the week and a settled mark is recorded. With `Scoring::Forfeit` (`close_for_shift_change`, also used by the admin shift edit), the shift is forfeited as today and no settled mark is recorded.
+8. **The mark's invariant.** A kept-home mark exists only while the person's register entry is open, has that `start_tick`, has started, and has no worked minute. Every site that settles, removes or replaces the entry clears the mark: `settle` (every settlement path), `remove_registration`, the missing-person branch of `account_and_settle`, the first worked minute in `account_and_settle`, and `attendance::forget` at death, which also removes every settled mark. `register` replaces only a settled entry and `migrate_legacy` runs only on loads from before schema 15, which hold no marks. Schema 38 validation and `v38::validate_live` (run by the admin edits' `post_condition`) refuse any mark that breaks the invariant.
 9. **Log.** One record, `LogKind::SickDay = 16`, at the decision, under the Career trigger. Nothing is logged at settlement ([P3]).
 
 ## Sick-day arithmetic
@@ -109,7 +109,7 @@ Effective values at severity `s`: decay scale `1 + s * (need_decay - 1)`; sleep 
    1. `SavedKeptHome { sim: SimId, start_tick: u64 }`: the open shift a worker was kept home for, sorted by `sim`, at most one per person.
    2. `SavedSickDay { sim: SimId, start_tick: u64, score: f32 }`: a settled shift that was a sick day and the score that joined its week, sorted by `(sim, start_tick)`.
 2. **Why two lists.** The spec plans only the outcome mark ([IL-save] item 1.2). The kept-home list is added because the decision is made once at the start and must hold after the illness ends and after a load; the illness row alone cannot reproduce it. Task 15 amends [IL-save] item 1.2 to say so.
-3. **Validation, before the live world changes.** Refuse with `SaveError::InvalidValue` when a list is unsorted or repeats a key, holds more than 100,000 rows, or names a person who is not a living housemate. A kept-home row must match an open shift of that person on the restored register with the same `start_tick`, not settled, its career the person's current career, and `start_tick <= now`. A sick-day row must match an outcome on the restored register with the same `sim` and `start_tick`, `worked_minutes == 0` and `pay_cents == 0`, and its score must be finite and from 0 to `outcome.base_score`. No tuning value is checked, so a changed share still loads.
+3. **Validation, before the live world changes.** Refuse with `SaveError::InvalidValue` when a list is unsorted or repeats a key, holds more than 100,000 rows, or names a person who is not a living housemate. A kept-home row must match an open shift of that person on the restored register with the same `start_tick`, not settled, its career the person's current career, `start_tick <= now` and `worked_ticks == 0` ([Decided rules](#decided-rules) item 8). A sick-day row must match an outcome on the restored register with the same `sim` and `start_tick`, `worked_minutes == 0` and `pay_cents == 0`, and its score must be finite and from 0 to `outcome.base_score`. No tuning value is checked, so a changed share still loads.
 4. **Older saves** load with both lists empty. A worker who was in a shift at home when a schema 37 save was taken is treated as late and leaves, as before this slice; nothing is migrated ([L-current-adoption-is-not-migration]).
 5. **Older projections** (`save_snapshot_v37` and below) drop the lists. Because the outcome keeps the missed-shift shape, every projection still passes the frozen validators.
 6. **World hash.** `attendance::sick_days::hash`, appended after `illness::hash`: nothing when both lists are empty; otherwise `b"sick-days-v1"`, the kept-home count and each `(sim, start_tick)`, then the sick-day count and each `(sim, start_tick, score.to_bits())`.
@@ -134,7 +134,16 @@ No mood row, Options control, roster mark or Overview line changes. Faster decay
 
 ## Pending decisions
 
-Each item is a named parameter or an open question for Tim. Tasks use the recommendation only where marked.
+Each item is a named parameter or an open question for Tim. Tasks use the recommendation only where marked. What each answer blocks:
+
+| Decision | Blocks | When to ask |
+| --- | --- | --- |
+| [P2], [P3] | Task 7 (the arithmetic, the Log record) and therefore Tasks 8 to 11 | With this plan's review, before Task 7 starts |
+| [P7] | Task 11 (golden values) | After Task 10 |
+| [P4], [P5], [P6] | Task 13 | With the Task 12 mockups |
+| [P1] | Any push | Before the first push |
+
+Tasks 1 to 6 need no answer.
 
 1. **[P1] Merge sequencing (blocking for push).** Without the Task 13 interface, a kept-home worker's Go to work box would read "Started at 9:00 AM, 2 hours ago. Time before they arrive counts as missed work.", which is false, and the Log would show an unknown kind. Recommendation: one pull request holds the simulation, the save, the bridge and the approved interface; nothing is pushed before Tim answers.
 2. **[P2] A week of sick days is a poor week.** By the owner's ruling, a week made only of sick days averages about 32 against the poor threshold of 40, so a long flu can bring a warning, and a third poor week brings a chance of dismissal. Recommendation: keep the ruling as written, and report in Task 10 how often a 14-day flu warns a worker. The alternative is to leave sick days out of the poor-week count.
@@ -156,6 +165,9 @@ Each item is a named parameter or an open question for Tim. Tasks use the recomm
 8. **Activity scoring.** `trait_effects::disposition_multiplier` is multiplied into the score at `action.rs` near 1973 (objects, including the exercise bike's `exercise` tag and the pool's `pool_swimming` tag), 2187 (chains), 2302 and 2316 (social), and `reading/planning.rs` near 35. `books/commands.rs` uses it to rank titles, not actions.
 9. **The walk animation is paced by distance** (`web/src/render/sim-animation.ts`), so a slower walker's legs slow with them; the played pass still checks it.
 10. **Lateness.** `shifts::ShiftContext::lateness` biases a late worker's choices toward food and sleep whenever their open shift has started, so it must exclude a kept-home shift.
+11. **Schema 24 week rows do not tie the score to attendance.** `save/v24.rs` `valid_week` bounds the means, the missed minutes and `attended <= shifts`; it never compares them with the scores, so a sick score beside `attended: false` loads.
+12. **The work outcome reason string is internal.** `player_actions::record_work_outcome` writes it into `ActionDiagnostics`, which no shell surface reads, so its new suffix needs no mockup.
+13. **Admin career edits** go through `careers::install_job`, `leave_job` and `change_held_shift`, which settle an open shift through `close_for_career_change` or `close_for_shift_change`.
 
 ## File map
 
@@ -192,7 +204,7 @@ Each item is a named parameter or an open question for Tim. Tasks use the recomm
   - `forecasts_of_a_well_housemate_return_the_same_bits`: fixed inputs to `after_decay`, `predict_phases` (decay, active asleep and payment phases), `survival_penalty`, `fill_ticks` and `travel_ticks`; every output's bits.
   - `well_sleep_lengths_and_draw_counts_are_unchanged`: a seeded world where a housemate lies down 20 times; each drawn length and the `SimRng` state after.
 - [ ] **Step 3:** Write an uncommitted scratch example, as slice 1 Task 1 did, that runs `SimHandle::from_lot()`, admin-starts a 10-day flu for the shipped worker at an elapsed time that puts severity above 0.5 at the next shift start, stops 30 minutes before that start, asserts schema 37, and writes the save. Record producer commit, tick, byte size and SHA-256 in the README. Delete the scratch example and confirm `git status --short` lists only the new files.
-- [ ] **Step 4:** Run `cargo test -j 2 -p terri-sim illness::identity`. Expected: pass.
+- [ ] **Step 4:** Run `cargo test -j 2 -p terri-sim illness::identity`. Expected: pass. Later tasks may change these tests' call signatures (a new scale or pace argument passed as `WELL` or 4) but never their constants.
 - [ ] **Step 5:** Start the verification record with the version evidence and the fixture.
 - [ ] **Step 6:** Commit: `Pin well housemates' arithmetic before illness effects`.
 
@@ -262,7 +274,7 @@ Each item is a named parameter or an open question for Tim. Tasks use the recomm
   - `an_ill_housemate_decays_by_the_scaled_rate`: at peak, each need falls by `rate * drain * scale` per tick within 1e-6, and hunger falls as when well.
   - `a_shower_during_the_rise_ends_at_exactly_full` (Review focus 3): a 10-day flu at elapsed 1 day, a shower started with hygiene 20; the use ends on the tick hygiene is exactly 100 and the planned length equals the actual one.
   - `each_forecast_includes_the_scale_of_its_minute`: `after_decay`, `predict_phases` and `survival_penalty` with a flu at peak equal hand-computed values using `effects.need`.
-  - `a_faster_energy_drain_brings_bedtime_forward`: two same-seed shipped worlds, one housemate admin-given a flu at peak; the ill housemate's first sleep starts at least 30 minutes earlier, with no change to sleep scoring.
+  - `a_faster_energy_drain_brings_bedtime_forward`: on hand-made content with one bed and a kind whose energy entry is 2, two same-seed worlds, one housemate ill at peak; the ill housemate's first sleep starts strictly earlier, and the bed's score at equal energy is the same in both worlds.
 - [ ] **Step 2:** Run `cargo test -j 2 -p terri-sim illness::decay`; confirm the failures.
 - [ ] **Step 3:** Implement and update every caller in [Facts](#facts-established-while-planning) item 6. A caller that has no housemate passes `WELL`.
 - [ ] **Step 4:** Run the Step 2 filter, `cargo test -j 2 -p terri-sim illness::identity`, then `cargo test -j 2 -p terri-sim`. Expected: pass, and the identity tests unchanged.
@@ -306,7 +318,8 @@ Each item is a named parameter or an open question for Tim. Tasks use the recomm
 
 - [ ] **Step 1: Write failing tests:**
   - `an_ill_sleeper_sleeps_longer_and_draws_the_same`: same seed, one housemate ill at peak; the sleep length equals `sleep_ticks(drawn, factor)` and the `SimRng` state after the draw equals the well world's.
-  - `an_ill_housemate_exercises_and_swims_less`: over 2,000 seeded choices with a bike and a pool in reach, the share choosing each falls by the multiplier within four standard errors; a well control is unchanged.
+  - `the_activity_multiplier_scales_the_score_at_the_scoring_site`: at peak, the bike's and the pool's scores equal the well scores times the kind's multiplier within 1e-6, and an untagged action's score is unchanged.
+  - `an_ill_housemate_exercises_and_swims_less`: over 2,000 seeded choices on hand-made content with a bike and a pool in reach, the share choosing each is strictly lower than a well control's by more than four standard errors. Selection is a softmax, so the share is not asserted to fall in proportion.
   - `an_order_to_exercise_still_runs_while_ill`: a player order to use the bike is served at peak flu.
 - [ ] **Step 2:** Run `cargo test -j 2 -p terri-sim illness::daily_life`; confirm the failures.
 - [ ] **Step 3:** Implement.
@@ -319,7 +332,7 @@ Each item is a named parameter or an open question for Tim. Tasks use the recomm
 
 **Files:**
 - Create: `crates/terri-sim/src/attendance/sick_days.rs`, `crates/terri-sim/src/attendance/sick_day_tests.rs`
-- Modify: `crates/terri-sim/src/{attendance.rs,careers.rs,shifts.rs,activity_log.rs,lib.rs}`, `crates/terri-sim/src/careers/go_to_work_tests.rs` if a match needs the new variant
+- Modify: `crates/terri-sim/src/{attendance.rs,careers.rs,shifts.rs,activity_log.rs,lib.rs}`, `crates/terri-sim/src/go_to_work_tests.rs` if a match needs the new variant
 
 **Interfaces:**
 - Produces:
@@ -340,6 +353,8 @@ Each item is a named parameter or an open question for Tim. Tasks use the recomm
   - `a_sick_day_pays_nothing_and_counts_half_the_full_score`: three same-seed worlds forced to the same live inputs at settlement: worked in full, kept home, missed. Assert pay 0 for both non-worked, the outcome of the sick day equal to the missed one field by field, week scores `base`, `base * 0.5` and 0, and the settled mark holding `base * 0.5`.
   - `go_to_work_during_a_sick_day_settles_by_minutes_worked`: sent at the shift's midpoint; pay and score follow the minutes worked and no settled mark exists.
   - `a_recall_before_arrival_is_a_sick_day_and_they_stay_home` (Review focus 2).
+  - `a_worked_minute_ends_the_sick_day`: sent during a sick day, works 30 minutes and is recalled; the mark is gone from the minute of the first worked minute, `go_to_work_status` is `Late`, `sick_day_of` is `None`, the worker leaves for work again on their own, and the shift settles from the minutes worked.
+  - `every_path_that_closes_an_open_shift_clears_its_mark`: for the scheduled end, Assign career, Quit, the shift change command, the admin career, leave and shift edits, a death and a removed person, no kept-home mark remains and `v38::validate_live` passes afterwards (the last after Task 8; until then assert the resource directly).
   - `an_illness_ending_mid_shift_keeps_the_worker_home` (Review focus 1), for recovery, the setting switched off and an admin end.
   - `a_worker_already_on_the_way_is_not_kept_home`: Go to work before the start, illness above the threshold at the start.
   - `orders_for_a_worker_home_sick_raise_no_work_conflict_and_no_lateness` (Review focus 4): `work_conflicts` is empty, `ShiftContext::lateness` is `None` with hunger critical.
@@ -348,9 +363,9 @@ Each item is a named parameter or an open question for Tim. Tasks use the recomm
   - `a_worker_who_dies_on_a_sick_day_leaves_no_mark`.
   - `sick_day_records_and_marks_follow_sim_id_order_after_archetype_churn`: two workers kept home in one minute after an insert and remove of `Eating` on the lower index ([L5]).
 - [ ] **Step 2:** Run `cargo test -j 2 -p terri-sim attendance::sick_day`; confirm the failures.
-- [ ] **Step 3:** Implement the resource, the decision hook and skip in `start_tick`, the settlement branch in `settle`, the clear in `remove_registration`, the `work_conflicts`, `ShiftContext::lateness` and `go_to_work_status` changes, `forget` in `attendance::forget`, the Log record, `Sim::sick_day_of` and `Sim::new` inserting both resources.
+- [ ] **Step 3:** Implement the resource, the decision hook and skip in `start_tick`, the settlement branch in `settle`, every clear named in [Decided rules](#decided-rules) item 8, the `work_conflicts`, `ShiftContext::lateness` and `go_to_work_status` changes, `forget` in `attendance::forget`, the Log record, `Sim::sick_day_of` and `Sim::new` inserting both resources.
 - [ ] **Step 4:** Run the Step 2 filter, `cargo test -j 2 -p terri-sim attendance`, `cargo test -j 2 -p terri-sim careers` and `cargo test -j 2 -p terri-sim go_to_work`. Expected: pass.
-- [ ] **Step 5: Mutation checks.** Move the decision after `withdraw_waiting_for_shift` (the fight test fails); drop `!manual` from the skip (the recall test passes for the wrong reason or the sent test fails; record which); decide on every minute instead of the start (the once test fails); delete the `work_conflicts` exclusion; delete the `lateness` exclusion; settle a marked shift with `worked > 0` as a sick day.
+- [ ] **Step 5: Mutation checks.** Move the decision after `withdraw_waiting_for_shift` (the fight test fails); drop `!manual` from the skip (the recall test passes for the wrong reason or the sent test fails; record which); decide on every minute instead of the start (the once test fails); delete the `work_conflicts` exclusion; delete the `lateness` exclusion; delete the clear at the first worked minute (the worked-minute test fails); delete the clear in the missing-person branch (the closing-paths test fails).
 - [ ] **Step 6:** Commit: `Keep a worker home sick and count the day at half`.
 
 ### Task 8: Save version 38, the hash block, Build mode and Admin Undo
@@ -388,7 +403,7 @@ Each item is a named parameter or an open question for Tim. Tasks use the recomm
 **Tier:** T3 (wrappers over defined reads).
 
 **Files:**
-- Modify: `crates/terri-wasm/src/lib.rs`, `web/src/bridge.ts`
+- Modify: `crates/terri-wasm/src/lib.rs`, `crates/terri-wasm/src/sick_day_boundary_tests.rs` (created in Task 5), `web/src/bridge.ts`
 - Create: `web/tests/sick-day-wasm.test.ts`
 
 **Interfaces:**
@@ -432,10 +447,12 @@ Each item is a named parameter or an open question for Tim. Tasks use the recomm
 
 **Tier:** T1 or T2 generates; a T2 or T3 `first-use-review` agent reviews rendered screenshots.
 
+This task can run beside Tasks 1 to 11. Rendering mockup files is the one exception to Global constraint 2's browser rule; it opens no game page and starts no game server.
+
 - [ ] **Step 1:** Mock up [S1] to [S7] at desktop and phone sizes in the dark and light themes, with a worker kept home, a settled sick day, a worker sent during a sick day, and a well worker for comparison. Name the files under a `mockups` folder.
 - [ ] **Step 2:** Run `layout-check.js` in every rendered state and fix every finding. Open every image and check it against the defect catalog.
 - [ ] **Step 3:** Brief the reviewer with only the player and their goal, never what a control does. Fix the findings that hold up. Write the `~/.claude/mockup-reviews/` record the global instructions require.
-- [ ] **Step 4:** Ask Tim through the question tool, with [P1] and [P3] to [P6]. No later task starts before approval.
+- [ ] **Step 4:** Ask Tim through the question tool for approval, with [P4] to [P6] and, if still open, [P1]. Task 13 does not start before approval.
 
 ### Task 13: Build the approved interface
 
