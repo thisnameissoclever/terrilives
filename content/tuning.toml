@@ -1238,6 +1238,8 @@ roll_minute = 1380
 # Illness slice 2 ([IL-work] item 4): a sick day pays nothing and adds this
 # share of the score of the same shift fully worked to the weekly review,
 # from 0 to 1. 0.5 is the owner's ruling: half the penalty of a missed shift.
+# Task 10 of the slice 2 plan measured it against 0 in
+# docs/specs/2026-11-30-illness-slice-2-verification.md.
 sick_day_score_share = 0.5
 
 # Each daily_chance comes from measurement 3 and the flu's
@@ -1263,9 +1265,11 @@ concern_strength = 3.0
 concern_build_days = 1
 satisfaction_loss_per_day = 0.2
 # Illness slice 2 ([IL-effects]). Every value is the effect at severity 1
-# and scales with severity. UNMEASURED until slice 2 Task 10: need_decay,
-# sleep_length, extra_walk_ticks, activity_multipliers and
-# stay_home_severity. need_decay multiplies how fast each named need falls,
+# and scales with severity. need_decay, sleep_length, extra_walk_ticks,
+# activity_multipliers and stay_home_severity are the slice 2 plan's
+# proposals, kept after the Task 10 measurements in
+# docs/specs/2026-11-30-illness-slice-2-verification.md: a cold keeps a
+# worker home for 1 to 2 shifts and nobody died. need_decay multiplies how fast each named need falls,
 # from 1 to 3; a need not named falls as when well, so illness never makes
 # anyone hungrier. Energy carries "tires faster"; hygiene and comfort are
 # the symptoms.
@@ -1299,7 +1303,8 @@ mood_penalty = 30.0
 concern_strength = 6.0
 concern_build_days = 2
 satisfaction_loss_per_day = 0.334
-# Illness slice 2, UNMEASURED until Task 10, as for the cold.
+# Illness slice 2, kept after the Task 10 measurements, as for the cold: a
+# flu keeps a worker home for 4 to 7 shifts and nobody died.
 need_decay = { energy = 1.6, hygiene = 1.25, comfort = 1.4, fun = 1.15 }
 # Nearly three hours more of an eight-hour sleep at the peak.
 sleep_length = 1.35

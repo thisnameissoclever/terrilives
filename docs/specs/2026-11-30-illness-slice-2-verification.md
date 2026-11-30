@@ -212,10 +212,79 @@ The first run stopped after the second mutation, exit 1. Its new text, `continue
 
 The first attempt stopped before changing anything, because the runner refuses an empty replacement that it could not find again; the hash mutation now leaves a marker comment.
 
-**Step 6, targeted as the brief requires**, exit 0 each: `cargo test -j 2 -p terri-sim --lib -- save build_transaction admin determinism walk_steps attendance reading dining::table_actions sick` (837 passed, 2 ignored), `save::v38` again after the refusal kind changed (7 passed), `cargo test -j 2 -p terri-wasm --lib` filtered to the save, boundary, published, migration, job search, walk corner, golden and sick-day modules (159 passed and 3 failed, exit 101; the two boundary tests above then passed, exit 0), the release wasm build with `wasm-pack`, and `npx vitest run --maxWorkers=1` over the four web save tests (365 passed). The crate-wide `cargo test` runs were not run. The native determinism goldens held. The third failure is `shipped_household_illness_replay_matches_its_golden_vector`, which plan Task 11 Step 3 names for re-pinning because ill housemates now behave differently; it fails before its golden, at its check that the 28-day replay also rolls an illness, so Task 11 must settle that precondition as well as the hash. No other pinned value moved. The release wasm was built before the refusal kind changed from an entity reference to an invalid value; no web test reads that kind.
+**Step 6, targeted as the brief requires**, exit 0 each: `cargo test -j 2 -p terri-sim --lib -- save build_transaction admin determinism walk_steps attendance reading dining::table_actions sick` (837 passed, 2 ignored), `save::v38` again after the refusal kind changed (7 passed), `cargo test -j 2 -p terri-wasm --lib` filtered to the save, boundary, published, migration, job search, walk corner, golden and sick-day modules (159 passed and 3 failed, exit 101; the two boundary tests above then passed, exit 0), the release wasm build with `wasm-pack`, and `npx vitest run --maxWorkers=1` over the four web save tests (365 passed). The crate-wide `cargo test` runs were not run. The native determinism goldens held. The third failure is `shipped_household_illness_replay_matches_its_golden_vector`, which plan Task 11 Step 3 names for re-pinning because ill housemates now behave differently; it fails before its golden, at its check that the 28-day replay also rolls an illness, so Task 11 must settle that precondition as well as the hash. After the commit, `cargo test -j 2 -p terri-core` passed 172, exit 0, and the 287 `terri-wasm` lib tests the filter left out, run with one `--skip` per filtered module, passed, exit 0, so every `terri-wasm` lib test but the illness replay passes on schema 38. No other pinned value moved. The release wasm was built before the refusal kind changed from an entity reference to an invalid value; no web test reads that kind.
 
 ## Task 9: browser reads
 
 `SimHandle.sick_day_of` returns `[]`, `[1, start_tick, end_tick]` or `[2, score, base]`, and `SimHandle.sick_day_score_share` reads the compiled share. The bridge adds `sickDayOf`, `sickDayScoreShare` and the `'sick'` Go to work state at index 7. The shell's `careerWorkView` already returns null for a state it does not name, so a kept-home worker's Go to work box is hidden until the Task 13 interface words it; no file under `web/src/ui/` changed.
 
 **Test first.** With the four native tests added, `cargo test -j 2 -p terri-wasm --lib sick_day` failed to compile, exit 101, because the handle had neither read; the Go to work arm from Task 7a already existed. With the reads, 6 passed, exit 0. `web/tests/sick-day-wasm.test.ts` repeats the reads, the state and the shipped share through the release wasm, built with `wasm-pack` after the change, and the Task 5 walking measurement with the assertion that holds for any valid tuning until Task 11 pins the counts. `npx vitest run --maxWorkers=1 tests/sick-day-wasm.test.ts tests/bridge.test.ts` passed 61, exit 0, and `npx tsc --noEmit -p web` exited 0.
+
+## Task 10: measurements and the kept tuning
+
+Every value the plan proposed is kept: no Step 1 or Step 3 rule failed. The commands ran from the repository root on the release build of `satisfaction_study` (`cargo build -j 2 --release -p terri-sim --example satisfaction_study`), one at a time. The outputs are in `.local-build/illness/task10-*`.
+
+### Step 1: life satisfaction over a flu
+
+`--mode flu --subject N` for N of 0, 1 and 2, each about 85 seconds, exit 0. Difference against the control at recovery (two days later in brackets):
+
+| Housemate | Flu, 14 days | Flu, 7 days | Cold, 3 days | Cold, 6 days | Control mood, mean (minimum) | Ill mood, mean (minimum) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Tim | 4.889 (4.910) | 2.398 (2.366) | 0.566 (0.532) | 1.114 (1.089) | -15.1 (-42.8) | -35.6 (-61.8) |
+| Bill | 3.443 (3.424) | 1.740 (1.723) | 0.351 (0.346) | 0.706 (0.679) | 4.2 (-16.3) | -16.0 (-39.0) |
+| Casey | 3.380 (3.350) | 1.768 (1.758) | 0.366 (0.362) | 0.717 (0.710) | 5.5 (-15.2) | -14.1 (-39.9) |
+
+The mood columns are for the 14-day flu. Every 14-day flu still lowers life satisfaction by 2 to 5 points, so the flu's `satisfaction_loss_per_day` stays at 0.334. Slice 1's figures were 4.810, 3.451 and 3.468; Tim's rose by 0.08, because slice 2's effects lower his mood further.
+
+### Step 2: sick days in the three-worker household
+
+`--mode sick-days --seeds 2`, exit 0, in 1,117 seconds; one seed took 503 seconds in a timing run, so two seeds fit the 20-minute limit. For each seed, the [P7] household (Bill and Casey given the office job beside Tim) runs with no illness to its third Sunday at 20:00, after two weekly reviews, and is saved. Each case loads that save, starts the illness on the subject through the admin panel and runs to recovery plus a week. Both daily chances are 0, as in `--mode flu`, so no rolled illness can join a course. Each case runs at the shipped share of 0.5 and at 0, the missed-shift control; a well baseline runs the same save for 21 days with no illness. The study checks that both arms keep the worker home for the same shifts.
+
+The subject is the worker on the highest level, Tim (`SimId` 0), and in both seeds every worker is on level 0, the bottom of the office path. No worker had a good week in the warm-up, and none had one in the well baseline. Death is on.
+
+Per kind and length, seed 0 then seed 1. Performance is each reviewed week that held a sick day, at share 0.5 and then at 0. Poor weeks and warnings count the reviews from the start of the course to the end of the run; a warning is a review that ends with two or more poor weeks in a row. The demotion chance is the sum, over those poor weeks, of the review's chance above the bottom level, `career_demote_base * (40 - performance) / 40`; at level 0 it is 0.
+
+| Course | Sick shifts | Sick-week performance, 0.5 / 0 | Poor weeks, 0.5 / 0 | Warnings, 0.5 / 0 | Demotion chance above the bottom, 0.5 / 0 | Lowest hunger | Lowest energy |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Well, 21 days | 0, 0 | none | 1, 2 | 1, 1 | 0.027, 0.040 | 9.7, 6.9 | 3.9, 12.8 |
+| Cold, 3 days | 1, 1 | 40.2, 38.5 / 36.5, 34.9 | 1, 2 / 2, 2 | 1, 2 / 2, 2 | 0.027, 0.035 / 0.040, 0.048 | 4.9, 10.5 | 0.9, 2.9 |
+| Cold, 4 days | 1, 1 | 41.7, 38.2 / 38.0, 34.6 | 1, 2 / 2, 2 | 1, 2 / 2, 2 | 0.027, 0.036 / 0.035, 0.049 | 16.2, 11.2 | 0.0, 15.4 |
+| Cold, 5 days | 1, 1 | 42.4, 36.9 / 38.6, 33.1 | 1, 2 / 2, 2 | 1, 2 / 2, 2 | 0.027, 0.041 / 0.032, 0.055 | 10.7, 9.2 | 0.0, 0.0 |
+| Cold, 6 days | 2, 2 | 36.8, 33.4 / 29.1, 26.0 | 2, 2 / 2, 2 | 2, 2 / 2, 2 | 0.039, 0.054 / 0.068, 0.082 | 21.6, 4.9 | 17.6, 0.0 |
+| Flu, 7 days | 4, 4 | 26.8, 25.6 / 12.7, 11.8 | 2, 2 / 2, 2 | 2, 2 / 2, 2 | 0.076, 0.083 / 0.129, 0.135 | 6.5, 0.0 | 9.1, 13.3 |
+| Flu, 8 days | 4, 4 | 26.9, 25.3 / 12.8, 11.9 | 3, 3 / 3, 3 | 3, 3 / 3, 3 | 0.077, 0.103 / 0.130, 0.153 | 12.2, 0.0 | 0.2, 10.0 |
+| Flu, 9 days | 4, 4 | 26.9, 25.5 / 12.8, 11.9 | 3, 3 / 3, 3 | 3, 3 / 3, 3 | 0.084, 0.103 / 0.137, 0.153 | 12.8, 0.2 | 7.8, 4.5 |
+| Flu, 10 days | 5, 5 | 27.1 and 31.7, 25.8 and 33.0 / 12.9 and 27.8, 11.9 and 29.1 | 3, 3 / 3, 3 | 3, 3 / 3, 3 | 0.106, 0.109 / 0.174, 0.175 | 0.0, 6.5 | 1.2, 8.1 |
+| Flu, 11 days | 6, 6 | 27.2 and 29.8, 25.6 and 26.5 / 12.9 and 22.1, 12.0 and 19.1 | 3, 3 / 3, 3 | 3, 3 / 3, 3 | 0.113, 0.134 / 0.196, 0.213 | 6.9, 6.1 | 2.3, 1.9 |
+| Flu, 12 days | 6, 6 | 31.5 and 24.8, 29.5 and 18.8 / 20.8 and 13.2, 18.9 and 8.3 | 3, 3 / 3, 3 | 3, 3 / 3, 3 | 0.116, 0.148 / 0.199, 0.227 | 11.0, 0.0 | 14.0, 0.0 |
+| Flu, 13 days | 6, 6 | 31.5 and 23.1, 27.6 and 21.5 / 20.9 and 11.9, 17.3 and 10.8 | 3, 3 / 3, 3 | 3, 3 / 3, 3 | 0.122, 0.145 / 0.204, 0.224 | 8.7, 0.9 | 0.1, 0.3 |
+| Flu, 14 days | 7, 7 | 31.7 and 18.3, 28.8 and 17.1 / 21.0 and 3.5, 18.6 and 2.9 | 3, 3 / 3, 3 | 3, 3 / 3, 3 | 0.139, 0.157 / 0.235, 0.248 | 3.9, 2.1 | 7.9, 13.7 |
+
+No run had a demotion, a dismissal, a good-week streak reset or a death. Both arms kept the worker home for the same shifts in every case, and the lowest needs match between the arms, as they should until a review changes the job.
+
+### Step 3: the rules
+
+1. **Deaths.** None in 50 runs with death on, so the energy entry of `need_decay` stays.
+2. **Sick shifts.** An average cold kept the worker home for 1.25 shifts (rule: 0 to 2) and an average flu for 5.25 (rule: 3 to 7), so both `stay_home_severity` values stay.
+3. **[P2] figures.** A demotion cannot be measured here, because every worker in the [P7] household is on the bottom level. Above the bottom, a flu's sick-only weeks scored 25.3 to 27.2 at the shipped share, a demotion chance of about 5% each, against about 10% with the share at 0. The plan's 3% assumed the sick shifts' full scores averaged 64; this household's averaged about 53. A streak reset cannot be measured either: no worker reached a good week of 65 in three weeks, ill or well, so there was no streak to reset.
+4. **Warnings.** At the shipped share, a cold of 3 to 5 days gave one warning fewer than missed shifts in seed 0 and the same in seed 1. A flu of 8 days or more gave three reviews in a row ending with a warning in both arms, so the share does not keep a worker who was already near the poor line out of the dismissal range; no dismissal was drawn.
+
+**Reported for the owner, not a rule failure: hunger and energy reach 0.** The ill worker's lowest hunger reached 0.0 to 0.2 in five of the 16 flu runs, against a lowest of 6.9 in the well baseline, and lowest energy reached 0.0 to 0.3 in eight of the 24 courses, against 3.9 well. Hunger is not in either kind's `need_decay`, so the cause is indirect, such as longer sleep. Nobody died, so the plan's rule holds, but an ill housemate running out of food is a visible change the owner may want to judge.
+
+### Step 4: measurement 5
+
+Unchanged from slice 1: days ill per housemate depend on the daily chances and the course lengths, and slice 2 changed neither. Only well housemates roll, so a sick day cannot change who rolls.
+
+### Step 5: the values
+
+| Key | Cold | Flu | Result |
+| --- | --- | --- | --- |
+| `need_decay` | `energy = 1.25`, `hygiene = 1.15`, `comfort = 1.2` | `energy = 1.6`, `hygiene = 1.25`, `comfort = 1.4`, `fun = 1.15` | Kept: no deaths. |
+| `sleep_length` | 1.15 | 1.35 | Kept: no deaths. |
+| `extra_walk_ticks` | 1 | 2 | Kept. |
+| `activity_multipliers` | `exercise = 0.5`, `pool_swimming = 0.5` | `exercise = 0.15`, `pool_swimming = 0.15` | Kept. |
+| `stay_home_severity` | 1.0 | 0.5 | Kept: 1.25 and 5.25 sick shifts on average. |
+| `sick_day_score_share` | 0.5 | | The owner's ruling, measured against 0 above. |
+| `satisfaction_loss_per_day` | 0.2 | 0.334 | Kept: the 14-day flu lowers life satisfaction by 3.380 to 4.889. |
+
+`content/tuning.toml` now names this record in the comments of the slice 2 keys instead of calling them unmeasured. With those comments, `cargo test -j 2 -p terri-data` passed 397 and its smaller suites, exit 0, and `cargo test -j 2 -p terri-sim --lib illness` passed 62, exit 0.
