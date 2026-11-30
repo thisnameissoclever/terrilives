@@ -3037,8 +3037,8 @@
       "desktop": "images/guide/illness-household-desktop.png",
       "mobile": "images/guide/illness-household-mobile.png",
       "imageSha256": {
-        "desktop": "58d3fa704f21bd9ff7a511a99f0a99ae71bc41367968ad14cfcddd83ef9c9fb1",
-        "mobile": "2d2378a84634633f1afff32772afc944b913d74927dc8fa74fd24fd82e3a011b"
+        "desktop": "83ecd80453efd6f810de86d9e0887549d1f494f2f6140b3cc82556bfa753a408",
+        "mobile": "68328593d6380ab3d21b4a87716c5de0206bb5db687d67524783c8851eb0528d"
       },
       "captureMetadata": {
         "desktop": {
@@ -3050,7 +3050,7 @@
           },
           "devicePixelRatio": 1,
           "captureMethod": "Headless Chromium viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Bill selected. He has a cold and his hunger is empty, and the warning box is closed. The scratch build reads the simulation's death warning from a stand-in, because 3,000 empty game minutes cannot be reached inside the page; the game draws everything else.",
-          "sourceImageSha256": "e03e17f7c68d59cc7de20813a16ddf761f6bcc1fbe42481e05cbec01c535c8e8"
+          "sourceImageSha256": "d88b506694c1562fed1bddd5fd5217edd552eb8b87d597b9f25b8f25cb212cd9"
         },
         "mobile": {
           "width": 390,
@@ -3061,11 +3061,11 @@
           },
           "devicePixelRatio": 1,
           "captureMethod": "Headless Chromium touch-device viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Bill selected. He has a cold and his hunger is empty, and the warning box is closed. The scratch build reads the simulation's death warning from a stand-in, because 3,000 empty game minutes cannot be reached inside the page; the game draws everything else.",
-          "sourceImageSha256": "77b01ca93bfca9e25ed9c8a41affb69f2ec6cabb2403c0f90b20ba0973840fe1"
+          "sourceImageSha256": "299f80674806de12131efbedd9df4948d97d1db2a51c194799a7fb646835308f"
         }
       },
-      "htmlSha256": "8c87d4cb0a198dbbf2fa8d7cc928bf9aa06a198532d638325eba630cba0607a5",
-      "bundleSha256": "94d96f53ad31245831cb6fb07f05563e216ca3a2ea8da5ce794c62bf838be68a"
+      "htmlSha256": "45b9bf606ceee58582c1bc9004ace8b3667fb5b5ac525a3811aa3748faa79f5a",
+      "bundleSha256": "1bb84bc617a3d7a34109304d6a5f02460df799f199c2c3a4a71ba093caf32fcb"
     },
     {
       "id": "illness-household-warnings",
@@ -3076,8 +3076,8 @@
       "desktop": "images/guide/illness-household-warnings-desktop.png",
       "mobile": "images/guide/illness-household-warnings-mobile.png",
       "imageSha256": {
-        "desktop": "d85ef35a617db7679b7a2d687693be0b5783036a14823c9c511ad22ae11acad9",
-        "mobile": "9eefcbd5c7c2442100f38b4ccb2dfd9e10338aea71c822ef323a4300a9203c11"
+        "desktop": "65a61cbd5b1ecbd9159a8910a95ad21fddd9bd8c24f8e7e084f686b9e417d9e5",
+        "mobile": "da5ed7fc026cc92cb340158eb5d88680c900898cdb53efe240936e8b73d7952f"
       },
       "captureMetadata": {
         "desktop": {
@@ -3089,7 +3089,7 @@
           },
           "devicePixelRatio": 1,
           "captureMethod": "Headless Chromium viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Tim selected. Bill has a cold and his hunger is empty. The scratch build reads the simulation's death warning from a stand-in, because 3,000 empty game minutes cannot be reached inside the page; the game draws everything else.",
-          "sourceImageSha256": "ed60d63eb2c49f064f62e5ce9aef58a85e002428f14a970aaf725939b1c2ce6d"
+          "sourceImageSha256": "35d0754835df76128ad243b54f73f669960464b6b8ccde8798b81d35c4f44ad5"
         },
         "mobile": {
           "width": 390,
@@ -3100,11 +3100,11 @@
           },
           "devicePixelRatio": 1,
           "captureMethod": "Headless Chromium touch-device viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Tim selected. Bill has a cold and his hunger is empty. The scratch build reads the simulation's death warning from a stand-in, because 3,000 empty game minutes cannot be reached inside the page; the game draws everything else.",
-          "sourceImageSha256": "517cd574e82248eb000d33c4356f37596bfbefe931ce779b0903957f67587031"
+          "sourceImageSha256": "eb84baef603c7a072987b8fac6102dbfd6c26a745904ace46738a6f7342ff277"
         }
       },
-      "htmlSha256": "8c87d4cb0a198dbbf2fa8d7cc928bf9aa06a198532d638325eba630cba0607a5",
-      "bundleSha256": "94d96f53ad31245831cb6fb07f05563e216ca3a2ea8da5ce794c62bf838be68a"
+      "htmlSha256": "45b9bf606ceee58582c1bc9004ace8b3667fb5b5ac525a3811aa3748faa79f5a",
+      "bundleSha256": "1bb84bc617a3d7a34109304d6a5f02460df799f199c2c3a4a71ba093caf32fcb"
     },
     {
       "id": "illness-overview",
@@ -3115,8 +3115,8 @@
       "desktop": "images/guide/illness-overview-desktop.png",
       "mobile": "images/guide/illness-overview-mobile.png",
       "imageSha256": {
-        "desktop": "317a51e85f12aae50a4da78b4b2ac62f3b6dbf664c42c810bf8da289db2ecc0b",
-        "mobile": "e4499597181de2b8806ca715b6d2e7ea74742c7e1533e33e3577ee1609254d88"
+        "desktop": "cec39b76ef42cda3a174328c406472b6ccc6c8b1b29a0169962f042fdf7e21c6",
+        "mobile": "6656a5efaa923410d2dba727f82b988cdd7045a9e7bf5f3c007361696dccab97"
       },
       "captureMetadata": {
         "desktop": {
@@ -3128,7 +3128,7 @@
           },
           "devicePixelRatio": 1,
           "captureMethod": "Headless Chromium viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Bill selected, at the worst of a cold.",
-          "sourceImageSha256": "5597fee449cad3a60c2bcc7cc2a8c6965e60ae3973f958f80fbc8594eb27c3c9"
+          "sourceImageSha256": "4304b3ca9d31c4697c5403345890cc6500bf7be0cda336c6d8bf32c356155d36"
         },
         "mobile": {
           "width": 390,
@@ -3139,11 +3139,11 @@
           },
           "devicePixelRatio": 1,
           "captureMethod": "Headless Chromium touch-device viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Bill selected, at the worst of a cold.",
-          "sourceImageSha256": "6aae380e15335d2d78dbc61de7ade206cd5d93e01e9be90bc258c9ad8209ab6e"
+          "sourceImageSha256": "e84ae185dc723c7439e1b688ee0883dfaaaf7ecd6c4de3017a59459585c83a14"
         }
       },
-      "htmlSha256": "8c87d4cb0a198dbbf2fa8d7cc928bf9aa06a198532d638325eba630cba0607a5",
-      "bundleSha256": "94d96f53ad31245831cb6fb07f05563e216ca3a2ea8da5ce794c62bf838be68a"
+      "htmlSha256": "45b9bf606ceee58582c1bc9004ace8b3667fb5b5ac525a3811aa3748faa79f5a",
+      "bundleSha256": "1bb84bc617a3d7a34109304d6a5f02460df799f199c2c3a4a71ba093caf32fcb"
     },
     {
       "id": "illness-options",
@@ -3154,8 +3154,8 @@
       "desktop": "images/guide/illness-options-desktop.png",
       "mobile": "images/guide/illness-options-mobile.png",
       "imageSha256": {
-        "desktop": "ae87b796471130212a3c6379db04a49530a6b1c27552aed9293df3daf3efe809",
-        "mobile": "a27a166c5638124c1e9446e20be3028722f92cfda824d610e923763a0094fc1d"
+        "desktop": "dccf71bdb8f6a2030981acd88fcc187b1e71df8020ce09b81156703b0ebfa268",
+        "mobile": "07056c2b9ff2914175bea536e533df4b9409d7d06749714ab08a35bd691e1cd4"
       },
       "captureMetadata": {
         "desktop": {
@@ -3167,7 +3167,7 @@
           },
           "devicePixelRatio": 1,
           "captureMethod": "Headless Chromium viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Options open in a new game.",
-          "sourceImageSha256": "3b74484ea8ec5411a2d3f73b3fa1eb6877c1913737d83bd8b10236c458f12657"
+          "sourceImageSha256": "186c7dbaaa97b14395fe983819271ec138ef500ec7d58de68700e41362cbc002"
         },
         "mobile": {
           "width": 250,
@@ -3178,11 +3178,11 @@
           },
           "devicePixelRatio": 1,
           "captureMethod": "Headless Chromium touch-device viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Options open in a new game.",
-          "sourceImageSha256": "a6ac3cc94f2cbed5ac72b11bd7bf6c7edcac5a8a5d960bc26486b82164b90f74"
+          "sourceImageSha256": "e0eeb285ae5feee2e7ccb1a2249ea319da1019af1d0078e52244f38ae3f71364"
         }
       },
-      "htmlSha256": "8c87d4cb0a198dbbf2fa8d7cc928bf9aa06a198532d638325eba630cba0607a5",
-      "bundleSha256": "94d96f53ad31245831cb6fb07f05563e216ca3a2ea8da5ce794c62bf838be68a"
+      "htmlSha256": "45b9bf606ceee58582c1bc9004ace8b3667fb5b5ac525a3811aa3748faa79f5a",
+      "bundleSha256": "1bb84bc617a3d7a34109304d6a5f02460df799f199c2c3a4a71ba093caf32fcb"
     },
     {
       "id": "illness-log",
@@ -3193,8 +3193,8 @@
       "desktop": "images/guide/illness-log-desktop.png",
       "mobile": "images/guide/illness-log-mobile.png",
       "imageSha256": {
-        "desktop": "e183e12880ae28e05167397b9f24082998a514baba366955d3598d3dd68698a2",
-        "mobile": "c5d32f2e806ea20111d680b170cd09ecc093561517b20742f11b45219cef5813"
+        "desktop": "c156e1e2ae04385ce32c7070ad365e65c7f670960c47bbcb3fe5428c1e0f46f6",
+        "mobile": "31c9675ae61a834255925a3b105b52b260a29f86a42fd833d8625ab04b6d5af4"
       },
       "captureMetadata": {
         "desktop": {
@@ -3206,7 +3206,7 @@
           },
           "devicePixelRatio": 1,
           "captureMethod": "Headless Chromium viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Social filter on and Only Bill ticked. Bill caught a cold, it ran its three days and ended on its own.",
-          "sourceImageSha256": "364e42001f4e1d61386957ed25685f9b3c192d73c3e6f101817e1fb31890a631"
+          "sourceImageSha256": "2197fe4097b6c10cda7ec882338f6492d5bc1639d5d58111aefb6c8f207c671d"
         },
         "mobile": {
           "width": 390,
@@ -3217,11 +3217,11 @@
           },
           "devicePixelRatio": 1,
           "captureMethod": "Headless Chromium touch-device viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Social filter on and Only Bill ticked. Bill caught a cold, it ran its three days and ended on its own.",
-          "sourceImageSha256": "c00dc8280b21ef8143c121a413c038addc0d8a2e311e8f3e124beb7d155e4224"
+          "sourceImageSha256": "a00f45b2b0a106870a34484fa552efcf6d774f98e61e2065293efea06a990663"
         }
       },
-      "htmlSha256": "8c87d4cb0a198dbbf2fa8d7cc928bf9aa06a198532d638325eba630cba0607a5",
-      "bundleSha256": "94d96f53ad31245831cb6fb07f05563e216ca3a2ea8da5ce794c62bf838be68a"
+      "htmlSha256": "45b9bf606ceee58582c1bc9004ace8b3667fb5b5ac525a3811aa3748faa79f5a",
+      "bundleSha256": "1bb84bc617a3d7a34109304d6a5f02460df799f199c2c3a4a71ba093caf32fcb"
     },
     {
       "id": "illness-no-selection",
@@ -3232,8 +3232,8 @@
       "desktop": "images/guide/illness-no-selection-desktop.png",
       "mobile": "images/guide/illness-no-selection-mobile.png",
       "imageSha256": {
-        "desktop": "2fad9eeb4bff94fd0c5633784ceb035a83ecd87af3cc73e9d6a693ba1069d53a",
-        "mobile": "4e90f307199e09aec735f37a6978c06c65d5237d204acfb33c9f967559ffe463"
+        "desktop": "c9998c586a0dd744e185ab743b697f128435661bc59c8b0d3a05e658b6337cec",
+        "mobile": "e3e6df493aaaef70f9742027c08084673a93d80f3d7e088ac7e22be132570501"
       },
       "captureMetadata": {
         "desktop": {
@@ -3245,7 +3245,7 @@
           },
           "devicePixelRatio": 1,
           "captureMethod": "Headless Chromium viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Selection cleared with the dock expanded.",
-          "sourceImageSha256": "65ed6b280252e2f56411708b3e0e888efc0c9d7fe4fb146afe870924fc4469cf"
+          "sourceImageSha256": "1eed84752cc57842145982b769468b9e70acae8f0cd89bfc63c49dc6e76fb2a9"
         },
         "mobile": {
           "width": 390,
@@ -3256,11 +3256,11 @@
           },
           "devicePixelRatio": 1,
           "captureMethod": "Headless Chromium touch-device viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Selection cleared with the dock expanded.",
-          "sourceImageSha256": "e3d1a9bd5ab4bc0c7703d3fd3b5cd38f58dc4d393e34b1c1cbd6a5e922189296"
+          "sourceImageSha256": "29593e868c769f285c4ba47393d66cdd0a20f3a387aaf674d54c1d0bf17798bd"
         }
       },
-      "htmlSha256": "8c87d4cb0a198dbbf2fa8d7cc928bf9aa06a198532d638325eba630cba0607a5",
-      "bundleSha256": "94d96f53ad31245831cb6fb07f05563e216ca3a2ea8da5ce794c62bf838be68a"
+      "htmlSha256": "45b9bf606ceee58582c1bc9004ace8b3667fb5b5ac525a3811aa3748faa79f5a",
+      "bundleSha256": "1bb84bc617a3d7a34109304d6a5f02460df799f199c2c3a4a71ba093caf32fcb"
     },
     {
       "id": "illness-personality",
@@ -3271,8 +3271,8 @@
       "desktop": "images/guide/illness-personality-desktop.png",
       "mobile": "images/guide/illness-personality-mobile.png",
       "imageSha256": {
-        "desktop": "02d93297250bb6c7c522681699c26882c39e8d817f220173c21c6269cbcd7711",
-        "mobile": "874cc6c169c04bdde609794b50ffd53a34f51709ae655aedc4f94374f59d2375"
+        "desktop": "b6c1085026d129b761cced015e7ebd963abe13275c752f0f72d399964c6cc675",
+        "mobile": "5aa7016b81a94c5bc81b6beec694eccb838d32f8a0480bd17bbf64d6d2017728"
       },
       "captureMetadata": {
         "desktop": {
@@ -3284,7 +3284,7 @@
           },
           "devicePixelRatio": 1,
           "captureMethod": "Headless Chromium viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Tim selected with the disclosure open.",
-          "sourceImageSha256": "cb30646fa6f6feb89ea5e19e6dc223edac13dac2f20af8cce746a3b4718d870d"
+          "sourceImageSha256": "95a377d2aaaea3953483318628a1c6fe71271abb54bade51bf2aedd07eb7c204"
         },
         "mobile": {
           "width": 390,
@@ -3295,11 +3295,11 @@
           },
           "devicePixelRatio": 1,
           "captureMethod": "Headless Chromium touch-device viewport screenshot of a scratch build of this branch, cropped to the relevant controls. Tim selected with the disclosure open.",
-          "sourceImageSha256": "3ba1fa0f1ed53db7932a4c91f195b59c8fdf45a07bbd990a15049c42680b6d92"
+          "sourceImageSha256": "f482eb5baee5720f22224a618a49c398b7195aaf53a0a06b18b8b0f09cc1a293"
         }
       },
-      "htmlSha256": "8c87d4cb0a198dbbf2fa8d7cc928bf9aa06a198532d638325eba630cba0607a5",
-      "bundleSha256": "94d96f53ad31245831cb6fb07f05563e216ca3a2ea8da5ce794c62bf838be68a"
+      "htmlSha256": "45b9bf606ceee58582c1bc9004ace8b3667fb5b5ac525a3811aa3748faa79f5a",
+      "bundleSha256": "1bb84bc617a3d7a34109304d6a5f02460df799f199c2c3a4a71ba093caf32fcb"
     }
   ],
   "uiSections": {
