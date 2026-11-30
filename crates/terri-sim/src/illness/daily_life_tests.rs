@@ -96,20 +96,17 @@ fn appeal_only() -> IllnessKind {
     flu
 }
 
-/// A room with some of an exercise bike (0), a two-by-two pool (1) and a
-/// television (2), each offering the same fun for the same time, and one
-/// housemate who wants fun, ill at the peak or well. `seed` reseeds the
-/// world's generator. The pool is two tiles square so its ladder tile, west
-/// of its second row, is beside it. Returns the objects placed, in the
-/// order of `placed`.
-fn leisure(ill: bool, seed: u64, placed: &[usize]) -> (Sim, Entity, Vec<Entity>) {
+/// The pack of the leisure room: an exercise bike (0), a two-by-two pool
+/// (1) and a television (2), each offering the same fun for the same time,
+/// and `kind`. The pool is two tiles square so its ladder tile, west of its
+/// second row, is beside it. Build it once per test: each call leaks a pack.
+fn room_pack(kind: IllnessKind) -> &'static ContentPack {
     let offer = |id: &str, tag: Option<&str>| {
         let mut act = interaction(id, &[(NeedId::Fun, 40.0)], 30);
         act.tags = tag.map(|tag| vec![tag.to_string()]).unwrap_or_default();
         act
     };
-    let kind = appeal_only();
-    let pack = pack_of(
+    pack_of(
         vec![
             object_offering("bike", vec![offer("bike", Some("exercise"))]),
             test_content::object_sized(
@@ -119,8 +116,21 @@ fn leisure(ill: bool, seed: u64, placed: &[usize]) -> (Sim, Entity, Vec<Entity>)
             ),
             object_offering("tv", vec![offer("tv", None)]),
         ],
-        kind.clone(),
-    );
+        kind,
+    )
+}
+
+/// The leisure room on `pack` with the objects named in `placed`, and one
+/// housemate who wants fun, ill at the peak of the pack's kind or well.
+/// `seed` reseeds the world's generator. Returns the objects placed, in the
+/// order of `placed`.
+fn leisure(
+    pack: &'static ContentPack,
+    ill: bool,
+    seed: u64,
+    placed: &[usize],
+) -> (Sim, Entity, Vec<Entity>) {
+    let code = pack.illness.kinds[0].code;
     let mut sim = test_content::sim_with(12, 6, pack);
     sim.world_mut().insert_resource(SimRng::from_seed(seed));
     let at = [(5.0, 1.0), (5.0, 3.0), (9.0, 5.0)];
@@ -136,7 +146,7 @@ fn leisure(ill: bool, seed: u64, placed: &[usize]) -> (Sim, Entity, Vec<Entity>)
     needs.set(NeedId::Fun, 30.0);
     sim.world_mut().entity_mut(person).insert(needs);
     if ill {
-        ill_at_peak(&mut sim, person, kind.code);
+        ill_at_peak(&mut sim, person, code);
     }
     sim.world_mut().resource_mut::<SimClock>().tick = 5 * DAY + 10 * 60;
     (sim, person, objects)
@@ -172,10 +182,11 @@ fn decision(sim: &Sim, person: Entity, objects: &[Entity]) -> (Vec<f32>, Option<
 
 #[test]
 fn the_activity_multiplier_scales_the_score_at_the_scoring_site() {
-    let (mut well, person, objects) = leisure(false, 7, &[0, 1, 2]);
+    let pack = room_pack(appeal_only());
+    let (mut well, person, objects) = leisure(pack, false, 7, &[0, 1, 2]);
     well.tick();
     let (well_utility, _) = decision(&well, person, &objects);
-    let (mut ill, person, objects) = leisure(true, 7, &[0, 1, 2]);
+    let (mut ill, person, objects) = leisure(pack, true, 7, &[0, 1, 2]);
     ill.tick();
     let (ill_utility, _) = decision(&ill, person, &objects);
     let kind = appeal_only();
@@ -205,11 +216,12 @@ fn the_activity_multiplier_scales_the_score_at_the_scoring_site() {
 fn an_ill_housemate_exercises_and_swims_less() {
     const RUNS: u64 = 2_000;
     let n = RUNS as f64;
+    let pack = room_pack(appeal_only());
     for (activity, name) in [(0, "exercise"), (1, "swimming")] {
         let mut counts = [0u32; 2];
         for (world, ill) in [false, true].into_iter().enumerate() {
             for seed in 0..RUNS {
-                let (mut sim, person, objects) = leisure(ill, 1_000 + seed, &[activity, 2]);
+                let (mut sim, person, objects) = leisure(pack, ill, 1_000 + seed, &[activity, 2]);
                 sim.tick();
                 if decision(&sim, person, &objects).1 == Some(0) {
                     counts[world] += 1;
@@ -228,7 +240,7 @@ fn an_ill_housemate_exercises_and_swims_less() {
 
 #[test]
 fn an_order_to_exercise_still_runs_while_ill() {
-    let (mut sim, person, objects) = leisure(true, 7, &[0, 1, 2]);
+    let (mut sim, person, objects) = leisure(room_pack(appeal_only()), true, 7, &[0, 1, 2]);
     sim.world_mut()
         .resource_mut::<CommandQueue>()
         .push(SimCommand::UseObject {
@@ -250,4 +262,30 @@ fn an_order_to_exercise_still_runs_while_ill() {
         }
     }
     assert!(served, "the ordered bike ride started");
+}
+
+/// Task 5's wiring at the scoring site: an illness that only slows walking
+/// lowers the utility `select_action` records for a television four tiles
+/// away, because the travel term reads the ill housemate's pace. Passing the
+/// well pace there would leave the two equal.
+#[test]
+fn select_action_scores_travel_at_the_ill_pace() {
+    let mut slow = ill_flu();
+    slow.need_decay = [1.0; terri_core::NEED_COUNT];
+    slow.sleep_length = 1.0;
+    slow.activity_multipliers.clear();
+    assert!(slow.extra_walk_ticks > 0);
+    let pack = room_pack(slow);
+    let (mut well, person, objects) = leisure(pack, false, 7, &[2]);
+    well.tick();
+    let (well_utility, _) = decision(&well, person, &objects);
+    let (mut ill, person, objects) = leisure(pack, true, 7, &[2]);
+    ill.tick();
+    let (ill_utility, _) = decision(&ill, person, &objects);
+    assert!(
+        ill_utility[0] < well_utility[0],
+        "ill {} against well {}",
+        ill_utility[0],
+        well_utility[0]
+    );
 }
