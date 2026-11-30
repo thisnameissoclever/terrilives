@@ -278,51 +278,41 @@
 /* The shipped bar before the critical status gives way to the bars below. */
 #sim-dock #dock-critical:not(:empty)::before { content: none; margin: 0; }
 
-/* Household panel, the status line on a desktop: a wrapping row. The
-   activity is the first item and ends in its shipped ellipsis (its tooltip
-   has the full text) when it fills the row, and the statuses then follow on
-   the next row; a short activity leaves room for them beside it. Each status
-   is an item that keeps its own words together until it is wider than the
-   row, and then wraps between words. A status draws its "|" in the 12-pixel
-   gap before it, and the row clips what lies left of its own edge, so a
-   status that starts a row has no bar. The clip keeps 4 pixels so the
-   activity's focus ring shows. */
-@media (min-width: 601px) and (min-height: 481px) {
-  #sim-dock .dock-activity-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; overflow-x: clip; overflow-clip-margin: 4px; }
-  #sim-dock #dock-activity { flex: 0 1 auto; min-width: 0; max-width: 100%; }
-  #sim-dock #dock-illness, #sim-dock #dock-danger, #sim-dock #dock-critical { position: relative; flex: 0 1 auto; min-width: min-content; }
-  #sim-dock #dock-illness::before, #sim-dock #dock-danger::before, #sim-dock #dock-critical:not(:empty)::before {
-    content: '|';
-    content: '|' / '';
-    position: absolute;
-    left: -7px;
-    color: var(--hud-muted);
-  }
+/* Household panel, the status line: a wrapping row, the same on a desktop and
+   a phone. The activity is the first item. On a desktop it ends in its
+   shipped ellipsis (its tooltip has the full text) when it fills the row; on
+   a phone it wraps its words and shows whole. The statuses then follow on the
+   next row; a short activity leaves room for them beside it. Each status is
+   an item that keeps its own words together until it is wider than the row,
+   and then wraps between words. A status draws its "|" in the 12-pixel gap
+   before it, so the bar always has a space on each side and belongs to the
+   status after it, and the row clips what lies left of its own edge, so a
+   status that starts a row has no bar and a bar never ends a line. Its
+   second declaration gives the bar an empty alternative text, so a screen
+   reader skips it. The clip keeps 4 pixels so the activity's focus ring
+   shows. */
+#sim-dock .dock-activity-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; overflow-x: clip; overflow-clip-margin: 4px; }
+#sim-dock #dock-activity { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+#sim-dock #dock-illness, #sim-dock #dock-danger, #sim-dock #dock-critical { position: relative; flex: 0 1 auto; min-width: min-content; }
+#sim-dock #dock-illness::before, #sim-dock #dock-danger::before, #sim-dock #dock-critical:not(:empty)::before {
+  content: '|';
+  content: '|' / '';
+  position: absolute;
+  left: -7px;
+  color: var(--hud-muted);
 }
 
-/* Household panel, the status line on a phone: a run of text that wraps
-   between words. The name and the line share a row while they fit; when they
-   do not, the whole line moves to its own row under the name, at the panel's
-   full width (a wrapping row, not a grid, so the move needs no measuring).
-   The activity is an inline box that wraps its words, so a long activity
-   shows whole, and the statuses follow it on the same line when it is short
-   and on the next line when it fills the width. It stays a button, but a
-   phone never clips it, so it has no tooltip and the tooltip code keeps it
-   out of the tab order. Each "|" ends the text before it, after a no-break space, so
-   it never starts a line, and its second declaration gives it an empty
-   alternative text, so a screen reader skips it. */
+/* Household panel, the status line on a phone. The name and the line share a
+   row while they fit; when they do not, the whole line moves to its own row
+   under the name, at the panel's full width (a wrapping row, not a grid, so
+   the move needs no measuring). The activity wraps its words instead of
+   ending in an ellipsis. It stays a button, but a phone never clips it, so it
+   has no tooltip and the tooltip code keeps it out of the tab order. */
 @media (max-width: 600px), (max-height: 480px) {
   #sim-dock #sim-identity { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
   #sim-dock #needs-caption { flex: 0 1 auto; min-width: 0; }
-  #sim-dock .dock-activity-line { display: block; flex: 1 1 auto; }
-  #sim-dock #dock-activity { display: inline-block; max-width: 100%; vertical-align: baseline; white-space: normal; overflow: visible; overflow-wrap: normal; }
-  #sim-dock #dock-activity:is(:has(~ #dock-illness:not([hidden])), :has(~ #dock-danger:not([hidden])), :has(~ #dock-critical:not(:empty)))::after,
-  #sim-dock #dock-illness:not([hidden]):is(:has(~ #dock-danger:not([hidden])), :has(~ #dock-critical:not(:empty)))::after,
-  #sim-dock #dock-danger:not([hidden]):has(~ #dock-critical:not(:empty))::after {
-    content: '\a0| ';
-    content: '\a0| ' / '';
-    color: var(--hud-muted);
-  }
+  #sim-dock .dock-activity-line { flex: 1 1 auto; }
+  #sim-dock #dock-activity { white-space: normal; overflow: visible; overflow-wrap: normal; }
 }
 
 /* Household panel: while the selected housemate is ill, an illness status

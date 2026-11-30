@@ -492,16 +492,24 @@ describe('the page', () => {
     expect(css).toContain('bottom: calc(100% + 13px);');
   });
 
-  it('lays the statuses out so none shrinks into a narrow column and no bar starts a line', () => {
-    // Desktop: a wrapping row whose items keep their words together, with each bar drawn in the gap and clipped at the row's edge.
-    expect(css).toMatch(/#sim-dock \.dock-activity-line \{ display: flex; flex-wrap: wrap;[^}]*overflow-x: clip;/);
+  it('lays the statuses out so none shrinks into a narrow column and no bar starts or ends a line', () => {
+    // One wrapping row for desktop and phone: items keep their words together, and each bar is drawn in the gap before its status and clipped at the row's edge.
+    expect(css).toMatch(/\n#sim-dock \.dock-activity-line \{ display: flex; flex-wrap: wrap;[^}]*column-gap: 12px;[^}]*overflow-x: clip;/);
     expect(css).toMatch(/#sim-dock #dock-critical \{ position: relative; flex: 0 1 auto; min-width: min-content; \}/);
     expect(css).toMatch(/#dock-critical:not\(:empty\)::before \{\s*content: '\|';\s*content: '\|' \/ '';\s*position: absolute;\s*left: -7px;/);
-    // Phone: one inline run; the activity is plain text in it and each bar ends the text before it.
-    expect(css).toMatch(/#sim-dock \.dock-activity-line \{ display: block; flex: 1 1 auto; \}/);
-    expect(css).toMatch(/#sim-dock #dock-activity \{ display: inline-block; max-width: 100%;/);
+    // The row is not confined to a desktop media query.
+    const code = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const row = code.indexOf('#sim-dock .dock-activity-line { display: flex; flex-wrap: wrap;');
+    expect(row).toBeGreaterThanOrEqual(0);
+    const before = code.slice(0, row);
+    expect(before.split('{').length - before.split('}').length, 'the row is at the top level').toBe(0);
+    // Phone: only the activity's wrapping and the line's share of the row differ.
+    expect(css).toMatch(/@media \(max-width: 600px\), \(max-height: 480px\) \{[^@]*#sim-dock \.dock-activity-line \{ flex: 1 1 auto; \}/);
+    expect(css).toMatch(/#sim-dock #dock-activity \{ white-space: normal; overflow: visible; overflow-wrap: normal; \}/);
+    // No bar is drawn at the end of the text before it, where a wrap would strand it or the button would swallow its space.
+    expect(css).not.toContain("content: '" + '\\' + "a0| '");
+    expect(css).not.toMatch(/#dock-activity[^{]*::after/);
     expect(css).not.toContain('display: contents');
-    expect(css).toContain("content: '"+'\\'+"a0| ';");
     expect(css).not.toContain('text-indent: -');
   });
 
