@@ -121,11 +121,22 @@ fn set_common_illness_enabled_is_queue_acceptance_only() {
 }
 
 /// The cross-target golden for illness ([L13]): the shipped household with
-/// a seven-day flu started through the admin panel at tick 0, then 28 game
-/// days, in which the origin roll also starts at least one illness.
-/// `web/tests/illness-wasm.test.ts` runs the same scenario through the
-/// release wasm and holds the same constant.
-const ILLNESS_REPLAY_GOLDEN: u64 = 3_325_737_841_328_781_816;
+/// a seven-day flu started on its second housemate through the admin panel
+/// at tick 0, then 28 game days, in which the origin roll also starts at
+/// least one illness. `web/tests/illness-wasm.test.ts` runs the same
+/// scenario through the release wasm and holds the same constant.
+///
+/// Why the second housemate: the roll draws from the world digest, so any
+/// change to behaviour reshuffles it. After illness slice 2 the flu on the
+/// first housemate rolled nothing until day 73. A deterministic search over
+/// the housemate, the flu's length and a lead of whole days before the start
+/// found that the same seven-day flu on the second housemate rolls a cold for
+/// the third six days and 23 hours in, early enough for the window to hold
+/// the rolled cold's whole course.
+/// When a later change loses the onset again, repeat that search: replay each
+/// variant from a fresh shipped household, stop at the first onset or day 28,
+/// and prefer the variant closest to this one with an onset by about day 21.
+const ILLNESS_REPLAY_GOLDEN: u64 = 10_481_151_426_694_565_816;
 
 #[test]
 fn shipped_household_illness_replay_matches_its_golden_vector() {
@@ -133,7 +144,7 @@ fn shipped_household_illness_replay_matches_its_golden_vector() {
     let (people, _) = housemates_and_furniture(&handle);
     assert_eq!(handle.admin_begin(), 0);
     let start = AdminEdit::StartIllness {
-        sim: handle.sim_id_of(people[0]),
+        sim: handle.sim_id_of(people[1]),
         kind: FLU,
         length_days: 7,
         elapsed_minutes: 0,

@@ -15,7 +15,7 @@ const FLU = 2;
  * `shipped_household_illness_replay_matches_its_golden_vector` in
  * crates/terri-wasm/src/illness_boundary_tests.rs.
  */
-const ILLNESS_REPLAY_GOLDEN = 3325737841328781816n;
+const ILLNESS_REPLAY_GOLDEN = 10481151426694565816n;
 
 let memory: WebAssembly.Memory;
 beforeAll(async () => {
@@ -28,13 +28,25 @@ function withGame<T>(body: (sim: SimBridge) => T): T {
   try { return body(new SimBridge(handle, memory)); } finally { handle.free(); }
 }
 
+/**
+ * The `nth` living housemate in entity index order, as the native tests list
+ * them, with its `SimId` and entity index.
+ */
+function housemate(sim: SimBridge, nth: number): { sim: number; index: number } {
+  const people = Array.from(sim.ids())
+    .sort((a, b) => a - b)
+    .flatMap(index => {
+      const id = sim.simIdOf(index);
+      return id === null ? [] : [{ sim: id, index }];
+    });
+  const person = people[nth];
+  if (person === undefined) throw new Error(`the shipped lot has a housemate ${nth}`);
+  return person;
+}
+
 /** The first living housemate's `SimId` and entity index. */
 function firstHousemate(sim: SimBridge): { sim: number; index: number } {
-  for (const index of Array.from(sim.ids())) {
-    const id = sim.simIdOf(index);
-    if (id !== null) return { sim: id, index };
-  }
-  throw new Error('the shipped lot has a housemate');
+  return housemate(sim, 0);
 }
 
 /** Gives the housemate a seven-day flu `elapsed` minutes into its course; a start replaces a current illness. */
@@ -74,11 +86,19 @@ describe('illness through the released wasm', () => {
 
   it('replays a flu and a rolled illness over 28 days to the native golden hash', () => {
     withGame(sim => {
-      const person = firstHousemate(sim);
+      // The second housemate, for the reason the native golden's comment gives.
+      const person = housemate(sim, 1);
       expect(sim.adminBegin()).toBe('ok');
       startFlu(sim, person, 0, 1);
       sim.adminEnd();
-      for (let minute = 0; minute < 28 * sim.dayTicks(); minute += 1) sim.tick();
+      // The roll starts an illness for someone the panel did not touch.
+      const others = [0, 2].map(nth => housemate(sim, nth).index);
+      let rolled = false;
+      for (let minute = 0; minute < 28 * sim.dayTicks(); minute += 1) {
+        sim.tick();
+        rolled ||= others.some(index => sim.illnessOf(index) !== null);
+      }
+      expect(rolled).toBe(true);
       expect(sim.worldHash()).toBe(ILLNESS_REPLAY_GOLDEN);
     });
   }, 180_000);
