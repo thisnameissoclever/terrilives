@@ -761,6 +761,7 @@ pub(crate) fn substitute(
                         pack,
                         &needs,
                         &personality,
+                        &crate::illness::effects::of_entity(world, actor).need,
                         instinct,
                         &benefits,
                         a.duration_ticks,

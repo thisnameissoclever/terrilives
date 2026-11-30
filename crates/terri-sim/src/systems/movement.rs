@@ -97,11 +97,12 @@ fn draw_voice_pair(clip_count: usize, rng: &mut SimRng) -> Option<ConversationVo
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 pub fn follow_path(
     mut commands: Commands,
-    (content, talks, queues, chores): (
+    (content, talks, queues, chores, illnesses): (
         Res<Content>,
         Query<&Socialising>,
         Query<&terri_core::IntentQueue>,
         Query<&terri_core::chores::ChoreWork>,
+        Option<Res<crate::illness::Illnesses>>,
     ),
     grid: Res<TileGrid>,
     mut rng: ResMut<SimRng>,
@@ -365,6 +366,15 @@ pub fn follow_path(
                 // stream is the same as it was, and its result is used only
                 // for every other action and for a fill that cannot be
                 // computed (a person whose net rate is not positive).
+                // An ill person's drain is read from their course for each
+                // minute of the use, from this arrival minute on (illness
+                // slice 2).
+                let course = match (illnesses.as_deref(), identities.get(entity)) {
+                    (Some(illnesses), Ok(id)) => {
+                        crate::illness::effects::drain_course(content.0, illnesses, *id)
+                    }
+                    _ => crate::illness::effects::DrainScale::Fixed(crate::illness::effects::WELL),
+                };
                 let remaining_ticks = needs
                     .and_then(|needs| {
                         crate::need_interactions::fill::fill_ticks(
@@ -373,6 +383,8 @@ pub fn follow_path(
                             needs,
                             personality,
                             fumble.unwrap_or(1.0),
+                            &course,
+                            clock.tick,
                         )
                     })
                     .unwrap_or(remaining_ticks);

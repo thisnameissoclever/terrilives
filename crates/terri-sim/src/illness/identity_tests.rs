@@ -4,6 +4,7 @@
 //! call's arguments (a scale passed as `WELL`, a pace of 4) but never a
 //! constant. See `docs/superpowers/plans/2026-11-30-illness-slice-2.md`,
 //! Task 1.
+use crate::illness::effects::{DrainScale, WELL};
 use crate::systems::critical_choices::{after_decay, predict_phases, travel_ticks, Phase};
 use crate::test_content;
 use crate::Sim;
@@ -179,7 +180,13 @@ fn forecasts_of_a_well_housemate_return_the_same_bits() {
     let personality = uneven();
     let needs = Needs::all_at(60.0);
     let mut bits = Vec::new();
-    bits.extend(needs_bits(&after_decay(pack, &needs, &personality, 37)));
+    bits.extend(needs_bits(&after_decay(
+        pack,
+        &needs,
+        &personality,
+        &WELL,
+        37,
+    )));
     let shower = pack.object(pack.find("shower").expect("shipped shower"));
     let action = &shower.interactions[0];
     let mut effects = [0.0; terri_core::NEED_COUNT];
@@ -190,6 +197,7 @@ fn forecasts_of_a_well_housemate_return_the_same_bits() {
             pack,
             &needs,
             &personality,
+            &WELL,
             &[
                 Phase::Decay(23),
                 Phase::Active {
@@ -212,6 +220,7 @@ fn forecasts_of_a_well_housemate_return_the_same_bits() {
             pack,
             &low,
             &personality,
+            &WELL,
             128,
             &[(NeedId::Hunger.index() as u8, 30.0)],
             25,
@@ -225,8 +234,15 @@ fn forecasts_of_a_well_housemate_return_the_same_bits() {
     }
     let mut dirty = Needs::all_at(80.0);
     dirty.set(NeedId::Hygiene, 20.0);
-    let fill =
-        crate::need_interactions::fill::fill_ticks(pack, action, &dirty, Some(&personality), 1.0);
+    let fill = crate::need_interactions::fill::fill_ticks(
+        pack,
+        action,
+        &dirty,
+        Some(&personality),
+        1.0,
+        &DrainScale::Fixed(WELL),
+        0,
+    );
     bits.push(fill.expect("the shower fills"));
     for distance in [0.0, 1.0, 7.3, 30.0] {
         bits.push(travel_ticks(distance));

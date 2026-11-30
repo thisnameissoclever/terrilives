@@ -63,10 +63,13 @@ pub fn need_score(
 
 /// A penalty rather than an eligibility gate. Both need urgency and elapsed deprivation matter.
 #[allow(clippy::too_many_arguments)]
+/// `scale` is the person's illness drain scale (illness slice 2), the last
+/// factor of the drain.
 pub fn survival_penalty(
     pack: &ContentPack,
     needs: &Needs,
     personality: &Personality,
+    scale: &[f32; terri_core::NEED_COUNT],
     instinct: u8,
     advertises: &[(u8, f32)],
     duration: u32,
@@ -95,7 +98,8 @@ pub fn survival_penalty(
                 tuning.asleep_decay_scale
             } else {
                 1.0
-            };
+            }
+            * scale[id.index()];
         let until_empty = if level == 0.0 {
             0.0
         } else if decay > 0.0 {
@@ -442,6 +446,7 @@ mod tests {
                 pack,
                 &needs,
                 &physical,
+                &crate::illness::effects::WELL,
                 50,
                 &adverts,
                 duration,
@@ -463,6 +468,7 @@ mod tests {
                 pack,
                 &needs,
                 &disliked,
+                &crate::illness::effects::WELL,
                 50,
                 &adverts,
                 30,
@@ -503,6 +509,7 @@ mod tests {
                 pack,
                 &needs,
                 &personality,
+                &crate::illness::effects::WELL,
                 instinct,
                 &[(NeedId::Energy.index() as u8, 60.0)],
                 180,
@@ -552,6 +559,7 @@ mod tests {
                 pack,
                 &needs,
                 &personality,
+                &crate::illness::effects::WELL,
                 50,
                 &[],
                 180,

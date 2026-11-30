@@ -293,6 +293,7 @@ fn enumerate_plans(
                 pack,
                 &needs,
                 &personality,
+                &crate::illness::effects::of_entity(world, person).need,
                 instinct,
                 &act.advertises,
                 activity_ticks,
@@ -353,6 +354,7 @@ fn enumerate_plans(
                 pack,
                 &needs,
                 &personality,
+                &crate::illness::effects::of_entity(world, person).need,
                 &[
                     crate::systems::critical_choices::Phase::Decay(
                         crate::systems::critical_choices::travel_ticks(

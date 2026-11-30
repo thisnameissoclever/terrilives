@@ -101,6 +101,16 @@ fn ill_with<'a>(
     Some((pack.illness.kind(illness.kind)?, illness))
 }
 
+/// A well housemate's values: exact ones and the tuned pace.
+pub(crate) fn well(pack: &ContentPack) -> IllnessEffects<'_> {
+    IllnessEffects {
+        need: WELL,
+        sleep: 1.0,
+        walk_ticks_per_tile: pack.tuning.walk_ticks_per_tile,
+        kind: None,
+    }
+}
+
 /// What `sim`'s illness, if any, changes in minute `now`.
 pub(crate) fn effects<'a>(
     pack: &'a ContentPack,
@@ -110,12 +120,7 @@ pub(crate) fn effects<'a>(
 ) -> IllnessEffects<'a> {
     let walk = pack.tuning.walk_ticks_per_tile;
     let Some((kind, illness)) = ill_with(pack, illnesses, sim) else {
-        return IllnessEffects {
-            need: WELL,
-            sleep: 1.0,
-            walk_ticks_per_tile: walk,
-            kind: None,
-        };
+        return well(pack);
     };
     let level = severity(kind, &illness, now, pack.tuning.day_ticks);
     IllnessEffects {
@@ -124,6 +129,21 @@ pub(crate) fn effects<'a>(
         // `f32::round` is exact, so the pace is the same on every target.
         walk_ticks_per_tile: walk + (level * kind.extra_walk_ticks as f32).round() as u32,
         kind: Some((kind, level)),
+    }
+}
+
+/// [`effects`] for the person at `actor` in the world's current minute: a
+/// well housemate's values when the world has no illnesses or the person
+/// has no `SimId`.
+pub(crate) fn of_entity(
+    world: &bevy_ecs::world::World,
+    actor: bevy_ecs::entity::Entity,
+) -> IllnessEffects<'_> {
+    let pack = world.resource::<crate::Content>().0;
+    let now = world.resource::<terri_core::SimClock>().tick;
+    match (world.get_resource::<Illnesses>(), world.get::<SimId>(actor)) {
+        (Some(illnesses), Some(sim)) => effects(pack, illnesses, *sim, now),
+        _ => well(pack),
     }
 }
 

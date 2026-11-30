@@ -1,4 +1,5 @@
 use super::NeedOutcome;
+use crate::illness::effects::NeedScale;
 use crate::need_interactions::physical::Effects;
 use terri_core::{NeedId, Needs, Personality};
 use terri_data::{CompiledInteraction, ContentPack};
@@ -19,18 +20,23 @@ pub(crate) fn travel_ticks(distance: f32) -> u32 {
 }
 
 /// The needs a person has after `ticks` of drain and no delivery: what they
-/// arrive at a fixture with after traveling to it.
+/// arrive at a fixture with after traveling to it. `scale` is their illness
+/// drain scale in the minute of the forecast, the last factor.
 pub(crate) fn after_decay(
     pack: &ContentPack,
     needs: &Needs,
     personality: &Personality,
+    scale: &NeedScale,
     ticks: u32,
 ) -> Needs {
     let mut values = *needs;
     for need in NeedId::ALL {
         values.drain(
             need,
-            pack.decay_per_tick[need.index()] * personality.drain[need.index()] * ticks as f32,
+            pack.decay_per_tick[need.index()]
+                * personality.drain[need.index()]
+                * ticks as f32
+                * scale[need.index()],
         );
     }
     values
@@ -45,6 +51,7 @@ pub(crate) fn object_outcome(
     pack: &ContentPack,
     needs: &Needs,
     personality: &Personality,
+    scale: &NeedScale,
     action: &CompiledInteraction,
     effects: Effects,
     travel: u32,
@@ -55,12 +62,14 @@ pub(crate) fn object_outcome(
         action,
         needs,
         personality,
+        scale,
         travel,
     );
     predict_phases(
         pack,
         needs,
         personality,
+        scale,
         &[
             Phase::Decay(travel),
             Phase::Active {
@@ -74,10 +83,12 @@ pub(crate) fn object_outcome(
 }
 
 /// Fold constant phases with the same drain-before-payment and meter bounds as play.
+/// `scale` is the person's illness drain scale in the minute of the forecast.
 pub(crate) fn predict_phases(
     pack: &ContentPack,
     needs: &Needs,
     personality: &Personality,
+    scale: &NeedScale,
     phases: &[Phase<'_>],
 ) -> NeedOutcome {
     let mut values = *needs;
@@ -86,7 +97,7 @@ pub(crate) fn predict_phases(
     for phase in phases {
         match phase {
             Phase::Decay(ticks) => {
-                values = after_decay(pack, &values, personality, *ticks);
+                values = after_decay(pack, &values, personality, scale, *ticks);
                 elapsed = elapsed.saturating_add(*ticks);
             }
             Phase::Payment(effects) => {
@@ -112,7 +123,8 @@ pub(crate) fn predict_phases(
                             pack.tuning.asleep_decay_scale
                         } else {
                             1.
-                        };
+                        }
+                        * scale[index];
                     let cap = action.and_then(|a| {
                         crate::need_interactions::restoration_ceiling(pack, a, index as u8)
                     });

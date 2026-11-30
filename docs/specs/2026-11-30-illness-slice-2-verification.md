@@ -43,3 +43,33 @@ New keys: the root `walk_ticks_per_tile` (4), `[illness] sick_day_score_share` (
 `crates/terri-sim/src/illness/effects.rs` turns a housemate's illness and the minute into need decay scales, a sleep factor, a walking pace and an activity multiplier, and gives a well housemate, or one whose kind the content no longer has, exact ones and today's pace.
 
 **Test first.** With the module stubbed to report every housemate well, keep every drawn sleep length and read a course scale of 1, `cargo test -j 2 -p terri-sim --lib illness::effects` failed 3 of 4 tests by assertion, exit 101: `effects_follow_severity_at_seven_points`, `a_drain_course_reads_the_severity_of_each_tick` and `sleep_ticks_keeps_a_well_length_and_rounds_an_ill_one`. `a_well_housemate_gets_exact_ones_and_todays_pace` passed against the stub, as it should. The real module was restored from a scratch copy, SHA-256 `0135e1a44ce278a800cdde585973c7fbb3838297c63da5c820bd95a6e80759f8` before and after. With it, the same command passed 4 tests, exit 0.
+
+## Task 4: need decay and every decay forecast
+
+`decay_needs` multiplies each need's drain by the illness scale of the minute as its last factor. `fill_ticks` plans a toilet, shower or bath use against the course, reading the scale of each minute it drains (`first_tick + k - 1` on loop tick `k`), and its guard compares delivery with the scaled drain of the first drained minute. `after_decay`, `predict_phases`, `object_outcome`, `recipe_outcome`, `planned_ticks_after` and `survival_penalty` take the scale of the minute the forecast is made. `select_action` reads it once per housemate; `privacy.rs` and `reading/planning.rs` read it through `illness::effects::of_entity`; callers with no housemate pass `WELL`.
+
+**Test first.** The five tests in `crates/terri-sim/src/illness/decay_tests.rs` were written against the new signatures, so the tree did not compile before the change (`E0061`); no assertion run of the red state was recorded. The removal checks below stand in for it: each takes one piece of the behavior out of the finished change.
+
+| Removal | Result |
+| --- | --- |
+| `decay_needs` reads `WELL` | `an_ill_housemate_decays_by_the_scaled_rate`, `a_shower_during_the_rise_ends_at_exactly_full` and `a_faster_energy_drain_brings_bedtime_forward` fail |
+| `after_decay` drops the scale | `each_forecast_includes_the_scale_of_its_minute` fails |
+| `select_action` reads a well housemate's values | no test fails (see below) |
+
+**Mutation checks** (plan Step 5), each run with `cargo test -j 2 -p terri-sim illness::decay`, each file restored by the reverse edit and its SHA-256 compared with the value before the mutation:
+
+| Mutation | Result | Restore |
+| --- | --- | --- |
+| `fill_ticks` drops the scale | the shower test and the drawn-length test fail, exit 101 | matches `cc9bebbcbfe4e921` |
+| `fill_ticks` reads the scale at `first_tick + k` | the shower test fails, exit 101 | matches `cc9bebbcbfe4e921` |
+| the guard compares with the unscaled drain | the drawn-length test fails, exit 101 | matches `cc9bebbcbfe4e921` |
+| `decay_needs` multiplies the scale in before the rate | `an_ill_housemate_decays_by_the_scaled_rate` fails, exit 101 | matches `1ffa15928d84672c` |
+
+The first runs of the second and fourth mutations passed, so the tests were strengthened before these results:
+
+1. The shower test is now on a knife edge. Hygiene starts at 20.57, the housemate's hygiene drain is 1.3, and the kind's hygiene multiplier is 8 over a 36-minute rise. The shower then fills on its last tick by less than the extra drain of reading each minute a minute late. A scan of starting levels found the window from about 20.43 to 20.70 where both a dropped scale and a late scale change the planned length; 20.57 is inside it.
+2. The plan expects the fourth mutation to fail the shower test's exact hygiene bits. It cannot: a hygiene level near 50 absorbs a difference in the last bit of a drain near 0.05 when it is subtracted. `an_ill_housemate_decays_by_the_scaled_rate` now starts each need at one and a half times its expected fall, so the subtraction is exact and the result's bits are the fall's bits, and it asserts those bits instead of a 1e-6 tolerance. That test fails under the mutation.
+
+**Gap.** No test fails when `select_action` forecasts an ill housemate with a well housemate's scale; the bedtime test passes because play's faster drain alone brings bedtime forward. The forecast functions are tested directly, and `select_action` passes `ill.need` to all nine forecast calls by inspection. The plan asks for no wiring test here.
+
+`cargo test -j 2 -p terri-sim --lib illness::decay` passed 5 tests, exit 0, and `cargo test -j 2 -p terri-sim --lib illness::identity` passed 4 tests, exit 0, the identity constants unchanged. `cargo test -j 2 -p terri-sim --no-fail-fast` passed 2,609 tests with 4 ignored, exit 0, before two of the decay tests were strengthened; that touched only `decay_tests.rs`, and the five tests pass after it.

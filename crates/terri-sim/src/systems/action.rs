@@ -1535,8 +1535,14 @@ pub fn select_action(
     positions: Query<(&Position, Option<&Path>), With<Agent>>,
     interpersonal: Option<Res<super::interpersonal::InterpersonalPhase>>,
     // Paired, so the held shift's sleep rhythm (issue 296, [WS-sleep])
-    // joins without a seventeenth parameter.
-    (clock, rhythm): (Res<SimClock>, crate::shifts::ShiftRhythm),
+    // joins without a seventeenth parameter, and with it each housemate's
+    // illness (illness slice 2, [IL-effects]).
+    (clock, rhythm, illnesses, sim_ids): (
+        Res<SimClock>,
+        crate::shifts::ShiftRhythm,
+        Option<Res<crate::illness::Illnesses>>,
+        Query<&SimId>,
+    ),
     mut rng: ResMut<SimRng>,
     mortality: Res<terri_core::save::SavedMortality>,
     reading: Option<Res<crate::reading::Options>>,
@@ -1801,6 +1807,14 @@ pub fn select_action(
         let sleep_offset = personality
             .chronotype_offset_ticks
             .saturating_add(rhythm.offset(agent));
+        // What an illness changes in this decision: the drain every
+        // forecast below multiplies in last, exactly 1 when well.
+        let ill = match (illnesses.as_deref(), sim_ids.get(agent)) {
+            (Some(illnesses), Ok(sim)) => {
+                crate::illness::effects::effects(content.0, illnesses, *sim, clock.tick)
+            }
+            _ => crate::illness::effects::well(content.0),
+        };
         let mut candidates: Vec<(Entity, u32, f32)> = Vec::new();
         let mut outcomes = std::collections::HashMap::new();
         let mut admissions = std::collections::HashMap::new();
@@ -2046,6 +2060,7 @@ pub fn select_action(
                         content.0,
                         &needs,
                         &personality,
+                        &ill.need,
                         instinct,
                         benefits,
                         duration,
@@ -2091,6 +2106,7 @@ pub fn select_action(
                             content.0,
                             &needs,
                             &personality,
+                            &ill.need,
                             benefits,
                             duration,
                             distance,
@@ -2128,6 +2144,7 @@ pub fn select_action(
                             content.0,
                             &needs,
                             &personality,
+                            &ill.need,
                             advert,
                             effects,
                             super::critical_choices::travel_ticks(distance),
@@ -2212,6 +2229,7 @@ pub fn select_action(
                     content.0,
                     &needs,
                     &personality,
+                    &ill.need,
                     instinct,
                     &chain.advertises,
                     total_duration,
@@ -2241,6 +2259,7 @@ pub fn select_action(
                             content.0,
                             &needs,
                             &personality,
+                            &ill.need,
                             &chain.advertises,
                             total_duration,
                             distance + legs,
@@ -2335,6 +2354,7 @@ pub fn select_action(
                     content.0,
                     &needs,
                     &personality,
+                    &ill.need,
                     instinct,
                     &advert.advertises,
                     advert.duration_ticks,
@@ -2368,6 +2388,7 @@ pub fn select_action(
                             content.0,
                             &needs,
                             &personality,
+                            &ill.need,
                             &[
                                 super::critical_choices::Phase::Decay(
                                     super::critical_choices::travel_ticks(distance),
@@ -2432,6 +2453,7 @@ pub fn select_action(
                 content.0,
                 &needs,
                 &personality,
+                &ill.need,
                 instinct,
                 &[],
                 1,
@@ -2449,6 +2471,7 @@ pub fn select_action(
             content.0,
             &needs,
             &personality,
+            &ill.need,
             instinct,
             &[],
             content.0.tuning.wander_pause_ticks + content.0.tuning.wander_radius_tiles * 4,

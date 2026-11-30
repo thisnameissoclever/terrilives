@@ -58,13 +58,20 @@ pub(crate) fn predict(
             asleep,
         });
     }
-    predict_phases(pack, needs, personality, &phases)
+    predict_phases(
+        pack,
+        needs,
+        personality,
+        &crate::illness::effects::WELL,
+        &phases,
+    )
 }
 
 pub(crate) fn recipe_outcome(
     pack: &ContentPack,
     needs: &Needs,
     personality: &Personality,
+    scale: &crate::illness::effects::NeedScale,
     effects: &[(u8, f32)],
     duration: u32,
     distance: f32,
@@ -73,6 +80,7 @@ pub(crate) fn recipe_outcome(
         pack,
         needs,
         personality,
+        scale,
         &[
             Phase::Decay(travel_ticks(distance)),
             Phase::Decay(duration),

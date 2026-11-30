@@ -15,6 +15,7 @@
 //! [`drain_amount`] give, so the use ends on the tick the need reaches 100
 //! exactly and float rounding cannot leave it at 99.9. The loop is bounded
 //! by `need_fill_max_ticks` and runs once, at arrival.
+use crate::illness::effects::{DrainScale, NeedScale};
 use terri_core::{NeedId, Needs, Personality, NEED_MAX};
 use terri_data::{CompiledActivity, CompiledInteraction, ContentPack};
 
@@ -42,12 +43,22 @@ pub(crate) fn fill_need(act: &CompiledInteraction) -> Option<NeedId> {
 /// very low satisfaction multiplier cannot hold the room for hours.
 ///
 /// `fumble` is the delta scale of a fumbled attempt, 1 for a clean one.
+///
+/// `scale` is the person's illness drain scale and `first_tick` the minute
+/// of the arrival tick (illness slice 2): loop tick `k` from 2 on drains at
+/// the scale of minute `first_tick + k - 1`, the minute `decay_needs`
+/// drains it, so a use planned during a rising illness still ends on the
+/// tick the need is exactly full. The guard compares the delivery with the
+/// scaled drain of the first drained minute.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn fill_ticks(
     pack: &ContentPack,
     act: &CompiledInteraction,
     needs: &Needs,
     personality: Option<&Personality>,
     fumble: f32,
+    scale: &DrainScale<'_>,
+    first_tick: u64,
 ) -> Option<u32> {
     let need = fill_need(act)?;
     let satisfaction = personality.map_or(1.0, |p| p.satisfaction[need.index()]);
@@ -61,10 +72,11 @@ pub(crate) fn fill_ticks(
         .collect();
     let drain =
         crate::systems::needs::drain_amount(&pack.decay_per_tick, need, personality, 1., 1.);
+    let drain_in = |tick: u64| drain * scale.at(need, tick);
     let delivered: f32 = rates.iter().sum();
     // Written as a negated `>` so a NaN rate falls back to the drawn length.
     #[allow(clippy::neg_cmp_op_on_partial_ord)]
-    if !(delivered > drain) {
+    if !(delivered > drain_in(first_tick + 1)) {
         return None;
     }
     let floor = pack.tuning.min_interaction_ticks;
@@ -72,7 +84,7 @@ pub(crate) fn fill_ticks(
     let mut level = *needs;
     for tick in 1..=cap {
         if tick > 1 {
-            level.drain(need, drain);
+            level.drain(need, drain_in(first_tick + u64::from(tick) - 1));
         }
         for rate in &rates {
             level.fill(need, *rate);
@@ -87,14 +99,25 @@ pub(crate) fn fill_ticks(
 /// The length of a use that a decision forecast plans for: the fill length
 /// when the action fills, so a forecast and the delivery it predicts agree,
 /// and the authored duration otherwise. `needs` are the person's needs when
-/// they would start the use, after any travel.
+/// they would start the use, after any travel, and `scale` their illness
+/// drain scale in the minute the forecast is made.
 pub(crate) fn planned_ticks(
     pack: &ContentPack,
     act: &CompiledInteraction,
     needs: &Needs,
     personality: Option<&Personality>,
+    scale: &NeedScale,
 ) -> u32 {
-    fill_ticks(pack, act, needs, personality, 1.).unwrap_or(act.duration_ticks)
+    fill_ticks(
+        pack,
+        act,
+        needs,
+        personality,
+        1.,
+        &DrainScale::Fixed(*scale),
+        0,
+    )
+    .unwrap_or(act.duration_ticks)
 }
 
 /// Whether this fill action's need is full, so a use with more than the
@@ -111,11 +134,13 @@ pub(crate) fn planned_ticks_after(
     act: &CompiledInteraction,
     needs: &Needs,
     personality: &Personality,
+    scale: &NeedScale,
     travel: u32,
 ) -> u32 {
     if fill_need(act).is_none() {
         return act.duration_ticks;
     }
-    let arrived = crate::systems::critical_choices::after_decay(pack, needs, personality, travel);
-    planned_ticks(pack, act, &arrived, Some(personality))
+    let arrived =
+        crate::systems::critical_choices::after_decay(pack, needs, personality, scale, travel);
+    planned_ticks(pack, act, &arrived, Some(personality), scale)
 }

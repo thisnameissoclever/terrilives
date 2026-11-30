@@ -15,6 +15,8 @@ use std::collections::BTreeMap;
 use terri_core::{Agent, SimClock, SimId};
 use terri_data::pack::{IllnessClass, IllnessKind};
 
+#[cfg(test)]
+mod decay_tests;
 pub(crate) mod effects;
 #[cfg(test)]
 mod effects_tests;
@@ -47,7 +49,7 @@ impl Illness {
 
 /// The household's illnesses and the common illness setting.
 #[derive(Resource, Debug, Clone, Default, PartialEq)]
-pub(crate) struct Illnesses {
+pub struct Illnesses {
     /// True when the player has switched common illnesses off. Off is the
     /// stored value so the default is on ([IL-settings] item 2).
     pub(crate) common_off: bool,
