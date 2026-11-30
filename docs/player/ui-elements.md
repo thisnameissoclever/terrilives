@@ -136,7 +136,7 @@ The facts grid lists Shift, Pay, Pay range at this level, This week, Last review
 
 The Go to work box tells you when the selected person's next shift starts or started, and its button sends them to work now. The button is available from {{number:tuning.go_to_work_window_ticks}} game minutes before the shift starts until the shift ends. The person stops what they are doing and leaves, even with low needs, and a sleeper gets up. A housemate who is reading puts their book down where they stand instead of carrying it back first. Anything queued for them is cancelled.
 
-Arriving early is on time. The time before the shift starts is not paid, and it counts as no missed work. Arriving after the shift has started counts the minutes between the start and arrival as missed work.
+Arriving early is on time. The time before the shift starts is not paid, and it counts as no missed work. Arriving after the shift has started counts the minutes between the start and arrival as missed work. The same is true for a housemate who stayed home [sick](the-world/#sick-days) when the shift began: the button still sends them, and what they miss is counted from the start of the shift.
 
 The button is unavailable, with a note saying why, when the shift is further away than that, when the person is already at work, on the way to work or on the way home, and when they have no shift in the next seven days. If the person has no way out of the house to work, the command is refused with a message. See [work and pay](the-world/#careers).
 
