@@ -135,6 +135,7 @@ pub fn relationship_scale(relationship: f32, delta_scale: f32) -> f32 {
 /// - **The clamp still binds.** `urgency` is in `0.0..=1.0`, so a cost
 ///   can never exceed its own delta in magnitude however large the
 ///   deficit argument is.
+///
 /// `ticks_per_tile` is the walker's pace, the minutes one tile takes.
 pub fn score_advertisement(
     deficit: f32,

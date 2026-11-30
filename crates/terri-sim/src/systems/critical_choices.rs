@@ -70,6 +70,7 @@ pub(crate) fn predict(
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn recipe_outcome(
     pack: &ContentPack,
     needs: &Needs,

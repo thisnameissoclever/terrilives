@@ -49,6 +49,7 @@ pub(crate) fn after_decay(
 /// that fills its need for this person, the length play will give it, so the
 /// forecast and the delivery agree (issue 315); any other action is planned
 /// at its authored duration.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn object_outcome(
     pack: &ContentPack,
     needs: &Needs,

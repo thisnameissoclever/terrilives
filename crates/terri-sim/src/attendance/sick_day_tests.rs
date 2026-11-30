@@ -407,7 +407,7 @@ fn orders_for_a_worker_home_sick_raise_no_work_conflict_and_no_lateness() {
             .conflicts
             .len();
         let tick = now(sim);
-        let needs = sim.world().get::<Needs>(worker).unwrap().clone();
+        let needs = *sim.world().get::<Needs>(worker).unwrap();
         let mut state =
             bevy_ecs::system::SystemState::<crate::shifts::ShiftRhythm>::new(sim.world_mut());
         let late = state

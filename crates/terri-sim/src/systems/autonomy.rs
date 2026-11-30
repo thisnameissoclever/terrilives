@@ -39,6 +39,7 @@ pub fn choice_parameters(needs: &Needs, tuning: &Tuning) -> (f32, f32) {
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn need_score(
     needs: &Needs,
     id: NeedId,

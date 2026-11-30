@@ -101,6 +101,9 @@ fn a_save_on_a_sick_day_continues_identically_through_settlement() {
     );
 }
 
+/// One change to the sick-day lists, named for its failure message.
+type Edit = Box<dyn Fn(&mut SickDays)>;
+
 /// Save change 6: each field of each list reaches the world hash, and
 /// putting the value back puts the hash back.
 #[test]
@@ -109,7 +112,7 @@ fn the_sick_day_hash_block_sees_each_field() {
     let start = DAY + START;
     let base = sim.world_hash();
     let settled = sick_days(&sim).settled(id, START).unwrap();
-    let edits: Vec<(&str, Box<dyn Fn(&mut SickDays)>)> = vec![
+    let edits: Vec<(&str, Edit)> = vec![
         (
             "kept-home sim",
             Box::new(move |days| {

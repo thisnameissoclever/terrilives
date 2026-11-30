@@ -3533,10 +3533,12 @@ fn compile_illness(
             .activity_multipliers
             .iter()
             .all(|(tag, value)| !tag.trim().is_empty() && (0.0..=1.0).contains(value));
+        // A NaN severity fails the comparison, so it is refused too.
+        let severity_ok = kind.stay_home_severity > 0.0 && kind.stay_home_severity <= 1.0;
         if !(1.0..=2.0).contains(&kind.sleep_length)
             || kind.extra_walk_ticks > 8
             || !multipliers_ok
-            || !(kind.stay_home_severity > 0.0 && kind.stay_home_severity <= 1.0)
+            || !severity_ok
         {
             return Err(invalid());
         }
