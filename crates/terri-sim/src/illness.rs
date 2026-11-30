@@ -15,6 +15,8 @@ use std::collections::BTreeMap;
 use terri_core::{Agent, SimClock, SimId};
 use terri_data::pack::{IllnessClass, IllnessKind};
 
+#[cfg(test)]
+pub(crate) mod identity_tests;
 pub(crate) mod mood;
 #[cfg(test)]
 mod mood_tests;
