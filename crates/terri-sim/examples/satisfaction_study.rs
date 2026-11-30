@@ -17,6 +17,14 @@
 //!   (`docs/superpowers/plans/2026-11-30-illness-slice-2.md` Task 10), with
 //!   the share at 0 as a missed-shift control; results in
 //!   `docs/specs/2026-11-30-illness-slice-2-verification.md`.
+//! - `--mode need-zero --seeds N`: the same cases at the shipped share, with
+//!   the minutes the subject spends at hunger 0 and at energy 0.
+//!   `--only 1:Flu:7,0:Cold:4` limits it to those cases, and
+//!   `--neutral walk,sleep,decay` gives the ill those effects at a well
+//!   housemate's values, so a result can be attributed to an effect.
+//! - `--mode need-trace --seed S --kind cold|flu|well --days D [--need
+//!   hunger|energy]`: one case minute by minute around the subject's first
+//!   empty need.
 //!
 //! `--cold-chance`, `--flu-chance`, `--cold-loss` and `--flu-loss` replace
 //! the shipped values for a trial run without editing `content/tuning.toml`.
@@ -39,6 +47,8 @@ fn main() {
         Some("shift-days") => shift_days(&args),
         Some("first-cases") => first_cases(&args),
         Some("sick-days") => sick_days(&args),
+        Some("need-zero") => need_zero(&args),
+        Some("need-trace") => need_trace(&args),
         Some(other) => panic!("unknown mode {other}"),
     }
 }
@@ -71,6 +81,19 @@ fn study_pack(args: &[String], no_rolls: bool) -> &'static ContentPack {
         }
         if no_rolls {
             kind.daily_chance = 0.0;
+        }
+        // `--neutral walk,sleep,decay` sets those illness effects to a
+        // well housemate's values, to attribute a measured result.
+        for effect in value(args, "--neutral")
+            .iter()
+            .flat_map(|list| list.split(','))
+        {
+            match effect {
+                "walk" => kind.extra_walk_ticks = 0,
+                "sleep" => kind.sleep_length = 1.0,
+                "decay" => kind.need_decay = [1.0; terri_core::NEED_COUNT],
+                other => panic!("--neutral walk,sleep,decay, not {other}"),
+            }
         }
     }
     Box::leak(Box::new(pack))
@@ -475,6 +498,13 @@ struct SickDaysRun {
     implied_demotion: f32,
     min_hunger: f32,
     min_energy: f32,
+    /// Minutes the subject spent with hunger, then energy, at 0.
+    hunger_zero_minutes: u32,
+    energy_zero_minutes: u32,
+    /// Minutes with the deprivation count inside the death warning window,
+    /// and the longest count reached.
+    warning_minutes: u32,
+    max_deprivation: u32,
     deaths: usize,
 }
 
@@ -557,8 +587,18 @@ fn sick_days_run(
     while now(&sim) < end {
         sim.tick();
         if let Some(needs) = sim.world().get::<terri_core::Needs>(entity) {
-            run.min_hunger = run.min_hunger.min(needs.get(terri_core::NeedId::Hunger));
-            run.min_energy = run.min_energy.min(needs.get(terri_core::NeedId::Energy));
+            let (hunger, energy) = (
+                needs.get(terri_core::NeedId::Hunger),
+                needs.get(terri_core::NeedId::Energy),
+            );
+            run.min_hunger = run.min_hunger.min(hunger);
+            run.min_energy = run.min_energy.min(energy);
+            run.hunger_zero_minutes += u32::from(hunger == 0.0);
+            run.energy_zero_minutes += u32::from(energy == 0.0);
+            let deprived = sim.deprivation_ticks(entity.index_u32());
+            run.max_deprivation = run.max_deprivation.max(deprived);
+            run.warning_minutes +=
+                u32::from(deprived >= tuning.death_after_ticks - tuning.death_warning_ticks);
         }
         let Some(record) = record(&sim, who) else {
             continue;
@@ -714,4 +754,195 @@ fn sick_days(args: &[String]) {
         );
     }
     println!("seconds,{:.1}", started.elapsed().as_secs_f64());
+}
+
+/// The [P7] household warmed up to its third Sunday evening, as Task 10
+/// starts every case, with the subject and the warm-up snapshot.
+fn sick_days_warm_up(
+    pack: &'static ContentPack,
+    seed: u64,
+) -> (SimId, terri_core::SaveSnapshotV38) {
+    let mut warm = three_workers(pack, seed);
+    let day = day_ticks(&warm);
+    let evening = SICK_DAYS_WARM_UP_DAYS * day + EVENING_MINUTE * day / 1440;
+    while now(&warm) < evening {
+        warm.tick();
+    }
+    let (who, _) = sick_days_subject(&warm);
+    (who, warm.save_snapshot_v38())
+}
+
+/// Minutes at an empty need while ill: the Task 10 cases at the shipped
+/// share only, since the share changes a week's score and nothing else,
+/// with the well baseline over the longest course plus a week.
+fn need_zero(args: &[String]) {
+    let seeds: u64 = value(args, "--seeds")
+        .expect("--seeds N")
+        .parse()
+        .expect("a seed count");
+    let pack = study_pack(args, true);
+    let longest = pack
+        .illness
+        .kinds
+        .iter()
+        .map(|kind| u32::from(kind.max_days))
+        .max()
+        .expect("shipped kinds");
+    println!(
+        "seed,kind,days,hunger_zero_minutes,energy_zero_minutes,warning_minutes,\
+         max_deprivation,min_hunger,min_energy,deaths"
+    );
+    let row = |seed: u64, label: &str, days: u32, run: &SickDaysRun| {
+        println!(
+            "{seed},{label},{days},{},{},{},{},{:.1},{:.1},{}",
+            run.hunger_zero_minutes,
+            run.energy_zero_minutes,
+            run.warning_minutes,
+            run.max_deprivation,
+            run.min_hunger,
+            run.min_energy,
+            run.deaths
+        );
+    };
+    for seed in 0..seeds {
+        let started = std::time::Instant::now();
+        let (who, snapshot) = sick_days_warm_up(pack, seed);
+        let well = sick_days_run(pack, seed, &snapshot, who, None, longest);
+        row(seed, "Well", longest, &well);
+        for kind in [COLD, FLU] {
+            let illness = pack.illness.kind(kind).expect("a shipped kind");
+            for days in u32::from(illness.min_days)..=u32::from(illness.max_days) {
+                // `--only 1:Flu:7,0:Cold:4` runs just those cases.
+                let case = format!("{seed}:{}:{days}", illness.label);
+                if value(args, "--only").is_some_and(|only| !only.split(',').any(|c| c == case)) {
+                    continue;
+                }
+                let run = sick_days_run(pack, seed, &snapshot, who, Some(kind), days);
+                row(seed, &illness.label, days, &run);
+            }
+        }
+        eprintln!(
+            "seed {seed}: {:.1} seconds",
+            started.elapsed().as_secs_f64()
+        );
+    }
+}
+
+/// One case minute by minute around the subject's first empty need, or
+/// its lowest point when it never empties: `--seed S --kind cold|flu|well
+/// --days D [--need hunger|energy] [--before M] [--after M]`, hunger by
+/// default. Prints the tick, the clock, hunger, energy, the deprivation
+/// count, whether the subject is at work, the illness kind, the current
+/// action with the next orders, then the position, the steps left on the
+/// path, the target's entity index, the minutes left on a chain step and
+/// whether the subject is blocked; -1 is none.
+fn need_trace(args: &[String]) {
+    let seed: u64 = value(args, "--seed")
+        .expect("--seed S")
+        .parse()
+        .expect("a seed");
+    let days: u32 = value(args, "--days")
+        .expect("--days D")
+        .parse()
+        .expect("days");
+    let before: u64 = value(args, "--before").map_or(720, |text| text.parse().expect("minutes"));
+    let after: u64 = value(args, "--after").map_or(240, |text| text.parse().expect("minutes"));
+    let need = match value(args, "--need").as_deref() {
+        None | Some("hunger") => terri_core::NeedId::Hunger,
+        Some("energy") => terri_core::NeedId::Energy,
+        other => panic!("--need hunger|energy, not {other:?}"),
+    };
+    let kind = match value(args, "--kind").as_deref() {
+        Some("cold") => Some(COLD),
+        Some("flu") => Some(FLU),
+        Some("well") => None,
+        other => panic!("--kind cold|flu|well, not {other:?}"),
+    };
+    let pack = study_pack(args, true);
+    let (who, snapshot) = sick_days_warm_up(pack, seed);
+    let run_case = |report: Option<(u64, u64)>| -> Option<u64> {
+        let mut sim = Sim::new_household_with_content(Content(pack), seed);
+        sim.load_snapshot_v38(snapshot.clone())
+            .expect("the warm-up loads");
+        let entity = housemates(&sim)
+            .into_iter()
+            .find(|(id, _, _)| *id == who)
+            .expect("the subject loads")
+            .1;
+        let index = entity.index_u32();
+        let day = day_ticks(&sim);
+        let start = now(&sim);
+        if let Some(kind) = kind {
+            sim.begin_admin().expect("the panel opens");
+            sim.admin_apply(AdminChange {
+                edits: vec![AdminEdit::StartIllness {
+                    sim: who.0,
+                    kind: u32::from(kind),
+                    length_days: days,
+                    elapsed_minutes: 0,
+                }],
+            })
+            .expect("the illness starts");
+            sim.end_admin();
+        }
+        let end = start + (u64::from(days) + 7) * day;
+        let mut lowest = (f32::INFINITY, start);
+        while now(&sim) < end {
+            sim.tick();
+            let tick = now(&sim);
+            let needs = sim.world().get::<terri_core::Needs>(entity)?;
+            let (hunger, energy) = (
+                needs.get(terri_core::NeedId::Hunger),
+                needs.get(terri_core::NeedId::Energy),
+            );
+            let level = needs.get(need);
+            if level < lowest.0 {
+                lowest = (level, tick);
+            }
+            match report {
+                None if level == 0.0 => return Some(tick),
+                Some((_, to)) if tick > to => return None,
+                Some((from, _)) if tick >= from => {
+                    let at_work = sim.world().get::<terri_core::AtWork>(entity).is_some();
+                    let ill = sim.illness_of(index).map(|view| view.kind);
+                    let minute = tick % day;
+                    let world = sim.world();
+                    let position = world
+                        .get::<terri_core::Position>(entity)
+                        .map_or(String::new(), |at| format!("{:.1} {:.1}", at.x, at.y));
+                    let path = world
+                        .get::<terri_core::Path>(entity)
+                        .map_or(-1, |path| (path.steps.len() - path.cursor) as i64);
+                    let target = world
+                        .get::<terri_core::Target>(entity)
+                        .map_or(-1, |target| i64::from(target.object.index_u32()));
+                    let step = world
+                        .get::<terri_core::StepWork>(entity)
+                        .map_or(-1, |work| i64::from(work.remaining_ticks));
+                    let blocked = world.get::<terri_core::Blocked>(entity).is_some();
+                    println!(
+                        "{tick},day {} {:02}:{:02},{hunger:.2},{energy:.2},{},{},{:?},{},\
+                         at {position} path {path} target {target} step {step} blocked {blocked}",
+                        tick / day,
+                        minute / 60,
+                        minute % 60,
+                        sim.deprivation_ticks(index),
+                        if at_work { "work" } else { "home" },
+                        ill,
+                        sim.action_queue_window_of(index, 3).join(" | ")
+                    );
+                }
+                _ => {}
+            }
+        }
+        // Hunger never reached 0: centre the trace on its lowest point.
+        report.is_none().then(|| {
+            println!("{need:?} never reached 0; lowest {:.2}", lowest.0);
+            lowest.1
+        })
+    };
+    let first = run_case(None).expect("the subject lives");
+    println!("traced around tick {first}");
+    println!("tick,clock,hunger,energy,deprivation,place,illness,actions,state");
+    run_case(Some((first.saturating_sub(before), first + after)));
 }
