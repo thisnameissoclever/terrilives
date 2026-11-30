@@ -88,6 +88,7 @@ export function beginRefusalText(result: Exclude<AdminBeginResult, 'ok'>): strin
 export const undoLabels = {
   need: (need: string): string => `Change ${need}`,
   fillNeeds: 'Fill needs',
+  giveFlu: (name: string): string => `Give ${name} the flu`,
   satisfaction: 'Change life satisfaction',
   repetition: (action: string): string => `Change repetition: ${action}`,
   clearRepetition: 'Clear repetition',
@@ -135,6 +136,9 @@ export const HOUSEMATE_WORDS = {
   needs: 'Needs',
   needsRange: '0 to 100',
   fillNeeds: (name: string): string => `Fill ${name}'s needs`,
+  /** Illness slice 2: starts the flu at its beginning; the button is disabled, with `illnessOff` beside it, while illness is off in Options. */
+  giveFlu: (name: string): string => `Give ${name} the flu`,
+  illnessOff: 'Illness is off in Options.',
   deathNote: 'At 0, Hunger and Energy count toward death.',
   satisfaction: 'Life satisfaction',
   satisfactionRow: 'Satisfaction',

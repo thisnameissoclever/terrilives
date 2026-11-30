@@ -1,7 +1,7 @@
 import { setActionIntent } from './action-intent.js';
 import type {
   CareerFactors, CareerInputWeek, CareerReport, CareerResult, CareerShift, CareerShiftInputs, CareerWeek, GoToWorkState,
-  GoToWorkStatus,
+  GoToWorkStatus, SickDayStatus,
 } from '../bridge.js';
 import { CareerGraph } from './career-graph.js';
 import {
@@ -10,7 +10,17 @@ import {
 import {
   WEEKDAY_NAMES, formatShiftHours, formatTimeOfDay, shiftName, type CareerSchedule,
 } from './game-hud.js';
+import { illnessNoun } from './household-words.js';
 import { setTextIfChanged } from './set-text-if-changed.js';
+import { stayHomePoints } from './sick-day-estimates.js';
+import { runNodes } from './sick-day-nodes.js';
+import { sickDayCause, sickDayFacts, sickDayGo, type SickDayFacts } from './sick-day-facts.js';
+import {
+  goLine, onTheWayLine, runsText, settledSickDayLine, sickDayEnd, sickDayHeadline, tooLateLine,
+  type ChoiceLine, type Runs,
+} from './sick-day-words.js';
+
+export type { SickDayFacts } from './sick-day-facts.js';
 
 // The Career section of Sim details - rule 18 of
 // docs/specs/2026-10-17-careers.md. It reads the selected person's job,
@@ -45,6 +55,21 @@ export interface CareerPanelSource {
   clockTick(): number;
   weekdayIndex(): number;
   careerAttendanceOf?(entity: number): readonly number[];
+  /** The worker's sick day, or null with none (illness slice 2). */
+  sickDayOf?(entity: number): SickDayStatus | null;
+  /** The share of a full shift's score a sick day adds to the week, from the tuning. */
+  sickDayScoreShare?(): number;
+  /** The kind label of the person's illness, such as "Flu", or '' when they are well. */
+  illnessLabelOf?(entity: number): string;
+  /** The person's display name. */
+  simName?(entity: number): string;
+  /**
+   * Whole game minutes the person would walk to the street if sent to work
+   * now, from where they stand and at their pace now, or null when the
+   * simulation cannot say. `SimBridge.goToWorkWalkMinutesOf` is the named
+   * place for this read, which the simulation does not yet offer.
+   */
+  goToWorkWalkMinutesOf?(entity: number): number | null;
   careerPathLabels(): readonly string[];
   assignCareer(entity: number, path: number): boolean;
   quitCareer(entity: number): boolean;
@@ -95,6 +120,18 @@ export interface CareerWorkView {
   readonly late: boolean;
   readonly text: string;
   readonly note: string;
+  /**
+   * The box as a sick day words it (illness slice 2): the headline with its
+   * semibold figures and, beside it, the Go to work line or its reason.
+   * `text` and `note` hold the same words as plain text.
+   */
+  readonly sick?: SickDayBox;
+}
+
+/** The sick-day Go to work box: the text, then at most one choice line. */
+export interface SickDayBox {
+  readonly text: Runs;
+  readonly choice: ChoiceLine | null;
 }
 
 /** What the section says about a held job, every line already worded. */
@@ -281,6 +318,8 @@ export interface CareerWorkContext {
   readonly shiftKind: number | null | undefined;
   /** The held shift's schedule line, which the box repeats while the command does not apply. */
   readonly schedule: string;
+  /** What a sick day's lines need; present for a worker kept home or walking to work on a sick day. */
+  readonly sick?: SickDayFacts;
 }
 
 // [CT-strings] S-note and the box's other lines. Functional text, for the owner's review.
@@ -322,12 +361,60 @@ export function careerWorkView(status: GoToWorkStatus | null, context: CareerWor
     case 'atWork':
       return endTick === null ? null : view(false, `At work until ${clock(endTick)}.`, schedule);
     case 'outbound':
-      return view(false, 'On the way to work.', schedule);
+      return sickDayWorkView(status.state, context) ?? view(false, 'On the way to work.', schedule);
     case 'inbound':
       return view(false, 'On the way home.', schedule);
+    case 'sick':
+      return sickDayWorkView(status.state, context, { startTick, endTick });
     default:
       return null;
   }
+}
+
+/**
+ * The Go to work box for a worker on a sick day (illness slice 2): kept home
+ * for a started shift (`state` sick), or walking to work with the shift still
+ * marked (`outbound`). The estimates are `attendance::settlement`'s own
+ * rules, worked out in `sick-day-estimates.ts`. A kept-home worker whose
+ * figures cannot be read gets the shift's end alone; a walker gets the
+ * shipped box (null). A walk that would end after the shift leaves Go to work
+ * disabled, with the reason beside it.
+ */
+function sickDayWorkView(
+  state: GoToWorkState,
+  context: CareerWorkContext,
+  times: { readonly startTick: number | null; readonly endTick: number | null } | null = null,
+): CareerWorkView | null {
+  const { now, dayTicks, sick } = context;
+  if (sick === undefined) return state === 'sick' ? plainSickDay(state, times, context) : null;
+  const shift = state === 'sick' && times?.startTick != null && times.endTick != null
+    ? { startTick: times.startTick, endTick: times.endTick } : sick.shift;
+  if (shift === null) return null;
+  const clock = (tick: number) => formatTimeOfDay(tick % dayTicks, dayTicks);
+  const box = (enabled: boolean, text: Runs, choice: ChoiceLine | null, late: boolean): CareerWorkView =>
+    ({ state, enabled, late, text: runsText(text), note: choice === null ? '' : runsText(choice.wide), sick: { text, choice } });
+  if (sick.score === null || sick.share === null) {
+    return state === 'sick' ? box(true, [sickDayEnd(clock(shift.endTick))], null, true) : null;
+  }
+  const cause = sickDayCause(sick);
+  const headline = sickDayHeadline(clock(shift.endTick), cause, stayHomePoints(sick.score, sick.share));
+  const estimate = sickDayGo(sick, shift, now, dayTicks);
+  if (estimate === null) return state === 'sick' ? box(true, [headline], null, true) : null;
+  if (state === 'outbound') return box(false, onTheWayLine(estimate.go, estimate.arrival, cause), null, false);
+  return estimate.go.arrivesInTime
+    ? box(true, [headline], goLine(estimate.go, estimate.arrival), true)
+    : box(false, [headline], tooLateLine(sick.name, estimate.arrival), true);
+}
+
+/** A kept-home box when a caller gave no facts at all: the shift's end alone. */
+function plainSickDay(
+  state: GoToWorkState,
+  times: { readonly startTick: number | null; readonly endTick: number | null } | null,
+  context: CareerWorkContext,
+): CareerWorkView | null {
+  if (times?.endTick == null) return null;
+  const text = sickDayEnd(formatTimeOfDay(times.endTick % context.dayTicks, context.dayTicks));
+  return { state, enabled: true, late: true, text, note: '', sick: { text: [text], choice: null } };
 }
 
 /**
@@ -416,6 +503,8 @@ export class CareerPanel {
   private jobSearch: boolean | null = null;
   /** A setting sent and not yet applied: reads keep the sent value. */
   private searchSent = false;
+  /** The last walk-to-work read, kept for the game minute it answers. */
+  private walk: { agent: number; state: GoToWorkState; minute: number; minutes: number | null } | null = null;
 
   constructor(
     private readonly source: CareerPanelSource,
@@ -445,6 +534,7 @@ export class CareerPanel {
     this.lastRead = null;
     this.jobSearch = null;
     this.searchSent = false;
+    this.walk = null;
     this.clearShifts();
     this.show();
     return true;
@@ -522,12 +612,51 @@ export class CareerPanel {
     this.job = careerJobView(title, this.paths[report.path], schedule, report,
       this.source.careerFactors(this.agent), this.readWeeks(this.agent, title), night,
       this.source.careerLastShift(this.agent));
-    const work = careerWorkView(this.source.goToWorkStatus(this.agent), {
-      now: this.source.clockTick(), dayTicks: this.source.dayTicks(), weekday: this.source.weekdayIndex(),
-      shiftKind: held?.kind, schedule,
+    const status = this.source.goToWorkStatus(this.agent);
+    const now = this.source.clockTick();
+    const dayTicks = this.source.dayTicks();
+    const sickDay = this.source.sickDayOf?.(this.agent) ?? null;
+    const sick = this.readSickDayFacts(status, sickDay, report, now, dayTicks);
+    const work = careerWorkView(status, {
+      now, dayTicks, weekday: this.source.weekdayIndex(), shiftKind: held?.kind, schedule,
+      ...(sick === undefined ? {} : { sick }),
     });
-    this.job = {...this.job, work,
-      attendance: careerAttendanceLine(this.source.careerAttendanceOf?.(this.agent) ?? [])};
+    // The sick-day box says what the attendance line would, so the line is hidden while the box shows.
+    const attendance = work?.sick !== undefined ? null
+      : sickDay?.state === 'settled' ? this.settledSickDayLine(this.agent, sickDay)
+        : careerAttendanceLine(this.source.careerAttendanceOf?.(this.agent) ?? []);
+    this.job = {...this.job, work, attendance};
+  }
+
+  /** `Last shift: sick day with the flu. ...`, with the kind only while the person is still ill with it. */
+  private settledSickDayLine(agent: number, sickDay: Extract<SickDayStatus, { state: 'settled' }>): string {
+    const label = this.source.illnessLabelOf?.(agent) ?? '';
+    return settledSickDayLine(label === '' ? null : illnessNoun(label), sickDay.base, sickDay.score);
+  }
+
+  /**
+   * The reads a sick-day box needs, or undefined when the person is not on a
+   * sick day: kept home for a started shift, or walking to work with the
+   * shift still marked. The walk read runs at most once a game minute for one
+   * person in one state, because the route, the pace and every figure built
+   * on them change only as the clock moves.
+   */
+  private readSickDayFacts(
+    status: GoToWorkStatus | null, sickDay: SickDayStatus | null, report: CareerReport, now: number, dayTicks: number,
+  ): SickDayFacts | undefined {
+    const onSickDay = (status?.state === 'sick') || (status?.state === 'outbound' && sickDay?.state === 'home');
+    if (!onSickDay || status === null) return undefined;
+    const agent = this.agent!;
+    const travel = this.walkMinutes(agent, status.state, Math.floor((now * 1440) / dayTicks));
+    return sickDayFacts(this.source, agent, report, sickDay, travel);
+  }
+
+  private walkMinutes(agent: number, state: GoToWorkState, minute: number): number | null {
+    const cached = this.walk;
+    if (cached !== null && cached.agent === agent && cached.state === state && cached.minute === minute) return cached.minutes;
+    const minutes = this.source.goToWorkWalkMinutesOf?.(agent) ?? null;
+    this.walk = { agent, state, minute, minutes };
+    return minutes;
   }
 
   /** The reviewed weeks, each event carrying the title it led to when that can be told. */
@@ -657,6 +786,7 @@ export class CareerPanel {
     this.lastRead = null;
     this.jobSearch = null;
     this.searchSent = false;
+    this.walk = null;
     this.clearShifts();
     this.show();
   }
@@ -919,6 +1049,61 @@ export function createCareerPanelSurface(
     candidates.find(usable)?.focus();
   };
 
+  /** Redraws a node's parts only when they changed, so a refresh keeps its nodes. */
+  const setRuns = (node: HTMLElement, runs: Runs): void => {
+    const key = JSON.stringify(runs);
+    if (node.dataset.runs === key) return;
+    node.dataset.runs = key;
+    node.replaceChildren(...runNodes(doc, runs));
+  };
+  /** The sick-day box's Go to work line: a labelled form for a wide box and an unlabelled one for a phone. */
+  const setChoice = (node: HTMLElement, choice: ChoiceLine): void => {
+    const key = JSON.stringify(choice);
+    if (node.dataset.runs === key) return;
+    node.dataset.runs = key;
+    const lineNode = doc.createElement('span');
+    lineNode.className = 'career-work-choice';
+    if (choice.wide === choice.narrow) {
+      lineNode.replaceChildren(...runNodes(doc, choice.wide));
+    } else {
+      const wide = doc.createElement('span');
+      wide.className = 'career-work-choice-wide';
+      wide.replaceChildren(...runNodes(doc, choice.wide));
+      const narrow = doc.createElement('span');
+      narrow.className = 'career-work-choice-narrow';
+      narrow.replaceChildren(...runNodes(doc, choice.narrow));
+      lineNode.replaceChildren(wide, narrow);
+    }
+    node.replaceChildren(lineNode);
+  };
+  /** The box's text and note: plain lines, or the sick day's lines with semibold figures. */
+  const drawWork = (view: CareerWorkView): void => {
+    const sick = view.sick;
+    work.className = sick === undefined ? 'career-work' : 'career-work career-work-sick-day';
+    workText.className = view.late ? 'career-work-text career-work-late' : 'career-work-text';
+    if (sick === undefined) {
+      workNote.className = 'career-work-note';
+      workNote.hidden = false;
+      // Parts drawn for a sick day leave no stray nodes behind when the plain text comes back.
+      for (const node of [workText, workNote]) {
+        if (node.dataset.runs !== undefined) { delete node.dataset.runs; node.replaceChildren(); }
+      }
+      setTextIfChanged(workText, view.text);
+      setTextIfChanged(workNote, view.note);
+      return;
+    }
+    setRuns(workText, sick.text);
+    workNote.hidden = sick.choice === null;
+    if (sick.choice === null) {
+      workNote.className = 'career-work-note';
+      delete workNote.dataset.runs;
+      workNote.replaceChildren();
+    } else {
+      workNote.className = 'career-work-note career-work-choices';
+      setChoice(workNote, sick.choice);
+    }
+  };
+
   return state => {
     const focusedHere = fieldset.contains(doc.activeElement) || change.contains(doc.activeElement)
       || work.contains(doc.activeElement);
@@ -968,11 +1153,7 @@ export function createCareerPanelSurface(
         if (input.effect === null) delete effect.dataset.effect;
         else effect.dataset.effect = input.effect;
       });
-      if (view) {
-        setTextIfChanged(workText, view.text);
-        workText.className = view.late ? 'career-work-text career-work-late' : 'career-work-text';
-        setTextIfChanged(workNote, view.note);
-      }
+      if (view) drawWork(view);
       setTextIfChanged(streaks, job.streaks);
       setTextIfChanged(warning, job.warning ?? '');
       warning.hidden = job.warning === null;

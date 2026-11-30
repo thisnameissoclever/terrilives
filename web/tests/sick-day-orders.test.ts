@@ -1,0 +1,182 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import type { CareerFactors, CareerReport, SickDayStatus } from '../src/bridge.js';
+import { sickDayLinesFor, type SickDayOrderSource } from '../src/ui/sick-day-orders.js';
+import { runsText, sickDayOrderLines, type Runs } from '../src/ui/sick-day-words.js';
+import {
+  WorkOrderConfirmation, formatWorkConflict, formatWorkConflictRuns,
+  type WorkConflict, type WorkConflictPerson, type WorkConflictSource, type WorkConflictView,
+} from '../src/ui/work-order-confirmation.js';
+
+// The work-conflict dialog for a worker on a sick day (illness slice 2):
+// pages 06 and 17 of the approved mockups, the mixed dialog the decisions
+// record as [Q16], and the shipped dialog, which must not change.
+
+const DAY = 1440;
+const at = (day: number, hh: number, mm: number) => (day - 1) * DAY + hh * 60 + mm;
+const plain = (runs: Runs): string => runsText(runs).replace(/ /g, ' ');
+
+const SHIPPED_RULES = 'After two missed hours, performance loses ten points per further hour. Missing the entire shift gives zero pay and a zero shift score. Work can resume before the original shift ends; the shift will not be extended.';
+
+const person = (entity: number, name: string, remaining = 290, total = 480): WorkConflictPerson =>
+  ({ entity, name, phase: 'outbound', remainingMinutes: remaining, totalMinutes: total });
+const conflict = (...people: WorkConflictPerson[]): WorkConflict => ({ token: '17', people });
+const TIM_CAUSE = { name: 'Tim', recovered: false, illness: 'the flu' } as const;
+const timLines = (stay = 31) => sickDayOrderLines(
+  TIM_CAUSE, { go: { arrivalMinutes: 324, arrivesInTime: true, points: 34, dollars: 59 }, arrival: '11:24' }, 'Grab a snack', stay);
+
+describe('formatWorkConflict', () => {
+  it('is the shipped message, unchanged, when nobody is on a sick day', () => {
+    expect(formatWorkConflict(conflict(person(7, 'Terri', 90, 480)))).toBe(
+      `Terri: 1.5 of 8 shift hours remaining.\n\nThis order delays or interrupts work. Pay and shift rewards depend on time worked. ${SHIPPED_RULES}`);
+    expect(formatWorkConflict(conflict(person(7, 'Terri', 90, 480), person(8, 'Sam', 60, 480)))).toBe(
+      `Terri: 1.5 of 8 shift hours remaining.\nSam: 1 of 8 shift hours remaining.\n\nThis order delays or interrupts work. Pay and shift rewards depend on time worked. ${SHIPPED_RULES}`);
+  });
+
+  it('page 06: a worker on a sick day gets only their own Cancel and Proceed lines', () => {
+    const text = plain(formatWorkConflictRuns(conflict({ ...person(7, 'Tim'), sickDay: timLines() })));
+    expect(text).toBe([
+      'This order delays or interrupts work.',
+      "Cancel: Tim keeps going to work and arrives about 11:24; about $59 pay and about 34 off the shift's score for arriving late.",
+      "Proceed: Tim does \"Grab a snack\" instead. Tim has the flu, so the shift stays a sick day: no pay and about 31 off the shift's score.",
+    ].join('\n\n'));
+    expect(text, 'no hours line, no pay rule, no zero-score rule').not.toMatch(/shift hours remaining|Pay and shift rewards|zero/);
+  });
+
+  it('draws Cancel, Proceed and their figures semibold', () => {
+    const runs = formatWorkConflictRuns(conflict({ ...person(7, 'Tim'), sickDay: timLines() }));
+    expect(runs.flatMap(run => (typeof run === 'string' ? [] : [run.strong]))).toEqual(
+      ['Cancel:', '11:24', '$59', '34', 'Proceed:', '31']);
+  });
+
+  it('[Q16]: scopes the shipped rules to the well workers by name, ahead of the sick-day lines', () => {
+    const text = plain(formatWorkConflictRuns(conflict(person(8, 'Casey', 360, 480), { ...person(7, 'Tim'), sickDay: timLines() })));
+    expect(text).toBe([
+      'Casey: 6 of 8 shift hours remaining.',
+      'This order delays or interrupts work.',
+      `For Casey: pay and shift rewards depend on time worked. ${SHIPPED_RULES}`,
+      "Cancel: Tim keeps going to work and arrives about 11:24; about $59 pay and about 34 off the shift's score for arriving late.",
+      "Proceed: Tim does \"Grab a snack\" instead. Tim has the flu, so the shift stays a sick day: no pay and about 31 off the shift's score.",
+    ].join('\n\n'));
+  });
+
+  it('lists the well workers with "and" for two and an Oxford comma for three or more', () => {
+    const sick = { ...person(7, 'Tim'), sickDay: timLines() };
+    const names = (...well: string[]) => plain(formatWorkConflictRuns(conflict(...well.map((name, i) => person(10 + i, name)), sick)))
+      .match(/For ([^:]+):/)![1];
+    expect(names('Casey')).toBe('Casey');
+    expect(names('Casey', 'Sam')).toBe('Casey and Sam');
+    expect(names('Casey', 'Sam', 'Ada')).toBe('Casey, Sam, and Ada');
+  });
+
+  it('gives each sick-day worker their own pair, a blank line apart', () => {
+    const second = { ...person(9, 'Bill'), sickDay: sickDayOrderLines({ name: 'Bill', recovered: true, illness: 'a cold' }, null, 'Grab a snack', 28) };
+    const text = plain(formatWorkConflictRuns(conflict({ ...person(7, 'Tim'), sickDay: timLines() }, second)));
+    expect(text).toContain('\n\nProceed: Tim does');
+    expect(text.endsWith(
+      "\n\nProceed: Bill does \"Grab a snack\" instead. Bill was too ill with a cold when the shift started, so the shift stays a sick day: no pay and about 28 off the shift's score.")).toBe(true);
+    expect(text, 'no Cancel for Bill while his walk is not estimated').not.toContain('Cancel: Bill');
+  });
+});
+
+describe('WorkOrderConfirmation', () => {
+  function harness(sickDayLines: WorkConflictSource['sickDayLines']) {
+    const shown: WorkConflict[] = [];
+    const asked: [number, string | null][] = [];
+    const source: WorkConflictSource = {
+      workConflictsOf: () => conflict(person(7, 'Tim')),
+      ...(sickDayLines === undefined ? {} : { sickDayLines: (entity, label) => { asked.push([entity, label]); return sickDayLines(entity, label); } }),
+    };
+    const view: WorkConflictView = { show: c => { shown.push(c); }, close() {}, returnFocus() {} };
+    const confirmation = new WorkOrderConfirmation(source, { suspend() {}, resume() {} }, view);
+    return { confirmation, shown, asked };
+  }
+
+  it('passes the order label to the sick-day lines and shows them with the conflict', () => {
+    const { confirmation, shown, asked } = harness((_entity, label) =>
+      label === null ? null : sickDayOrderLines(TIM_CAUSE, null, label, 31));
+    expect(confirmation.request([7], () => true, 'Grab a snack')).toBe(true);
+    expect(asked).toEqual([[7, 'Grab a snack']]);
+    expect(plain(shown[0].people[0].sickDay!.proceed)).toContain('Tim does "Grab a snack" instead.');
+    expect(shown[0].token, 'the approval token is the simulation\'s, untouched').toBe('17');
+  });
+
+  it('shows the shipped message for a worker with no sick-day lines, and when nothing reads them', () => {
+    for (const lines of [() => null, undefined]) {
+      const { confirmation, shown } = harness(lines);
+      confirmation.request([7], () => true, 'Grab a snack');
+      expect(shown[0].people[0].sickDay).toBeUndefined();
+    }
+  });
+});
+
+describe('sickDayLinesFor', () => {
+  const REPORT: CareerReport = {
+    path: 0, level: 0, levels: 4, pay: 180, payMin: 180, payMax: 225, shifts: 2, mean: 68.7, last: 64,
+    poor: 0, good: 0, advanceWeeks: 2, jobSatisfaction: 0.55, warned: false, trend: 0, poorThreshold: 40, goodThreshold: 65,
+  };
+  const FACTORS: CareerFactors = { fit: 0.5, traitFit: 0.32, socialCapacity: 0.8, socialDemand: 0.3, mastery: 0.6, mood: -0.0236 };
+  const HOME: SickDayStatus = { state: 'home', startTick: at(39, 6, 0), endTick: at(39, 14, 0) };
+
+  const source = (overrides: Partial<SickDayOrderSource> = {}): SickDayOrderSource => ({
+    sickDayOf: () => HOME, careerReport: () => REPORT, careerFactors: () => FACTORS, sickDayScoreShare: () => 0.5,
+    illnessLabelOf: () => 'Flu', simName: () => 'Tim', goToWorkWalkMinutesOf: () => 134, clockTick: () => at(39, 9, 10),
+    dayTicks: () => DAY, ...overrides,
+  });
+
+  it('page 06: the walk left at 09:10 gives Cancel 11:24, $59 and 34, and Proceed 31', () => {
+    const lines = sickDayLinesFor(source(), 7, 'Grab a snack')!;
+    expect(plain(lines.cancel!)).toBe(
+      "Cancel: Tim keeps going to work and arrives about 11:24; about $59 pay and about 34 off the shift's score for arriving late.");
+    expect(plain(lines.proceed)).toBe(
+      "Proceed: Tim does \"Grab a snack\" instead. Tim has the flu, so the shift stays a sick day: no pay and about 31 off the shift's score.");
+  });
+
+  it('page 17: once the illness has ended, Proceed says Tim was too ill when the shift started', () => {
+    const lines = sickDayLinesFor(source({ illnessLabelOf: () => '', goToWorkWalkMinutesOf: () => 30,
+      careerFactors: () => ({ ...FACTORS, mood: 0.348 }), clockTick: () => at(39, 9, 40) }), 7, 'Grab a snack')!;
+    expect(plain(lines.proceed)).toContain('Tim was too ill when the shift started, so the shift stays a sick day');
+    expect(plain(lines.cancel!)).toContain('arrives about 10:10;');
+  });
+
+  it('gives Proceed alone while the simulation offers no walk read', () => {
+    const lines = sickDayLinesFor(source({ goToWorkWalkMinutesOf: undefined }), 7, 'Grab a snack')!;
+    expect(lines.cancel).toBeNull();
+    expect(plain(lines.proceed)).toContain('about 31 off the shift');
+  });
+
+  it('still gives the lines for a sick worker the player has sent: the mark stands on the way, and the dialog fires for that trip', () => {
+    // work_conflicts skips only a worker kept home; a manual trip is not kept home, so the
+    // dialog opens, and the sick-day mark (read as "home") stands until the first worked minute.
+    const conflictFor = (entity: number) => conflict({ ...person(entity, 'Tim', 120, 480), sickDay: sickDayLinesFor(source(), entity, 'Grab a snack')! });
+    const text = plain(formatWorkConflictRuns(conflictFor(7)));
+    expect(text).toContain('Proceed: Tim does "Grab a snack" instead.');
+    expect(text).not.toMatch(/shift hours remaining/);
+  });
+
+  it('is null for a worker not on a sick day, so the shipped sentences stay', () => {
+    expect(sickDayLinesFor(source({ sickDayOf: () => null }), 7, 'Grab a snack')).toBeNull();
+    expect(sickDayLinesFor(source({ sickDayOf: () => ({ state: 'settled', score: 32, base: 64 }) }), 7, 'Grab a snack')).toBeNull();
+  });
+
+  it('is null when the score or the share cannot be read', () => {
+    expect(sickDayLinesFor(source({ careerFactors: () => null }), 7, 'Grab a snack')).toBeNull();
+    expect(sickDayLinesFor(source({ sickDayScoreShare: undefined }), 7, 'Grab a snack')).toBeNull();
+    expect(sickDayLinesFor(source({ careerReport: () => null }), 7, 'Grab a snack')).toBeNull();
+  });
+});
+
+describe('the shell wiring', () => {
+  const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+
+  it('hands the dialog the order label and the sick-day lines, and draws the message with its semibold parts', () => {
+    expect(main).toContain('sim.setOrderGate((participants, submit, label) => workConfirmation.request(participants, submit, label));');
+    expect(main).toContain('sickDayLines: (entity, label) => sickDayLinesFor(sim, entity, label)');
+    expect(main).toContain('workMessage.replaceChildren(...runNodes(document, formatWorkConflictRuns(conflict)))');
+  });
+
+  it('gives the dock its Sick day status node', () => {
+    expect(main).toContain("document.getElementById('dock-sick-day')");
+    expect(main).toContain('sickDay: dockSickDay');
+  });
+});

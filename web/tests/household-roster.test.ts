@@ -177,6 +177,21 @@ describe('householdMembers', () => {
     ]);
   });
 
+  // Illness slice 2: a housemate whose open shift is a sick day carries the mark the dock reads.
+  it('marks a housemate whose open shift is a sick day, kept home or on the way to work, and no one else', () => {
+    const source = new MutableSource();
+    const marked = Object.assign(source, {
+      sickDayOf: (entity: number) => entity === 3
+        ? { state: 'home' as const, startTick: 360, endTick: 840 }
+        : entity === 2 ? { state: 'settled' as const, score: 30, base: 60 } : null,
+    });
+    expect(householdMembers(marked)).toEqual([
+      { simId: 0, entity: 3, name: 'Terri', sickDay: true },
+      { simId: 1, entity: 2, name: 'Doug' },
+      { simId: 2, entity: 10, name: 'Nadia' },
+    ]);
+  });
+
   it('represents all six members allowed by the M1 household contract', () => {
     const source = new MutableSource();
     source.idsValue = new Uint32Array([16, 11, 15, 12, 14, 13]);

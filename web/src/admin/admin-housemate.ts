@@ -43,6 +43,9 @@ export interface HousemateLibrary {
   readonly limits: AdminLimits;
 }
 
+/** The flu as the simulation would start it now: its kind code and the length it draws, in whole days. */
+export interface FluStart { readonly kind: number; readonly lengthDays: number }
+
 /** One row of the repetition labels the game already words. */
 export interface RepeatedLabel { readonly key: string; readonly object: string; readonly activity: string }
 
@@ -71,6 +74,14 @@ export interface HousemateSource {
   clockTick(): number;
   dayTicks(): number;
   deathEnabled(): boolean;
+  /** Whether colds and flu can begin, from the Options setting (issue 380). */
+  illnessEnabled(): boolean;
+  /**
+   * The flu's kind code and the length `illness::roll::length_days` draws for this housemate at the
+   * current minute, or null when the simulation cannot say. The browser neither hard-codes the kind
+   * nor draws the length, so with null the Give the flu button stays disabled.
+   */
+  fluStartFor(sim: number): FluStart | null;
 }
 
 function signed(score: number): string {
@@ -174,7 +185,7 @@ class HousemateTab implements AdminTab {
     const member = this.context.selected();
     const person = member === null ? null : this.source.adminPerson(member.simId);
     if (member === null || person === null) {
-      for (const section of this.sections) { section.body.replaceChildren(); section.actions.replaceChildren(); }
+      for (const section of this.sections) { section.body.replaceChildren(); section.actions.replaceChildren(); section.note.hidden = true; }
       return;
     }
     this.library ??= this.source.library();
@@ -200,11 +211,26 @@ class HousemateTab implements AdminTab {
     const doc = this.context.doc;
     const section = this.needs;
     const max = library.needMax;
+    // Give the flu starts at the beginning of its course, through the one StartIllness change; with illness off
+    // in Options it is disabled, and the note beside it says why. On a housemate who is already ill, the
+    // simulation ends that illness first.
+    const illnessOn = this.source.illnessEnabled();
+    const flu = illnessOn ? this.source.fluStartFor(sim) : null;
     rebuild(doc, section.actions, section.heading, () => [actionButton(doc, {
       text: W.fillNeeds(name), key: 'fill-needs', intent: 'affirmative',
       disabled: person.needs.every(value => Math.round(value) >= max),
       onClick: () => this.send(section, person.needs.map((_, need) => ({ edit: 'SetNeed', sim, need, value: max })), undoLabels.fillNeeds),
+    }), actionButton(doc, {
+      text: W.giveFlu(name), key: 'give-flu', disabled: flu === null,
+      onClick: () => {
+        const start = this.source.fluStartFor(sim);
+        if (start === null) return;
+        this.send(section, [{ edit: 'StartIllness', sim, kind: start.kind, length_days: start.lengthDays, elapsed_minutes: 0 }],
+          undoLabels.giveFlu(name));
+      },
     })]);
+    section.note.textContent = illnessOn ? '' : W.illnessOff;
+    section.note.hidden = illnessOn;
     rebuild(doc, section.body, section.heading, () => {
       const rows = person.needs.map((value, need) => sliderRow({
         doc, label: library.needNames[need] ?? `Need ${need + 1}`, key: `need-${need}`, min: 0, max, step: 1, decimals: 0, value,

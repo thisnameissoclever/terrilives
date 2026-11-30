@@ -83,11 +83,13 @@ function setup() {
     alert: fake.createElement('p'),
     announcement: fake.createElement('p'),
     illness: fake.createElement('span'),
+    sickDay: fake.createElement('span'),
     danger: fake.createElement('span'),
     critical: fake.createElement('span'),
     roster: fake.createElement('div'),
   };
   elements.illness.hidden = true;
+  elements.sickDay.hidden = true;
   elements.danger.hidden = true;
   const buttons = ['Tim', 'Bill', 'Casey'].map((name, index) => {
     const button = fake.createElement('button');
@@ -117,6 +119,37 @@ const danger = (member: HouseholdMember, needs: string[] = ['hunger']): Househol
 });
 
 describe('the dock status', () => {
+  // Illness slice 2: "Sick day" follows the illness status while the open shift is a sick day.
+  it('shows Sick day for the selected housemate while their open shift is a sick day, ill or not', () => {
+    const t = setup();
+    t.show([{ ...t.members.Tim, illness: 'Flu', sickDay: true }, t.members.Bill], 0);
+    expect(t.elements.sickDay.hidden).toBe(false);
+    expect(t.elements.sickDay.textContent).toBe('Sick day');
+    expect(t.elements.illness.hidden).toBe(false);
+    // The illness has ended: the status stays, because the sick day lasts the whole shift.
+    t.show([{ ...t.members.Tim, sickDay: true }, t.members.Bill], 0);
+    expect(t.elements.illness.hidden).toBe(true);
+    expect(t.elements.sickDay.hidden).toBe(false);
+    expect(t.elements.sickDay.textContent).toBe('Sick day');
+  });
+
+  it('shows no Sick day for a housemate without one, and follows the selection', () => {
+    const t = setup();
+    const members = [{ ...t.members.Tim, illness: 'Flu', sickDay: true as const }, t.members.Bill];
+    t.show(members, 1);
+    expect(t.elements.sickDay.hidden, 'the selected housemate has none').toBe(true);
+    expect(t.elements.sickDay.textContent).toBe('');
+    t.show(members, 0);
+    expect(t.elements.sickDay.hidden).toBe(false);
+    t.show([{ ...t.members.Tim, illness: 'Flu' }, t.members.Bill], 0);
+    expect(t.elements.sickDay.hidden, 'the shift settled or closed').toBe(true);
+  });
+
+  it('keeps the status after the illness and before the danger status in the page', () => {
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    expect(html).toContain('<span id="dock-illness" hidden></span><span id="dock-sick-day" hidden></span><span id="dock-danger" hidden></span>');
+  });
+
   it('shows nothing while nobody is in danger or ill', () => {
     const t = setup();
     t.show(Object.values(t.members), 0);

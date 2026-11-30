@@ -1,3 +1,4 @@
+import type { SickDayStatus } from '../bridge.js';
 import { emptyDeadlyNeeds, rosterLabel } from './household-words.js';
 import { dangerIcon, thermometerIcon } from './status-icons.js';
 
@@ -9,6 +10,8 @@ export interface HouseholdRosterSource {
   deathWarning?(entityIndex: number): string;
   /** The kind label of a housemate's illness, such as "Cold", or '' when they are well (issue 380). */
   illnessLabelOf?(entityIndex: number): string;
+  /** The housemate's sick day, or null with none (illness slice 2). */
+  sickDayOf?(entityIndex: number): SickDayStatus | null;
   /** The need levels in `needNames` order; read only to name the empty needs behind a death warning. */
   needsOf?(entityIndex: number): ArrayLike<number>;
   needNames?(): readonly string[];
@@ -31,6 +34,8 @@ export interface HouseholdMember {
   readonly emptyNeeds?: readonly string[];
   /** The kind label of the housemate's illness, present only while they are ill. */
   readonly illness?: string;
+  /** True while their open shift is a sick day: kept home, or on the way to work before a minute worked. */
+  readonly sickDay?: true;
 }
 
 export interface HouseholdRosterSurface {
@@ -63,6 +68,7 @@ export function householdMembers(source: HouseholdRosterSource): HouseholdMember
     if (name === '') continue;
     const warning = source.deathWarning?.(entity);
     const illness = source.illnessLabelOf?.(entity);
+    const sickDay = source.sickDayOf?.(entity)?.state === 'home';
     const emptyNeeds = warning ? emptyNeedsOf(source, entity) : [];
     members.push({
       simId,
@@ -71,6 +77,7 @@ export function householdMembers(source: HouseholdRosterSource): HouseholdMember
       ...(warning ? { warning } : {}),
       ...(emptyNeeds.length > 0 ? { emptyNeeds } : {}),
       ...(illness ? { illness } : {}),
+      ...(sickDay ? { sickDay: true as const } : {}),
     });
   }
 

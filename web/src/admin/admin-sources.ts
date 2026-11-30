@@ -94,5 +94,7 @@ export function housemateSource(sim: SimBridge): HousemateSource {
     clockTick: () => sim.clockTick(),
     dayTicks: () => sim.dayTicks(),
     deathEnabled: () => sim.deathEnabled(),
+    illnessEnabled: () => sim.commonIllnessEnabled(),
+    fluStartFor: id => withEntity(id, null, entity => sim.fluStartOf(entity)),
   };
 }

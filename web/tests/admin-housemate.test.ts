@@ -3,7 +3,7 @@ import type { CareerShift, SkillStanding } from '../src/bridge.js';
 import type {
   AdminJobOption, AdminMoodlet, AdminPerson, AdminRepetition, AdminTimer,
 } from '../src/admin/codec.js';
-import { createHousemateTab, type HousemateLibrary, type HousemateSource } from '../src/admin/admin-housemate.js';
+import { createHousemateTab, type FluStart, type HousemateLibrary, type HousemateSource } from '../src/admin/admin-housemate.js';
 import type { AdminMember } from '../src/admin/admin-panel.js';
 import { COMPACT_HUD_MEDIA_QUERY } from '../src/ui/compact-hud.js';
 import { enter, finders, release, tabHarness } from './helpers/admin-tab.js';
@@ -57,6 +57,9 @@ interface World {
   now: number;
   death: boolean;
   labels: { key: string; object: string; activity: string }[];
+  /** Whether illness is on in Options, and the flu as the simulation would start it for this housemate. */
+  illnessOn: boolean;
+  flu: FluStart | null;
 }
 
 function timLike(): World {
@@ -91,6 +94,8 @@ function timLike(): World {
     traits: [0, 0.24, 1, 0.6, 2, 0],
     now: 1000,
     death: false,
+    illnessOn: true,
+    flu: { kind: 2, lengthDays: 9 },
     labels: [
       { key: '4:1', object: 'Fridge', activity: 'Grab a snack' },
       { key: '9:0', object: 'Shelf', activity: 'Read a book' },
@@ -130,6 +135,8 @@ function build(worlds: Map<number, World> = new Map([[3, timLike()], [5, timLike
     clockTick: () => get(3).now,
     dayTicks: () => 1440,
     deathEnabled: () => get(3).death,
+    illnessEnabled: () => get(3).illnessOn,
+    fluStartFor: sim => get(sim).flu,
   };
   const tab = h.attach(createHousemateTab(source)(h.context));
   expect(tab.body).toBeDefined();
@@ -191,6 +198,45 @@ describe('Needs and life satisfaction', () => {
     expect(edits(b)).toEqual(NEED_NAMES.map((_, need) => ({ edit: 'SetNeed', sim: 3, need, value: 100 })));
     expect(labelOf(b)).toBe('Fill needs');
     expect(b.h.sent).toHaveLength(1);
+  });
+
+  it('gives the flu as one StartIllness change from the kind and length the simulation reads, with its own Undo label', () => {
+    const b = build();
+    const button = b.f.button('Give Tim the flu') as unknown as { disabled: boolean; click(): void };
+    expect(button.disabled).toBe(false);
+    button.click();
+    expect(edits(b)).toEqual([{ edit: 'StartIllness', sim: 3, kind: 2, length_days: 9, elapsed_minutes: 0 }]);
+    expect(labelOf(b)).toBe('Give Tim the flu');
+    expect(b.h.sent).toHaveLength(1);
+    expect(b.f.text(), 'no note while illness is on').not.toContain('Illness is off in Options.');
+  });
+
+  it('names the chosen housemate on the Give the flu button, beside Fill', () => {
+    const b = build();
+    b.h.state.selected = MEMBERS[1];
+    b.h.state.tab!.refresh();
+    expect(b.f.button('Give Bill the flu')).toBeDefined();
+    expect(() => b.f.button('Give Tim the flu')).toThrow();
+  });
+
+  it('disables Give the flu with a note while illness is off in Options, and sends nothing', () => {
+    const world = timLike();
+    world.illnessOn = false;
+    const b = build(new Map([[3, world], [5, timLike()]]));
+    const button = b.f.button('Give Tim the flu') as unknown as { disabled: boolean; click(): void };
+    expect(button.disabled).toBe(true);
+    expect(b.f.section('Needs').textContent).toContain('Illness is off in Options.');
+    expect(b.f.section('Needs').querySelector('.admin-section-note')!.hidden).toBe(false);
+    button.click();
+    expect(b.h.sent).toEqual([]);
+  });
+
+  it('disables Give the flu, with no note, while the simulation cannot yet say how long the flu lasts', () => {
+    const world = timLike();
+    world.flu = null;
+    const b = build(new Map([[3, world], [5, timLike()]]));
+    expect((b.f.button('Give Tim the flu') as unknown as { disabled: boolean }).disabled).toBe(true);
+    expect(b.f.text()).not.toContain('Illness is off in Options.');
   });
 
   it('disables Fill while every need is already full', () => {

@@ -308,7 +308,15 @@ const VARIANT_TALK_TO = 4;
 const VARIANT_USE_OBJECT_FIRST = 5;
 const VARIANT_TALK_TO_FIRST = 6;
 
-export type OrderGate = (participants: readonly number[], submit: (approval?: string) => boolean) => boolean;
+/**
+ * Every new browser order crosses this gate before anything is staged.
+ * `label` is the order's own label as the menu draws it, such as "Grab a
+ * snack", or null for an order whose label the bridge cannot name (a book,
+ * a chore or the dishes, which carry no label to this point).
+ */
+export type OrderGate = (
+  participants: readonly number[], submit: (approval?: string) => boolean, label: string | null,
+) => boolean;
 
 function isU64Text(value: string): boolean {
   return /^(0|[1-9][0-9]*)$/.test(value) && BigInt(value) <= 0xffffffffffffffffn;
@@ -850,7 +858,9 @@ export class SimBridge {
   setOrderGate(gate: OrderGate | null): void { this.orderGate = gate; }
 
   /** Every new browser order crosses this gate before anything is staged. */
-  private stagePlayerOrder(participants: readonly number[], stage: (token: string) => boolean): boolean {
+  private stagePlayerOrder(
+    participants: readonly number[], stage: (token: string) => boolean, label: string | null = null,
+  ): boolean {
     let submitted = false;
     const submit = (approval?: string): boolean => {
       if (submitted) return false;
@@ -858,7 +868,7 @@ export class SimBridge {
       const token = approval ?? this.workConflictsOf(participants).token;
       return isU64Text(token) && stage(token);
     };
-    return this.orderGate ? this.orderGate(participants, submit) : submit();
+    return this.orderGate ? this.orderGate(participants, submit, label) : submit();
   }
 
   private stageTypedPlayerOrder(participants: readonly number[], stage: () => boolean): boolean {
@@ -2017,6 +2027,42 @@ export class SimBridge {
     return this.handle.sick_day_score_share();
   }
 
+  /**
+   * The flu as the simulation would start it for the housemate at `entityIndex`
+   * now: its kind code from the content and the length `illness::roll::length_days`
+   * draws (hashed from the saved stream's digest, the kind's code, the minute and
+   * the housemate's id, so a replay draws the same), in whole days. The admin
+   * panel's Give the flu button sends `StartIllness` with these.
+   *
+   * NOT YET AVAILABLE: no wasm export returns the kind code or a drawn length
+   * (`illness_of` and `illness_label_of` read a current illness only, and
+   * `roll::length_days` is `pub(crate)`), so this answers null and the button
+   * stays disabled. The read to add is a `SimHandle` export
+   * `flu_start_of(entity_index) -> Vec<u32>`, `[kind, length_days]` or empty,
+   * built on the content's flu kind and `roll::length_days`.
+   */
+  fluStartOf(_entityIndex: number): { readonly kind: number; readonly lengthDays: number } | null {
+    return null;
+  }
+
+  /**
+   * Whole game minutes the person would walk to the street if sent to work
+   * now: `critical_choices::travel_ticks` over the route
+   * `attendance::departure_route` finds, from where they stand (the distance
+   * left, for one already walking) and at the pace
+   * `illness::effects::of_entity(..).walk_ticks_per_tile` gives now. The Career
+   * tab's Go to work line and the work-conflict dialog's Cancel line need it.
+   *
+   * NOT YET AVAILABLE: no wasm export reads the route or the pace, so this
+   * answers null, and the sick-day box then shows what needs no walk. The read
+   * to add is a `SimHandle` export `go_to_work_walk_minutes(entity_index) ->
+   * Option<u32>`, computed at most once per game minute per person; this
+   * method then calls it and nothing else changes.
+   */
+  goToWorkWalkMinutesOf(_entityIndex: number): number | null {
+    return null;
+  }
+
   familyTies(): Uint32Array {
     return this.handle.family_ties();
   }
@@ -2261,9 +2307,12 @@ export class SimBridge {
     pushVarint(bytes, agent);
     pushVarint(bytes, named);
     pushVarint(bytes, interaction);
-    const participants = variant === VARIANT_TALK_TO || variant === VARIANT_TALK_TO_FIRST ? [agent, named] : [agent];
+    const talk = variant === VARIANT_TALK_TO || variant === VARIANT_TALK_TO_FIRST;
+    const participants = talk ? [agent, named] : [agent];
     const command = new Uint8Array(bytes);
-    return this.stagePlayerOrder(participants, token => this.handle.enqueue_confirmed_order(command, token));
+    // The label the menu drew for this row: the object's own interaction, or the social vocabulary's.
+    const label = this.orderGate === null ? null : (talk ? this.socialLabels() : this.interactionLabels(named))[interaction] ?? null;
+    return this.stagePlayerOrder(participants, token => this.handle.enqueue_confirmed_order(command, token), label);
   }
 
   /**

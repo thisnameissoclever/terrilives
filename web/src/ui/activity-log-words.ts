@@ -163,6 +163,15 @@ export function illnessEnded(label: string, reason: number): string {
   return reason === 0 ? `Recovered from ${illnessNoun(label)}` : `No longer has ${illnessNoun(label)}`;
 }
 
+/**
+ * Illness slice 2: a worker stays home from a shift, `Took a sick day with the
+ * flu`. `illness` is the kind's label from the simulation's table, or null for
+ * a kind the table does not hold, which loses the clause.
+ */
+export function tookSickDay(illness: string | null): string {
+  return illness === null ? 'Took a sick day' : `Took a sick day with ${illnessNoun(illness)}`;
+}
+
 /** Details numbers ([AL-numbers]); callers omit a number that rounds to zero. */
 export function signed(value: number): string { return value > 0 ? `+${value}` : `${value}`; }
 export function socialGained(points: number): string { return `${signed(points)} Social`; }

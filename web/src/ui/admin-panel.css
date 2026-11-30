@@ -128,6 +128,10 @@
 .admin-range:empty { display: none; }
 .admin-section-actions { margin-left: auto; display: inline-flex; gap: 6px; }
 .admin-section-actions:empty { display: none; }
+/* A note after a heading row's buttons (illness off in Options, beside Give the flu). It takes its own
+   line under the buttons, as the bill rows place a note under theirs, so the buttons keep their width and
+   their one-line labels: right-aligned under them beside the heading, left-aligned on a phone. */
+.admin-section-head > .admin-section-note { flex: 1 1 100%; margin: 0; text-align: right; }
 /*
  * The six sections that fold on a phone are details elements. On a desktop they
  * are always open and look like the other cards: no marker, no summary line,
@@ -337,4 +341,5 @@
   .admin-section-head { min-height: 0; }
   .admin-section-head > .admin-section-actions { flex: 1 0 100%; margin-left: 0; }
   .admin-section-head > .admin-section-actions > .admin-action { flex: 1 1 auto; }
+  .admin-section-head > .admin-section-note { text-align: left; }
 }

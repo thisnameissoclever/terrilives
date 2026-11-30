@@ -634,6 +634,24 @@
       #sim-career .career-work p { margin: 0; }
       .career-work-note { color: var(--hud-muted); font-size: 12px; }
       .career-work-late { color: #f0c36b; font-weight: 600; }
+      /* Go to work box while a worker is on a sick day (illness slice 2): the amber
+         headline carries the cost of staying home, and the note holds one line, the
+         Go to work estimate or the reason it is not available. The line reads at the
+         headline's size in the panel's ordinary text colour, its label and figures
+         semibold. The line about going to work has a labelled form for a wide box
+         and an unlabelled one for a phone, where the button sits directly below it. */
+      #sim-career .career-work-choices { display: grid; gap: 3px; }
+      #sim-career .career-work-choice strong { color: var(--hud-text); font-weight: 600; }
+      #sim-career .career-work-text strong { font-weight: 600; }
+      #sim-career .career-work-note.career-work-choices { color: var(--hud-text); font-size: inherit; }
+      #sim-career .career-work-choice-narrow { display: none; }
+      @media (max-width: 600px) {
+        #sim-career .career-work-choice-wide { display: none; }
+        #sim-career .career-work-choice-narrow { display: inline; }
+        /* The box stacks: the text across the full width, then Go to work at the 44-pixel touch height. */
+        #sim-career .career-work.career-work-sick-day { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+        #sim-career .career-work-sick-day .career-work-button { grid-row: auto; order: 1; width: 100%; min-height: 44px; margin-top: 2px; }
+      }
       .career-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 18px; margin: 10px 0 4px; }
       .career-facts[hidden] { display: none; }
       .career-facts > div { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
@@ -1412,6 +1430,7 @@
       .order-failure-squiggle { position: relative; z-index: 1; width: 100%; height: 100%; fill: none; stroke: #713a37; stroke-width: 2.4; stroke-linecap: round; }
       #work-order-dialog { max-width: min(30rem, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
       #work-order-message { white-space: pre-line; line-height: 1.5; }
+      #work-order-dialog h2 { margin-top: 0; }
       #work-order-dialog menu { display: flex; justify-content: flex-end; gap: 10px; padding: 0; }
       #order-history { max-height: 240px; overflow: auto; user-select: text; }
       #order-history-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -1692,7 +1711,7 @@
       <!-- The warnings, said once when they change; the box above is rebuilt on every selection and so is not a live region. -->
       <p id="dock-alert-announcement" role="status" aria-live="polite"></p>
       <div id="sim-dock-header">
-        <div id="sim-identity"><strong id="needs-caption">Select a person</strong><span class="dock-activity-line"><button id="dock-activity" type="button"></button><span id="dock-illness" hidden></span><span id="dock-danger" hidden></span><span id="dock-critical"></span></span></div>
+        <div id="sim-identity"><strong id="needs-caption">Select a person</strong><span class="dock-activity-line"><button id="dock-activity" type="button"></button><span id="dock-illness" hidden></span><span id="dock-sick-day" hidden></span><span id="dock-danger" hidden></span><span id="dock-critical"></span></span></div>
         <button id="edit-housemate" class="hud-button" type="button" hidden disabled>Edit</button>
         <div id="dock-wellbeing">
           <section id="mood-block" aria-label="Mood">
