@@ -74,6 +74,41 @@ fn admin_start_illness_sets_kind_length_and_elapsed() {
     assert_eq!(streams(&sim), before);
 }
 
+/// A start on a housemate who is already ill logs the current illness as
+/// ended by the admin before the new one begins, so the Log never shows
+/// two onsets with no end between them.
+#[test]
+fn a_start_on_an_ill_housemate_logs_the_end_before_the_new_onset() {
+    use crate::activity_log::LogKind;
+    let mut sim = two_days_in();
+    sim.set_activity_log_enabled(true);
+    let who = people(&mut sim)[0];
+    applied(&mut sim, start(who, FLU, 9, 90));
+    applied(&mut sim, start(who, COLD, 4, 0));
+    let illness_lines: Vec<_> = sim
+        .activity_log()
+        .records()
+        .filter(|record| record.actor() == who)
+        .filter_map(|record| match record.kind() {
+            Some(LogKind::IllnessBegan) => Some(("began", record.value(0), None)),
+            Some(LogKind::IllnessEnded) => Some(("ended", record.value(0), Some(record.value(1)))),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        illness_lines,
+        vec![
+            ("began", FLU as i32, None),
+            (
+                "ended",
+                FLU as i32,
+                Some(crate::illness::EndReason::Admin as i32)
+            ),
+            ("began", COLD as i32, None),
+        ]
+    );
+}
+
 /// Every refusal, each with the hash and the journal unchanged.
 #[test]
 fn admin_illness_edits_refuse_bad_values() {

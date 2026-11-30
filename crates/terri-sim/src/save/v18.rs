@@ -35,10 +35,10 @@ pub(crate) fn is_work_command(command: &SimCommand) -> bool {
 }
 
 /// Whether `command` is the common illness setting (issue 380), which no
-/// schema up to thirty-five can record. Every writer up to schema
-/// thirty-five leaves it out of the queue it saves and out of the positions
+/// schema up to thirty-six can record. Every writer up to schema
+/// thirty-six leaves it out of the queue it saves and out of the positions
 /// it counts, so the rest of the queue still loads in order; schema
-/// thirty-six carries it.
+/// thirty-seven carries it.
 pub(crate) fn is_illness_command(command: &SimCommand) -> bool {
     matches!(command, SimCommand::SetCommonIllness { .. })
 }

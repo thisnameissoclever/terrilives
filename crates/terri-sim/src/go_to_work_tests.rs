@@ -207,7 +207,7 @@ fn older_writers_leave_a_queued_go_to_work_out() {
     assert_eq!(loaded.world_hash(), with.world_hash());
 }
 
-/// Illness (issue 380, [IL-settings]): every writer up to schema 35 leaves a
+/// Illness (issue 380, [IL-settings]): every writer up to schema 36 leaves a
 /// queued common illness setting out, with the positions it would count, so
 /// the rest of the queue, Go to work's positions included, saves exactly as
 /// it does without it and loads in order.
@@ -253,10 +253,11 @@ fn older_writers_leave_a_queued_common_illness_setting_out() {
         vec![(2, SavedQueuedWorkCommand::GoToWork { agent })],
         "Go to work keeps the position it has without the settings"
     );
-    let current = with.save_snapshot_v35();
-    assert_eq!(current, without.save_snapshot_v35());
+    assert_eq!(with.save_snapshot_v35(), without.save_snapshot_v35());
+    let newest_older = with.save_snapshot_v36();
+    assert_eq!(newest_older, without.save_snapshot_v36());
     let mut loaded = Sim::new_from_shipped_lot();
-    loaded.load_snapshot_v35(current).expect("loads");
+    loaded.load_snapshot_v36(newest_older).expect("loads");
     assert_eq!(
         loaded.world().resource::<CommandQueue>().as_slice(),
         ordinary.as_slice()

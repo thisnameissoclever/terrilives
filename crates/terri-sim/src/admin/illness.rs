@@ -1,9 +1,10 @@
 //! The illness edits (issue 380, [IL-admin] in
 //! `docs/specs/2026-11-28-illness.md`): start an illness of a stated kind,
 //! length and elapsed time, and end one. Neither draws a random number.
-//! A start replaces a current illness; a start of a kind whose class is
-//! switched off is refused, so no illness of a switched-off class exists
-//! ([P8] in the slice 1 plan).
+//! A start replaces a current illness, which first ends with the admin as
+//! its reason, so the Log shows the end and then the new onset. A start of
+//! a kind whose class is switched off is refused, so no illness of a
+//! switched-off class exists ([P8] in the slice 1 plan).
 use super::housemate::person;
 use super::AdminRefusal;
 use crate::illness::{self, EndReason, Illnesses};
@@ -59,6 +60,10 @@ pub(super) fn apply(world: &mut World, change: &AdminEdit) {
             elapsed_minutes,
         } => {
             let now = world.resource::<SimClock>().tick;
+            // A start on someone already ill ends that illness first, so
+            // the Log shows it ending before the new one begins. On a well
+            // housemate this does nothing.
+            illness::end(world, SimId(sim), EndReason::Admin);
             illness::start(
                 world,
                 SimId(sim),

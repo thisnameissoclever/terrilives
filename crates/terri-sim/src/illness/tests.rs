@@ -306,6 +306,56 @@ fn a_shift_counts_on_the_day_it_ends() {
     assert_eq!(chance(&sim, people[2], ROLL), 0.1);
 }
 
+/// [IL-origin] and [P3]: a shift the worker really works reaches the daily
+/// roll. The chance is so small that a day off never rolls, and the shift
+/// multiplier makes a worked day certain, so the worker stays well after
+/// the day off and falls ill at the roll after the day worked. A roll that
+/// ignored the shift, or applied the multiplier every day, fails here.
+#[test]
+fn a_worked_shift_raises_the_real_daily_roll() {
+    use crate::careers::go_to_work_tests::fixture;
+    let mut sure = kind(1, 3, 3, 1e-9);
+    sure.shift_multiplier = 2e9;
+    let (mut sim, actor, _) = fixture(|pack| {
+        // The only working day is day 1, so day 0 is a day off.
+        let day_one =
+            terri_core::clock::weekday(DAY, pack.tuning.day_ticks, pack.tuning.first_weekday);
+        pack.careers[0].working_days = 1 << day_one;
+        pack.illness = terri_data::pack::IllnessTable {
+            roll_minute: ROLL as u32,
+            kinds: vec![sure.clone()],
+        };
+    });
+    assert_eq!(
+        sim.world().resource::<Content>().0.tuning.day_ticks,
+        DAY as u32
+    );
+    let worker = *sim.world().get::<SimId>(actor).unwrap();
+    let now = |sim: &Sim| sim.world().resource::<SimClock>().tick;
+    let worked = |sim: &Sim| {
+        sim.world()
+            .get_resource::<crate::attendance::Attendance>()
+            .map_or(0, |attendance| {
+                attendance
+                    .outcomes
+                    .iter()
+                    .filter(|outcome| outcome.sim == worker.0 && outcome.worked_minutes > 0.0)
+                    .count()
+            })
+    };
+    while now(&sim) <= ROLL + 1 {
+        sim.tick();
+    }
+    assert_eq!(worked(&sim), 0, "day 0 is a day off");
+    assert!(row(&sim, worker).is_none(), "a day off never rolls");
+    while now(&sim) <= DAY + ROLL + 1 {
+        sim.tick();
+    }
+    assert_eq!(worked(&sim), 1, "the worker worked the day 1 shift");
+    let illness = row(&sim, worker).expect("the roll after a worked shift is certain");
+    assert_eq!(illness.start, DAY + ROLL);
+}
+
 /// [L5]: the onsets of one minute are visited in `SimId` order even when
 /// archetype churn has moved the lower id behind the higher one.
 #[test]

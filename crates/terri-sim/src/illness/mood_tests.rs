@@ -242,6 +242,71 @@ fn illness_and_concern_name_their_causes_in_the_log() {
     assert_eq!(CauseKind::Concern as u32, 24);
 }
 
+/// One run of an illness from onset through recovery, with the Log on or
+/// off: the world hash after every tick, the shared stream at the end and
+/// every record staged.
+fn illness_run(
+    log: bool,
+) -> (
+    Vec<u64>,
+    terri_core::SimRng,
+    Vec<crate::activity_log::LogRecord>,
+) {
+    use crate::activity_log::{LogRecord, RECORD_WORDS};
+    let mut fast = kind(1, 1, 1, 0.0);
+    fast.concern_strength = 30.0;
+    fast.concern_build_days = 0;
+    let (mut sim, people) = world_with(vec![fast], 2);
+    sim.set_activity_log_enabled(log);
+    household(&mut sim, &people, &[(1, 0, 1.0)]);
+    set_clock(&mut sim, START);
+    super::start(sim.world_mut(), people[0], 1, START, 1);
+    let (mut hashes, mut staged, mut out) = (Vec::new(), Vec::new(), Vec::new());
+    for _ in 0..DAY + 120 {
+        sim.tick();
+        sim.take_activity_log(&mut out);
+        staged.extend(
+            out.chunks_exact(RECORD_WORDS)
+                .map(|words| LogRecord(words.try_into().unwrap())),
+        );
+        out.clear();
+        hashes.push(sim.world_hash());
+    }
+    assert!(
+        sim.world().resource::<Illnesses>().get(people[0]).is_none(),
+        "the illness has ended"
+    );
+    (
+        hashes,
+        sim.world().resource::<terri_core::SimRng>().clone(),
+        staged,
+    )
+}
+
+/// [IL-mood] and [IL-tests]: the Log never changes the world while it
+/// records an onset, a recovery, and the mood changes illness and concern
+/// cause.
+#[test]
+fn the_log_never_changes_an_illness_from_onset_to_recovery() {
+    let (on, on_rng, records) = illness_run(true);
+    let (off, off_rng, none) = illness_run(false);
+    assert!(none.is_empty(), "a disabled log stages nothing");
+    let kinds = |kind| records.iter().any(|record| record.kind() == Some(kind));
+    assert!(kinds(LogKind::IllnessBegan) && kinds(LogKind::IllnessEnded));
+    for cause in [CauseKind::Illness as u32, CauseKind::Concern as u32] {
+        assert!(
+            records.iter().any(|record| record.kind() == Some(LogKind::MoodChange)
+                && record.label() == cause),
+            "mood cause {cause} is logged"
+        );
+    }
+    if let Some(tick) = on.iter().zip(&off).position(|(a, b)| a != b) {
+        panic!("the world diverged at tick {tick}");
+    }
+    assert_eq!(on.len(), off.len());
+    assert_eq!(on_rng, off_rng);
+}
+
 /// [AP-c-sources]: the admin panel reads kind 50 with the illness code and
 /// kind 51 with the ill housemate's `SimId`.
 #[test]
