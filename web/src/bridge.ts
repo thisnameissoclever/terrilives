@@ -153,13 +153,23 @@ export interface IllnessStatus {
 }
 
 /**
+ * A worker's sick day (illness slice 2): kept home for the open shift from
+ * `startTick` to `endTick`, or a last settled shift that was a sick day, with
+ * the `score` that joined the week out of the full shift's `base`.
+ */
+export type SickDayStatus =
+  | { readonly state: 'home'; readonly startTick: number; readonly endTick: number }
+  | { readonly state: 'settled'; readonly score: number; readonly base: number };
+
+/**
  * What the Go to work box shows for one person ([CT-web] item 2 of the
- * Career tab spec). Due, late and early name the shift with its start and
- * end and the tick from which the command applies; early with no shift in
+ * Career tab spec). Due, late, early and sick (kept home for a started
+ * shift, illness slice 2) name the shift with its start and end and the tick
+ * from which the command applies; early with no shift in
  * the coming week and every other state leave what they do not know null,
  * and at work keeps only the end of the shift.
  */
-export type GoToWorkState = 'none' | 'due' | 'late' | 'early' | 'atWork' | 'outbound' | 'inbound';
+export type GoToWorkState = 'none' | 'due' | 'late' | 'early' | 'atWork' | 'outbound' | 'inbound' | 'sick';
 
 export interface GoToWorkStatus {
   readonly state: GoToWorkState;
@@ -169,7 +179,7 @@ export interface GoToWorkStatus {
 }
 
 /** The runtime's state numbers, in order. */
-const GO_TO_WORK_STATES: readonly GoToWorkState[] = ['none', 'due', 'late', 'early', 'atWork', 'outbound', 'inbound'];
+const GO_TO_WORK_STATES: readonly GoToWorkState[] = ['none', 'due', 'late', 'early', 'atWork', 'outbound', 'inbound', 'sick'];
 
 export interface CareerShiftSource {
   readonly path: number;
@@ -1983,6 +1993,28 @@ export class SimBridge {
   illnessLabelOf(entityIndex: number): string {
     if (!isU32(entityIndex)) return '';
     return this.handle.illness_label_of(entityIndex);
+  }
+
+  /** The worker's sick day, or null with none, for anything but a living person, or an unusable answer. */
+  sickDayOf(entityIndex: number): SickDayStatus | null {
+    if (!isU32(entityIndex)) return null;
+    const values = Array.from(this.handle.sick_day_of(entityIndex));
+    if (values.length !== 3) return null;
+    const [code, first, second] = values;
+    if (code === 1) {
+      return isTick(first) && isTick(second) && second > first
+        ? { state: 'home', startTick: first, endTick: second } : null;
+    }
+    if (code === 2) {
+      const usable = Number.isFinite(first) && Number.isFinite(second) && first >= 0 && first <= second;
+      return usable ? { state: 'settled', score: first, base: second } : null;
+    }
+    return null;
+  }
+
+  /** The share of a full shift's score a sick day adds to the week, from the tuning. */
+  sickDayScoreShare(): number {
+    return this.handle.sick_day_score_share();
   }
 
   familyTies(): Uint32Array {

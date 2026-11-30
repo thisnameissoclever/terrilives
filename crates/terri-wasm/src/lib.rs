@@ -1128,6 +1128,36 @@ impl SimHandle {
             .map_or_else(String::new, |view| view.label)
     }
 
+    /// The sick day of the worker at `entity_index` (illness slice 2):
+    /// `[1, start_tick, end_tick]` while kept home for the open shift,
+    /// `[2, score, base]` when their last settled shift was a sick day, with
+    /// the score that joined the week and the full shift's base, and empty
+    /// otherwise or for anything but a living housemate.
+    pub fn sick_day_of(&self, entity_index: u32) -> Vec<f64> {
+        use terri_sim::attendance::SickDayView;
+        match self.sim.sick_day_of(entity_index) {
+            None => Vec::new(),
+            Some(SickDayView::Home {
+                start_tick,
+                end_tick,
+            }) => vec![1.0, start_tick as f64, end_tick as f64],
+            Some(SickDayView::Settled { score, base }) => {
+                vec![2.0, f64::from(score), f64::from(base)]
+            }
+        }
+    }
+
+    /// The share of a full shift's score a sick day adds to the week, from
+    /// the compiled illness tuning, for the sick-day wording.
+    pub fn sick_day_score_share(&self) -> f32 {
+        self.sim
+            .world()
+            .resource::<Content>()
+            .0
+            .illness
+            .sick_day_score_share
+    }
+
     /// Stages recording that the sim at entity index `who` is `relation` to
     /// the sim at index `to`, with 4 for no relation at all - [FM-tie].
     /// False when the numbers are not two indices and a relation.

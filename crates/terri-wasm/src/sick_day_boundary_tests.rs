@@ -1,9 +1,10 @@
 //! Illness slice 2 across the wasm boundary
 //! (`docs/superpowers/plans/2026-11-30-illness-slice-2.md`): an ill
-//! housemate's walking pace. `web/tests/sick-day-wasm.test.ts` repeats
-//! `ill_walking_minutes_per_tile_match_in_the_browser_build` through the
-//! release wasm once the browser reads exist (plan Task 9), with the same
-//! constants ([L13], [IL-tests] item 9).
+//! housemate's walking pace and the sick-day reads.
+//! `web/tests/sick-day-wasm.test.ts` repeats
+//! `ill_walking_minutes_per_tile_match_in_the_browser_build` and the sick-day
+//! reads through the release wasm, with the same constants ([L13],
+//! [IL-tests] item 9).
 use super::*;
 use terri_core::admin::{AdminChange, AdminEdit};
 
@@ -100,4 +101,120 @@ fn ill_walking_minutes_per_tile_match_in_the_browser_build() {
             assert!(per_tile(ill) > per_tile(well), "{code}: {ill:?} {well:?}");
         }
     }
+}
+
+/// The schema 37 save of the shipped worker with a flu at its peak, 30
+/// minutes before a shift from tick 10,440 to 10,920
+/// (`tests/fixtures/illness-v37/README.md`). The browser test loads the same
+/// bytes.
+const ILL_WORKER: &[u8] =
+    include_bytes!("../tests/fixtures/illness-v37/worker-ill-before-shift.sav");
+const WORKER: u32 = 34;
+const START: u64 = 10_440;
+const END: u64 = 10_920;
+
+fn now(handle: &SimHandle) -> u64 {
+    handle.sim.world().resource::<terri_core::SimClock>().tick
+}
+
+fn run_to(handle: &mut SimHandle, tick: u64) {
+    while now(handle) < tick {
+        handle.tick();
+    }
+}
+
+/// Entity indices of the living housemates, then of one piece of furniture.
+fn housemates_and_furniture(handle: &SimHandle) -> (Vec<u32>, u32) {
+    let entities = handle.sim.save_snapshot_v6().legacy.world.entities;
+    let people = entities
+        .iter()
+        .filter(|e| e.agent)
+        .map(|e| e.index)
+        .collect();
+    let furniture = entities
+        .iter()
+        .find(|e| !e.agent)
+        .expect("the shipped lot has furniture")
+        .index;
+    (people, furniture)
+}
+
+fn ill_worker() -> SimHandle {
+    let mut handle = SimHandle::from_lot();
+    assert!(handle.load_bytes(ILL_WORKER));
+    handle
+}
+
+/// Plan Task 9: a worker at work, a well housemate and furniture read no
+/// sick day.
+#[test]
+fn sick_day_of_is_empty_when_working_and_for_furniture() {
+    let mut handle = SimHandle::from_lot();
+    let day = u64::from(handle.sim.world().resource::<Content>().0.tuning.day_ticks);
+    let (people, furniture) = housemates_and_furniture(&handle);
+    let worker = (0..2 * day)
+        .find_map(|_| {
+            handle.tick();
+            people
+                .iter()
+                .copied()
+                .find(|index| handle.go_to_work_status(*index).first() == Some(&4.0))
+        })
+        .expect("a shipped worker reaches work within two days");
+    assert!(handle.sick_day_of(worker).is_empty(), "at work");
+    for person in &people {
+        assert!(handle.sick_day_of(*person).is_empty(), "{person}");
+    }
+    assert!(handle.sick_day_of(furniture).is_empty(), "furniture");
+    assert!(handle.sick_day_of(u32::MAX).is_empty(), "no entity");
+}
+
+/// Plan Task 9: kept home reads `[1, start, end]` from the start; after the
+/// shift settles it reads `[2, score, base]`, the score being the share of
+/// the full shift's base.
+#[test]
+fn sick_day_of_reports_home_then_settled() {
+    let mut handle = ill_worker();
+    assert!(handle.sick_day_of(WORKER).is_empty(), "before the start");
+    run_to(&mut handle, START);
+    assert_eq!(
+        handle.sick_day_of(WORKER),
+        vec![1.0, START as f64, END as f64]
+    );
+    run_to(&mut handle, END + 1);
+    let read = handle.sick_day_of(WORKER);
+    assert_eq!(read.len(), 3, "{read:?}");
+    assert_eq!(read[0], 2.0);
+    let (score, base) = (read[1] as f32, read[2] as f32);
+    assert!(base > 0.0, "{read:?}");
+    let share = handle.sick_day_score_share();
+    assert_eq!(score, (base * share).clamp(0.0, 100.0));
+}
+
+/// Plan Task 9: Go to work reads code 7 with the shift's start and end
+/// while the worker is kept home.
+#[test]
+fn go_to_work_status_reports_a_sick_day() {
+    let mut handle = ill_worker();
+    run_to(&mut handle, START);
+    let window = f64::from(handle.go_to_work_window_ticks());
+    assert_eq!(
+        handle.go_to_work_status(WORKER),
+        vec![7.0, START as f64, END as f64, START as f64 - window]
+    );
+}
+
+/// Plan Task 9: the share comes from the compiled illness table: 0.5 on
+/// shipped content and any other value on hand-made content.
+#[test]
+fn sick_day_score_share_reads_the_tuning() {
+    let mut handle = SimHandle::from_lot();
+    assert_eq!(handle.sick_day_score_share(), 0.5);
+    let mut pack = handle.sim.world().resource::<Content>().0.clone();
+    pack.illness.sick_day_score_share = 0.375;
+    handle
+        .sim
+        .world_mut()
+        .insert_resource(Content(Box::leak(Box::new(pack))));
+    assert_eq!(handle.sick_day_score_share(), 0.375);
 }
