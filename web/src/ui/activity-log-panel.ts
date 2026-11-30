@@ -64,6 +64,10 @@ export interface ActivityLogView {
   /** Brings the newest line into view at once. Only for a click, where reading layout is allowed. */
   jumpToBottom(): void;
   focusToggle(): void;
+  /** Whether keyboard focus is on the Log button. */
+  toggleHoldsFocus(): boolean;
+  /** Puts keyboard focus on the panel's Close button. */
+  focusClose(): void;
   /** Whether keyboard focus is inside the panel. */
   holdsFocus(): boolean;
   /**
@@ -237,6 +241,9 @@ export class ActivityLogPanel {
     }
     this.options.view.reflectOpen(true);
     this.options.view.fitAboveDock();
+    // On a phone the Log button hides while the panel is open, so focus
+    // that was on it moves into the panel; closing returns it to the button.
+    if (this.options.view.toggleHoldsFocus()) this.options.view.focusClose();
     this.options.names.learn();
     this.lastSelected = this.options.selected();
     this.context.selected = this.narrowedTo(this.lastSelected);
@@ -740,6 +747,8 @@ export function createActivityLogView(doc: Document, elements: ActivityLogElemen
       toBottom();
     },
     focusToggle() { toggle.focus(); },
+    toggleHoldsFocus() { return doc.activeElement === toggle; },
+    focusClose() { elements.close.focus(); },
     holdsFocus() { return panel.contains(doc.activeElement); },
     fitAboveDock: fit,
   };
