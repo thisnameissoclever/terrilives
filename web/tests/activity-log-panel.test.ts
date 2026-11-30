@@ -35,7 +35,7 @@ class FakeView implements ActivityLogView {
   focused = 0;
   fits = 0;
   focusInside = false;
-  toggleFocused = false;
+  hiddenToggleFocused = false;
   closeFocused = 0;
 
   reflectOpen(open: boolean) { this.calls++; this.open = open; }
@@ -74,7 +74,7 @@ class FakeView implements ActivityLogView {
   scrollToBottom() { this.calls++; this.scrolled++; }
   jumpToBottom() { this.calls++; this.jumped++; }
   focusToggle() { this.calls++; this.focused++; }
-  toggleHoldsFocus() { this.calls++; return this.toggleFocused; }
+  hiddenToggleHoldsFocus() { this.calls++; return this.hiddenToggleFocused; }
   focusClose() { this.calls++; this.closeFocused++; }
   holdsFocus() { this.calls++; return this.focusInside; }
   fitAboveDock() { this.calls++; this.fits++; }
@@ -184,7 +184,7 @@ describe('the activity log panel', () => {
 
   it('moves focus from the Log button to the Close button of the panel when it opens, since a phone hides the button', () => {
     const { panel, view } = setup();
-    view.toggleFocused = true;
+    view.hiddenToggleFocused = true;
     panel.open();
     expect(view.closeFocused).toBe(1);
     view.focusInside = true;
@@ -192,9 +192,9 @@ describe('the activity log panel', () => {
     expect(view.focused, 'closing returns focus to the Log button').toBe(1);
   });
 
-  it('leaves focus where it is when the panel opens with focus elsewhere', () => {
+  it('leaves focus where it is when the panel opens and the Log button is not hidden or focus is elsewhere', () => {
     const { panel, view } = setup();
-    view.toggleFocused = false;
+    view.hiddenToggleFocused = false;
     panel.open();
     expect(view.closeFocused).toBe(0);
   });
@@ -760,6 +760,19 @@ function fakePage() {
 }
 
 describe('the activity log view', () => {
+  it('reports focus on the Log button only while the button has no layout box, as a phone leaves it with the panel open', () => {
+    const page = fakePage();
+    const toggle = page.elements.toggle as unknown as { focus(): void; getClientRects: () => unknown[] };
+    toggle.focus();
+    toggle.getClientRects = () => [];
+    expect(page.view.hiddenToggleHoldsFocus(), 'phone: hidden, focus on it').toBe(true);
+    toggle.getClientRects = () => [{}];
+    expect(page.view.hiddenToggleHoldsFocus(), 'desktop: still shown, focus stays on it').toBe(false);
+    page.focus(page.elements.close);
+    toggle.getClientRects = () => [];
+    expect(page.view.hiddenToggleHoldsFocus(), 'focus is elsewhere').toBe(false);
+  });
+
   it('reads layout only after layout, never while a frame appends', () => {
     const page = fakePage();
     page.view.reflectOpen(true);
