@@ -2068,8 +2068,11 @@ export class SimBridge {
    * the shift's pay for the minutes from then to the end; `latePoints`, the
    * whole points arriving then takes off the shift's score; and
    * `stayHomePoints`, the whole points staying home takes off. The walk is the
-   * movement system's own minute by minute, at the worker's pace, so a doorway
-   * wait is the only delay it leaves out. Null without a sick day for a shift
+   * movement system's own minute by minute, at the worker's pace; it leaves out
+   * a wait at a doorway another housemate holds and a climb out of the pool
+   * first. The points come off the shift's score as it reads now, and the
+   * settlement reads it again at the end, so they can differ when the
+   * worker's mood changes over the shift. Null without a sick day for a shift
    * still open, for anything but a living housemate, or for an unusable
    * answer. One call costs a route search and a replay of the walk, so read it
    * at most once a game minute.

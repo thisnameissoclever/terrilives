@@ -369,9 +369,9 @@ fn estimate_matches_the_real_shift(well: bool, sent_after: u64) -> u64 {
         "points off for arriving late"
     );
 
-    // The same worker left home: a sick day. The score the points come off
-    // reads the worker's mood when the shift settles, so the figure read at
-    // the start can drift from the settled one by the change in mood over
+    // The same worker left home: a sick day. The settlement reads the
+    // shift's score again when the shift ends, so the figure read at the
+    // start can drift from the settled one as the score's inputs change over
     // the shift. Read in the shift's last minute, it is the settled figure.
     let mut home = kept_home_at_start(well);
     run_to(&mut home, END - 1);
@@ -388,15 +388,13 @@ fn estimate_matches_the_real_shift(well: bool, sent_after: u64) -> u64 {
         "read at the start {}, settled {settled}",
         estimate[3]
     );
-    eprintln!(
-        "well {well}, sent after {sent_after}: estimate {estimate:?}, walked {walked}, settled stay-home {settled}"
-    );
     walked
 }
 
 /// How far the points for staying home read at the start may be from the
-/// settled ones: the mood term moves the shift's score by up to 10 points,
-/// so half of that, rounded, by up to 5, and on this fixture by 1.
+/// settled ones on this fixture. The mood term alone spans 20 points of the
+/// shift's score, so in general the drift can reach 10 points; here it is
+/// 1.
 const STAY_HOME_DRIFT: f64 = 1.0;
 
 /// Illness slice 2, the sick-day orders: the read the Go to work line shows

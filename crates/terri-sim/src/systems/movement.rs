@@ -643,6 +643,10 @@ pub fn follow_path(
 /// length times the pace. Keep the two in step: a change to how
 /// `follow_path` moves must change this too. A wait for a doorway or a pool
 /// ladder another housemate holds is not foreseen.
+///
+/// Each minute either reaches the step or moves a whole `1 / pace` closer
+/// to it, so the walk ends after about the route's length times the pace in
+/// minutes, and needs no cap of its own.
 pub(crate) fn walk_minutes(
     from: Position,
     steps: &[(i32, i32)],

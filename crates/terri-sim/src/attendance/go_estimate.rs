@@ -7,8 +7,9 @@
 //! The walk is the movement system's own arithmetic replayed over the
 //! route ([`crate::systems::movement::walk_minutes`]). What no route can
 //! foresee is left out: a wait at a doorway another housemate holds, a
-//! climb out of the pool before leaving, and a change in mood between now
-//! and the end of the shift, which moves the score the points come off.
+//! climb out of the pool before leaving, and a change in the score's
+//! inputs, such as mood, between now and the end of the shift, which moves
+//! the score the points come off.
 use super::{identity, open_shift, settlement, sick_days, SickDays};
 use crate::Content;
 use bevy_ecs::prelude::*;
