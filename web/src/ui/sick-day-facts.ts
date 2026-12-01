@@ -11,8 +11,8 @@ export interface SickDayReadSource {
   simName?(entity: number): string;
   /** The kind label of the person's illness now, such as "Flu", or '' when they are well. */
   illnessLabelOf?(entity: number): string;
-  /** The label of the illness kind with this code, or '' while the shell has not seen it named. */
-  illnessKindLabelOf?(entity: number, kind: number): string;
+  /** The label of the illness kind with this code, such as "Flu", or null for a code no kind has. */
+  illnessKindLabel?(kind: number): string | null;
 }
 
 /** The reads behind one sick day's lines. */
@@ -28,9 +28,9 @@ export interface SickDayFacts {
   readonly shift: { readonly startTick: number; readonly endTick: number } | null;
 }
 
-/** The label of the kind that kept the person home, falling back to the illness they have now. */
-export function sickDayIllnessLabel(source: SickDayReadSource, entity: number, kind: number): string {
-  return source.illnessKindLabelOf?.(entity, kind) || source.illnessLabelOf?.(entity) || '';
+/** The label of the kind that kept the person home, or '' when the simulation names no such kind. */
+export function sickDayIllnessLabel(source: SickDayReadSource, kind: number): string {
+  return source.illnessKindLabel?.(kind) ?? '';
 }
 
 /** Gathers the facts for `entity`, whose sick day is `sickDay`, with the simulation's estimate for it. */
@@ -41,7 +41,7 @@ export function sickDayFacts(
   return {
     name: source.simName?.(entity) ?? '',
     recovered: current === '',
-    illness: sickDay === null ? current : sickDayIllnessLabel(source, entity, sickDay.kind),
+    illness: (sickDay === null ? '' : sickDayIllnessLabel(source, sickDay.kind)) || current,
     estimate,
     shift: sickDay?.state === 'home' ? { startTick: sickDay.startTick, endTick: sickDay.endTick } : null,
   };

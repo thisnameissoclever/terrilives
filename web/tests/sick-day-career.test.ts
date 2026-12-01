@@ -145,7 +145,7 @@ describe('the Career panel with a worker on a sick day', () => {
       quitCareer: () => true, careerPathShifts: () => [], careerShiftsOf: () => [], assignCareerShift: () => true,
       changeShift: () => true, lastCareerResult: () => null, jobSearchOf: () => true, setJobSearch: () => true,
       sickDayOf: () => state.sickDay, illnessLabelOf: () => state.illness, simName: () => 'Tim',
-      illnessKindLabelOf: (_entity: number, kind: number) => (kind === 1 ? state.kindLabel : ''),
+      illnessKindLabel: (kind: number) => (kind === 1 && state.kindLabel !== '' ? state.kindLabel : null),
       ...(state.estimate === undefined ? {} : {
         goToWorkEstimateOf: (entity: number) => { state.estimateCalls += 1; return state.estimate!(entity); },
       }),

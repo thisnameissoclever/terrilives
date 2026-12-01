@@ -9,6 +9,8 @@ import init, { SimHandle } from '../src/wasm/terri_wasm.js';
 import { SimBridge } from '../src/bridge.js';
 
 /** The shipped tuning's cold and flu codes. */
+/** The shipped `sick_day_score_share` (content/tuning.toml). */
+const SHIPPED_SHARE = 0.5;
 const COLD = 1;
 const FLU = 2;
 
@@ -133,7 +135,7 @@ describe('sick days through the released wasm', () => {
       if (settled?.state !== 'settled') return;
       expect(settled.base).toBeGreaterThan(0);
       expect(settled.kind).toBe(FLU);
-      expect(settled.score).toBe(Math.fround(Math.min(100, Math.fround(settled.base * sim.sickDayScoreShare()))));
+      expect(settled.score).toBe(Math.fround(Math.min(100, Math.fround(settled.base * SHIPPED_SHARE))));
     });
   }, 60_000);
 
@@ -152,10 +154,6 @@ describe('sick days through the released wasm', () => {
       expect(sim.goToWorkEstimateOf(-1)).toBeNull();
     });
   }, 60_000);
-
-  it('reads the shipped share', () => {
-    withGame(sim => expect(sim.sickDayScoreShare()).toBe(0.5));
-  });
 
   it('walks each tile in the same minutes as natively, more slowly with a cold or the flu', () => {
     expect(walking(null)).toEqual(WALKING_WELL);

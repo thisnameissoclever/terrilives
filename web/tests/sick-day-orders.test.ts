@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it, vi } from 'vitest';
-import { SimBridge, type GoToWorkEstimate, type SickDayStatus } from '../src/bridge.js';
+import { describe, expect, it } from 'vitest';
+import type { GoToWorkEstimate, SickDayStatus } from '../src/bridge.js';
 import { sickDayLinesFor, type SickDayOrderSource } from '../src/ui/sick-day-orders.js';
 import { runsText, sickDayOrderLines, type Runs } from '../src/ui/sick-day-words.js';
 import {
@@ -117,7 +117,7 @@ describe('sickDayLinesFor', () => {
 
   const source = (overrides: Partial<SickDayOrderSource> = {}): SickDayOrderSource => ({
     sickDayOf: () => HOME, goToWorkEstimateOf: () => PAGE_06, illnessLabelOf: () => 'Flu',
-    illnessKindLabelOf: () => 'Flu', simName: () => 'Tim', dayTicks: () => DAY, ...overrides,
+    illnessKindLabel: () => 'Flu', simName: () => 'Tim', dayTicks: () => DAY, ...overrides,
   });
 
   it('page 06: the estimate gives Cancel 11:24, $59 and 34, and Proceed 31', () => {
@@ -173,19 +173,5 @@ describe('the shell wiring', () => {
   it('gives the dock its Sick day status node', () => {
     expect(main).toContain("document.getElementById('dock-sick-day')");
     expect(main).toContain('sickDay: dockSickDay');
-  });
-});
-
-describe('SimBridge.illnessKindLabelOf', () => {
-  it('learns a kind label while someone has the kind, and keeps it after they are well', () => {
-    let current = [1, 2, 0];
-    let label = 'Flu';
-    const handle = { illness_of: vi.fn(() => Float64Array.from(current)), illness_label_of: vi.fn(() => label) };
-    const bridge = new SimBridge(handle as unknown as ConstructorParameters<typeof SimBridge>[0], new WebAssembly.Memory({ initial: 1 }));
-    expect(bridge.illnessKindLabelOf(7, 0), 'a kind not seen yet').toBe('');
-    expect(bridge.illnessKindLabelOf(7, 1)).toBe('Flu');
-    current = [];
-    label = '';
-    expect(bridge.illnessKindLabelOf(7, 1), 'after recovery').toBe('Flu');
   });
 });

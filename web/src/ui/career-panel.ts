@@ -59,8 +59,8 @@ export interface CareerPanelSource {
   sickDayOf?(entity: number): SickDayStatus | null;
   /** The kind label of the person's illness, such as "Flu", or '' when they are well. */
   illnessLabelOf?(entity: number): string;
-  /** The label of the illness kind with this code, or '' while it has not been seen named. */
-  illnessKindLabelOf?(entity: number, kind: number): string;
+  /** The label of the illness kind with this code, such as "Flu", or null for a code no kind has. */
+  illnessKindLabel?(kind: number): string | null;
   /** The person's display name. */
   simName?(entity: number): string;
   /**
@@ -629,7 +629,7 @@ export class CareerPanel {
 
   /** `Last shift: sick day with the flu. ...`, with the kind only while the person is still ill with it. */
   private settledSickDayLine(agent: number, sickDay: Extract<SickDayStatus, { state: 'settled' }>): string {
-    const label = sickDayIllnessLabel(this.source, agent, sickDay.kind);
+    const label = sickDayIllnessLabel(this.source, sickDay.kind);
     return settledSickDayLine(label === '' ? null : illnessNoun(label), sickDay.base, sickDay.score);
   }
 

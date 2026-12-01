@@ -2030,25 +2030,6 @@ export class SimBridge {
     return label === '' ? null : label;
   }
 
-  private readonly illnessKindLabels = new Map<number, string>();
-
-  /**
-   * The label of the illness kind with code `kind`, such as "Flu", for the
-   * sick-day lines that name the illness after it has ended. The simulation
-   * offers no read of a kind's label by code, so this learns it: whenever the
-   * housemate at `entityIndex` has that kind now, its label is kept for the
-   * rest of the session. '' while the kind has not been seen. A one-line
-   * `illness_kind_label(kind)` read would make the lookup exact after a load.
-   */
-  illnessKindLabelOf(entityIndex: number, kind: number): string {
-    const now = this.illnessOf(entityIndex);
-    if (now !== null) {
-      const label = this.illnessLabelOf(entityIndex);
-      if (label !== '') this.illnessKindLabels.set(now.kind, label);
-    }
-    return this.illnessKindLabels.get(kind) ?? '';
-  }
-
   /** The worker's sick day, or null with none, for anything but a living person, or an unusable answer. */
   sickDayOf(entityIndex: number): SickDayStatus | null {
     if (!isU32(entityIndex)) return null;
@@ -2065,11 +2046,6 @@ export class SimBridge {
       return usable ? { state: 'settled', score: first, base: second, kind } : null;
     }
     return null;
-  }
-
-  /** The share of a full shift's score a sick day adds to the week, from the tuning. */
-  sickDayScoreShare(): number {
-    return this.handle.sick_day_score_share();
   }
 
   /**

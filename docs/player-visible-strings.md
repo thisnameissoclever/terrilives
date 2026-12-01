@@ -273,5 +273,5 @@ The sick-day text below is proposed for the owner's review under the boundary ab
 Known gaps in what the shell can show, for the owner and the simulation work:
 
 - Every figure in the Go to work, on-the-way, headline and dialog lines is the simulation's own (`go_to_work_estimate_of`), so the shell works out no pay or points. When the simulation gives no estimate, the box shows its headline alone and the dialog keeps its shipped sentences.
-- The kind of illness is kept on the sick-day mark, but the simulation offers no read of a kind's label by its code. The shell learns each label while someone has that kind and keeps it for the session, so after a load the clause naming the illness is left out of a recovered or settled line until the kind has been seen again. An `illness_kind_label(kind)` read would close this.
+- The kind of illness is kept on the sick-day mark and named by the simulation's own read of a kind's label by its code (`illness_kind_label`), so a recovered or settled line names the illness after it ends and after a load. A code no kind has leaves the clause out.
 - Give {name} the flu sends the flu kind and drawn length from `flu_start_of`, and stays disabled while that read gives none.
