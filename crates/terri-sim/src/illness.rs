@@ -362,6 +362,33 @@ impl crate::Sim {
             .find(|(entity, _)| entity.index_u32() == index)?;
         view(&self.world, *sim)
     }
+
+    /// What the admin panel's Give the flu button starts for the living
+    /// housemate at entity `index` now (illness slice 2): the code of the one
+    /// kind the content marks `admin_give`, and a length in whole days drawn
+    /// by [`roll::length_days`]. Its inputs are the saved random stream's
+    /// digest, the kind's code, the current minute and the housemate's
+    /// `SimId`, so the read draws nothing, changes nothing, answers the same
+    /// within a minute and in a replay, and gives the length a rolled onset
+    /// of that kind would have in this minute. `None` for anything but a
+    /// living housemate, for content with no such kind, and while the
+    /// kind's class is switched off, when the panel would refuse the start.
+    pub fn flu_start_of(&self, index: u32) -> Option<(u16, u16)> {
+        let mut query = self
+            .world
+            .try_query_filtered::<(Entity, &SimId), With<Agent>>()?;
+        let (_, sim) = query
+            .iter(&self.world)
+            .find(|(entity, _)| entity.index_u32() == index)?;
+        let pack = self.world.resource::<Content>().0;
+        let kind = pack.illness.kinds.iter().find(|kind| kind.admin_give)?;
+        if !self.world.resource::<Illnesses>().class_enabled(kind.class) {
+            return None;
+        }
+        let stream = crate::relationship_dynamics::stream_digest(&self.world);
+        let now = self.world.resource::<SimClock>().tick;
+        Some((kind.code, roll::length_days(stream, kind, now, *sim)))
+    }
 }
 
 pub(crate) fn view(world: &World, sim: SimId) -> Option<IllnessView> {

@@ -1907,6 +1907,9 @@ pub struct IllnessKind {
     pub activity_multipliers: Vec<(String, f32)>,
     /// The severity at which a worker stays home at the start of a shift.
     pub stay_home_severity: f32,
+    /// Whether the admin panel's Give the flu button starts this kind;
+    /// exactly one compiled kind carries it.
+    pub admin_give: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

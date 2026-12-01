@@ -2030,20 +2030,20 @@ export class SimBridge {
 
   /**
    * The flu as the simulation would start it for the housemate at `entityIndex`
-   * now: its kind code from the content and the length `illness::roll::length_days`
-   * draws (hashed from the saved stream's digest, the kind's code, the minute and
-   * the housemate's id, so a replay draws the same), in whole days. The admin
-   * panel's Give the flu button sends `StartIllness` with these.
-   *
-   * NOT YET AVAILABLE: no wasm export returns the kind code or a drawn length
-   * (`illness_of` and `illness_label_of` read a current illness only, and
-   * `roll::length_days` is `pub(crate)`), so this answers null and the button
-   * stays disabled. The read to add is a `SimHandle` export
-   * `flu_start_of(entity_index) -> Vec<u32>`, `[kind, length_days]` or empty,
-   * built on the content's flu kind and `roll::length_days`.
+   * now (`flu_start_of`): the code of the one kind the content marks
+   * `admin_give`, and a length in whole days drawn as a rolled onset's would
+   * be, from the saved stream's digest, the kind's code, the minute and the
+   * housemate's id, so it reads the same within a minute and in a replay. The
+   * admin panel's Give the flu button sends `StartIllness` with these and the
+   * housemate's `SimId`. Null for anything but a living housemate, with no kind
+   * to give, while that kind's class is switched off, or for an unusable answer.
    */
-  fluStartOf(_entityIndex: number): { readonly kind: number; readonly lengthDays: number } | null {
-    return null;
+  fluStartOf(entityIndex: number): { readonly kind: number; readonly lengthDays: number } | null {
+    if (!isU32(entityIndex)) return null;
+    const values = Array.from(this.handle.flu_start_of(entityIndex));
+    if (values.length !== 2) return null;
+    const [kind, lengthDays] = values;
+    return isU32(kind) && isU32(lengthDays) && lengthDays > 0 ? { kind, lengthDays } : null;
   }
 
   /**

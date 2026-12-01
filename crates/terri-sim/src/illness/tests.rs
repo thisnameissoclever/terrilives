@@ -34,6 +34,7 @@ pub(crate) fn kind(code: u16, min_days: u16, max_days: u16, chance: f32) -> Illn
         extra_walk_ticks: 0,
         activity_multipliers: Vec::new(),
         stay_home_severity: 1.0,
+        admin_give: false,
     }
 }
 

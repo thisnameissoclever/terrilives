@@ -1128,6 +1128,22 @@ impl SimHandle {
             .map_or_else(String::new, |view| view.label)
     }
 
+    /// Give the flu (illness slice 2): `[kind code, length days]`, what the
+    /// admin panel's button sends as `StartIllness` for the housemate at
+    /// `entity_index` now. The kind is the one the content marks
+    /// `admin_give`; the length is drawn as a rolled onset's would be, from
+    /// the saved stream's digest, the kind, the minute and the housemate, so
+    /// it reads the same within a minute (`Sim::flu_start_of`). Empty for
+    /// anything but a living housemate, for content with no kind to give,
+    /// and while that kind's class is switched off.
+    pub fn flu_start_of(&self, entity_index: u32) -> Vec<u32> {
+        self.sim
+            .flu_start_of(entity_index)
+            .map_or_else(Vec::new, |(kind, days)| {
+                vec![u32::from(kind), u32::from(days)]
+            })
+    }
+
     /// The sick day of the worker at `entity_index` (illness slice 2):
     /// `[1, start_tick, end_tick]` while kept home for the open shift,
     /// `[2, score, base]` when their last settled shift was a sick day, with

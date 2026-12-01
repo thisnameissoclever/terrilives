@@ -196,3 +196,61 @@ fn admin_illness_reads_kind_start_length_severity_and_outbreak() {
     );
     assert!(crate::admin::reads::illness(sim.world(), 99_999).is_empty());
 }
+
+/// The entity index of the living housemate `who`.
+fn entity_of(sim: &mut Sim, who: u32) -> u32 {
+    sim.world_mut()
+        .query::<(bevy_ecs::entity::Entity, &SimId)>()
+        .iter(sim.world())
+        .find(|(_, id)| id.0 == who)
+        .map(|(entity, _)| entity.index_u32())
+        .expect("a living housemate")
+}
+
+/// Give the flu (illness slice 2): the kind content marks `admin_give` and
+/// the length `roll::length_days` draws from the saved stream's digest, the
+/// kind, the minute and the housemate. Reading changes and draws nothing,
+/// reads the same twice in one minute, and a start built from it applies.
+/// Nothing reads for anything but a living housemate, or while the kind's
+/// class is switched off, since the panel would refuse that start.
+#[test]
+fn flu_start_of_names_the_given_kind_and_a_hashed_length() {
+    let mut sim = two_days_in();
+    let who = people(&mut sim)[0];
+    let index = entity_of(&mut sim, who);
+    let (hash, before) = (sim.world_hash(), streams(&sim));
+    let read = sim.flu_start_of(index).expect("a living housemate");
+    assert_eq!(sim.flu_start_of(index), Some(read), "the same minute");
+    assert_eq!(sim.world_hash(), hash, "a read changes nothing");
+    assert_eq!(streams(&sim), before, "a read draws nothing");
+    let flu = sim
+        .world()
+        .resource::<crate::Content>()
+        .0
+        .illness
+        .kind(FLU as u16)
+        .unwrap();
+    let digest = crate::relationship_dynamics::stream_digest(sim.world());
+    let drawn = crate::illness::roll::length_days(digest, flu, 2 * DAY, SimId(who));
+    assert_eq!(read, (FLU as u16, drawn));
+    let mut lengths = std::collections::BTreeSet::new();
+    for minute in 0..120 {
+        sim.world_mut().resource_mut::<SimClock>().tick = 2 * DAY + minute;
+        let (_, days) = sim.flu_start_of(index).unwrap();
+        assert!((flu.min_days..=flu.max_days).contains(&days), "{days}");
+        lengths.insert(days);
+    }
+    assert!(lengths.len() > 1, "the minute is an input: {lengths:?}");
+    sim.world_mut().resource_mut::<SimClock>().tick = 2 * DAY;
+    applied(
+        &mut sim,
+        start(who, u32::from(read.0), u32::from(read.1), 0),
+    );
+    assert_eq!(
+        illness(&sim, who).map(|row| (row.kind, row.length_days)),
+        Some(read)
+    );
+    assert_eq!(sim.flu_start_of(u32::MAX), None, "no one");
+    crate::illness::set_common(sim.world_mut(), false);
+    assert_eq!(sim.flu_start_of(index), None, "the class is switched off");
+}

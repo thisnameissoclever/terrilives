@@ -1286,6 +1286,7 @@ activity_multipliers = { exercise = 0.5, pool_swimming = 0.5 }
 # A worker stays home at a shift's start from this severity, above 0 and at
 # most 1. A cold keeps them home only at its worst.
 stay_home_severity = 1.0
+admin_give = false
 
 # Measured and UNMEASURED values as marked for the cold.
 [[illness.kinds]]
@@ -1313,3 +1314,6 @@ extra_walk_ticks = 2
 activity_multipliers = { exercise = 0.15, pool_swimming = 0.15 }
 # From severity 0.5 rising to 0.5 easing: 67.5% of the course.
 stay_home_severity = 0.5
+# The kind the admin panel's Give the flu button starts. Exactly one kind
+# carries admin_give = true.
+admin_give = true

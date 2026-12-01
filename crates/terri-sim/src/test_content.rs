@@ -513,6 +513,7 @@ pub fn sick_day_kind() -> terri_data::pack::IllnessKind {
         extra_walk_ticks: 0,
         activity_multipliers: Vec::new(),
         stay_home_severity: 0.5,
+        admin_give: false,
     }
 }
 

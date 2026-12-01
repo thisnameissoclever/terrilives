@@ -162,3 +162,19 @@ fn shipped_household_illness_replay_matches_its_golden_vector() {
     assert!(onsets >= 1, "the replay also rolls an illness");
     assert_eq!(handle.world_hash(), ILLNESS_REPLAY_GOLDEN);
 }
+
+/// Give the flu (illness slice 2): the shipped flu with a length inside its
+/// course for a housemate, the same twice in one minute, and empty for
+/// furniture and for no one.
+#[test]
+fn flu_start_of_reads_the_flu_and_a_length_for_a_housemate() {
+    let handle = SimHandle::from_lot();
+    let (people, furniture) = housemates_and_furniture(&handle);
+    let read = handle.flu_start_of(people[0]);
+    assert_eq!(read.len(), 2, "{read:?}");
+    assert_eq!(read[0], FLU);
+    assert!((7..=14).contains(&read[1]), "{read:?}");
+    assert_eq!(handle.flu_start_of(people[0]), read);
+    assert!(handle.flu_start_of(furniture).is_empty());
+    assert!(handle.flu_start_of(u32::MAX).is_empty());
+}

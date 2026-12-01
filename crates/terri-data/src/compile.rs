@@ -3567,7 +3567,14 @@ fn compile_illness(
                 .map(|(tag, value)| (tag.clone(), *value))
                 .collect(),
             stay_home_severity: kind.stay_home_severity,
+            admin_give: kind.admin_give,
         });
+    }
+    // The admin panel's Give the flu button starts exactly one kind. The
+    // historical table has no kinds and so none to give.
+    let given = kinds.iter().filter(|kind| kind.admin_give).count();
+    if !kinds.is_empty() && given != 1 {
+        return Err(invalid());
     }
     Ok(IllnessTable {
         roll_minute: def.roll_minute,
@@ -6525,6 +6532,7 @@ mod tests {
                         .into_iter()
                         .collect(),
                     stay_home_severity: 1.0,
+                    admin_give: false,
                 },
                 IllnessKindDef {
                     code: 4,
@@ -6548,6 +6556,7 @@ mod tests {
                     extra_walk_ticks: 8,
                     activity_multipliers: [("exercise".into(), 0.0)].into_iter().collect(),
                     stay_home_severity: 0.5,
+                    admin_give: true,
                 },
             ],
             sick_day_score_share: 0.375,
@@ -6590,6 +6599,7 @@ mod tests {
                             ("stretching".into(), 0.625)
                         ],
                         stay_home_severity: 1.0,
+                        admin_give: false,
                     },
                     IllnessKind {
                         code: 4,
@@ -6611,6 +6621,7 @@ mod tests {
                         extra_walk_ticks: 8,
                         activity_multipliers: vec![("exercise".into(), 0.0)],
                         stay_home_severity: 0.5,
+                        admin_give: true,
                     },
                 ],
                 sick_day_score_share: 0.375,
@@ -6818,6 +6829,14 @@ mod tests {
                 Box::new(first(|k| k.stay_home_severity = f32::NAN)),
             ),
             (
+                "no kind the admin panel gives",
+                Box::new(|i| i.kinds[1].admin_give = false),
+            ),
+            (
+                "two kinds the admin panel gives",
+                Box::new(|i| i.kinds[0].admin_give = true),
+            ),
+            (
                 "share below zero",
                 Box::new(|i| i.sick_day_score_share = -0.125),
             ),
@@ -6871,6 +6890,20 @@ mod tests {
             IllnessTable::HISTORICAL
         );
         assert!(!crate::pack().illness.kinds.is_empty());
+    }
+
+    /// The admin panel's Give the flu button starts the one shipped kind
+    /// that carries `admin_give`, and that kind is the flu.
+    #[test]
+    fn the_shipped_flu_is_the_one_kind_the_admin_panel_gives() {
+        let given: Vec<&str> = crate::pack()
+            .illness
+            .kinds
+            .iter()
+            .filter(|kind| kind.admin_give)
+            .map(|kind| kind.label.as_str())
+            .collect();
+        assert_eq!(given, ["Flu"]);
     }
 
     /// Illness slice 2: an absent need compiles to 1, tags come out sorted,

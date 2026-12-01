@@ -607,6 +607,9 @@ pub struct IllnessKindDef {
     /// The severity, above 0 and at most 1, at which a worker stays home at
     /// the start of a shift ([IL-work] item 1).
     pub stay_home_severity: f32,
+    /// Whether the admin panel's Give the flu button starts this kind.
+    /// Exactly one kind carries it when the table has any kinds.
+    pub admin_give: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, Deserialize)]
@@ -2016,7 +2019,7 @@ mod tests {
         ("hobby_mood", "{ points_per_minute = 0.125 }"),
         (
             "illness",
-            "{ roll_minute = 1379, kinds = [{ code = 3, label = \"Cold\", mood_label = \"Has a cold\", class = \"common\", min_days = 2, max_days = 5, rise_share = 0.375, fall_share = 0.25, daily_chance = 0.0625, shift_multiplier = 1.5, mood_penalty = 12.5, concern_strength = 2.75, concern_build_days = 4, satisfaction_loss_per_day = 0.125, need_decay = { energy = 1.75, comfort = 1.375 }, sleep_length = 1.625, extra_walk_ticks = 3, activity_multipliers = { exercise = 0.25 }, stay_home_severity = 0.875 }], sick_day_score_share = 0.375 }",
+            "{ roll_minute = 1379, kinds = [{ code = 3, label = \"Cold\", mood_label = \"Has a cold\", class = \"common\", min_days = 2, max_days = 5, rise_share = 0.375, fall_share = 0.25, daily_chance = 0.0625, shift_multiplier = 1.5, mood_penalty = 12.5, concern_strength = 2.75, concern_build_days = 4, satisfaction_loss_per_day = 0.125, need_decay = { energy = 1.75, comfort = 1.375 }, sleep_length = 1.625, extra_walk_ticks = 3, activity_multipliers = { exercise = 0.25 }, stay_home_severity = 0.875, admin_give = true }], sick_day_score_share = 0.375 }",
         ),
         ("need_fill_max_ticks", "245"),
         ("affinity_presence_fade_points_per_hour", "6.625"),
@@ -2274,6 +2277,7 @@ mod tests {
                 extra_walk_ticks: 3,
                 activity_multipliers: [("exercise".into(), 0.25)].into_iter().collect(),
                 stay_home_severity: 0.875,
+                admin_give: true,
             }]
         );
         assert_eq!(parsed.illness.sick_day_score_share, 0.375);
