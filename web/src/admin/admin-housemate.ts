@@ -8,12 +8,13 @@ import type { AdminEdit, AdminJobOption, AdminLimits, AdminMoodlet, AdminPerson,
 import type { AdminTab, AdminTabContext, AdminTabFactory } from './admin-panel.js';
 import { HOUSEMATE_WORDS as W, undoLabels } from './admin-words.js';
 
-/** The id of the note saying why Give the flu is off, which the button points to. */
-const GIVE_FLU_NOTE_ID = 'admin-give-flu-note';
 import {
   actionButton, checkRow, createSection, labelled, make, numberRow, rebuild, selectControl, sliderRow, textNode,
   type Section, type SelectOption,
 } from './admin-controls.js';
+
+/** The id of the note saying why Give the flu is off, which the button points to. */
+const GIVE_FLU_NOTE_ID = 'admin-give-flu-note';
 
 // The admin panel's Housemate tab (issue 312, [AP-e-housemate] in
 // docs/specs/2026-11-20-admin-panel.md): the chosen housemate's needs, life

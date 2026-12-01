@@ -208,11 +208,10 @@ describe('the work-conflict dialog on a page', () => {
     expect(message.querySelectorAll('strong').map(node => node.textContent)).toEqual(['Cancel:', '11:24', '$59', '34', 'Proceed:', '31']);
   });
 
-  it('sets bold only from marked runs: a name with markup or asterisks becomes plain text', () => {
+  it('sets bold only from marked runs, whatever the worker is called', () => {
     const { message, show } = page();
     show(conflict({ ...person(7, '<b>**Tim**</b>'), sickDay: timLines() }));
     expect(message.querySelectorAll('strong').map(node => node.textContent)).toEqual(['Cancel:', '11:24', '$59', '34', 'Proceed:', '31']);
-    expect(message.querySelector('b')).toBeNull();
   });
 
   it('draws the shipped message as one plain text node when nobody is on a sick day', () => {

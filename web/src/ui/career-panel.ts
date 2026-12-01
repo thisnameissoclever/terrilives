@@ -1197,9 +1197,13 @@ export function createCareerPanelSurface(
     // settles, as the sleeping place controls do.
     if (focusedHere && disabled && doc.activeElement !== section) section.focus();
     workButton.disabled = disabled || !(view?.enabled ?? false);
-    // A sick day's Go to work that is off because the walk ends after the shift is described by the reason beside it.
-    if (view?.sick?.choice != null && !view.enabled) workButton.setAttribute('aria-describedby', workNote.id);
-    else workButton.removeAttribute('aria-describedby');
+    // A Go to work that the box turns off (the shift is too far away, the worker is already at work, or a sick day's
+    // walk would end after the shift) is described by the reason beside it.
+    if (view !== null && !view.enabled && !workNote.hidden && workNote.textContent !== '') {
+      workButton.setAttribute('aria-describedby', workNote.id);
+    } else {
+      workButton.removeAttribute('aria-describedby');
+    }
     // A button disabled by a state change, not by a pending command, hands
     // its focus to the box that still says what is happening.
     if (workWasFocused && workButton.disabled && !state.pending && doc.activeElement === workButton) work.focus();

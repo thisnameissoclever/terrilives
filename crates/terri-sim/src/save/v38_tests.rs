@@ -482,42 +482,66 @@ fn admin_job_leave_and_shift_edits_clear_the_kept_home_mark() {
     }
 }
 
-/// Review finding R4: a sick-day row, kept home or settled, whose illness
-/// kind is not one of the content's kinds is refused as an invalid value,
-/// and the live world is unchanged.
+/// Review finding R4, as decided: a sick-day row, kept home or settled,
+/// whose illness kind the content does not have loads with its code. The
+/// kind only names the illness on screen, so the load does not fail for it,
+/// the kept-home shift still settles as a sick day with that code, the read
+/// finds no label for it, and a save taken after the load writes it back.
 #[test]
-fn a_sick_day_row_with_an_unknown_illness_kind_is_refused() {
-    let (sim, _, _) = sick_world();
-    let valid = sim.save_snapshot_v38();
+fn a_sick_day_row_with_an_unknown_illness_kind_loads_with_its_code() {
+    use crate::attendance::SickDayView;
+    let (sim, _, id) = sick_world();
+    let start = DAY + START;
     let unknown = SICK_DAY_KIND + 1;
-    assert!(sim
-        .world()
-        .resource::<Content>()
-        .0
-        .illness
-        .kind(unknown)
-        .is_none());
-    let mut kept = valid.clone();
-    kept.kept_home[0].kind = unknown;
-    let mut settled = valid.clone();
-    settled.sick_days[0].kind = unknown;
-    for (rule, snapshot) in [("kept home", kept), ("settled", settled)] {
-        let mut target = empty_like(&sim);
-        target
-            .load_snapshot_v38(valid.clone())
-            .expect("the valid snapshot loads");
-        let before = (target.save_snapshot_v38(), target.world_hash());
-        assert_eq!(
-            target.load_snapshot_v38(snapshot),
-            Err(crate::SaveError::InvalidValue),
-            "{rule}"
-        );
-        assert_eq!(
-            (target.save_snapshot_v38(), target.world_hash()),
-            before,
-            "{rule}: the live world is unchanged"
-        );
-    }
+    assert_eq!(sim.illness_kind_label(unknown), None);
+    let mut snapshot = sim.save_snapshot_v38();
+    snapshot.kept_home[0].kind = unknown;
+    snapshot.sick_days[0].kind = unknown;
+    let mut loaded = empty_like(&sim);
+    loaded
+        .load_snapshot_v38(snapshot.clone())
+        .expect("the snapshot loads");
+    assert_eq!(loaded.save_snapshot_v38(), snapshot, "both codes are kept");
+    super::v38::validate_live(loaded.world()).expect("the world passes");
+    let worker = {
+        let world = loaded.world_mut();
+        world
+            .query::<(Entity, &SimId)>()
+            .iter(world)
+            .find(|(_, sim)| **sim == id)
+            .map(|(entity, _)| entity.index_u32())
+            .expect("the worker loads")
+    };
+    assert_eq!(
+        loaded.sick_day_of(worker),
+        Some(SickDayView::Home {
+            start_tick: start,
+            end_tick: start + 480,
+            kind: unknown,
+        }),
+        "kept home"
+    );
+    run_to(&mut loaded, start + 480 + 1);
+    let days = sick_days(&loaded);
+    assert!(
+        days.settled(id, START).is_some(),
+        "day 0 is still a sick day"
+    );
+    assert!(
+        days.settled(id, start).is_some(),
+        "day 1 settled as a sick day"
+    );
+    assert!(
+        days.settled_rows().all(|(_, _, _, kind)| kind == unknown),
+        "both sick days keep the code"
+    );
+    assert!(
+        matches!(
+            loaded.sick_day_of(worker),
+            Some(SickDayView::Settled { kind, .. }) if kind == unknown
+        ),
+        "settled"
+    );
 }
 
 /// Review finding R1: the check of the sick-day rows against the outcomes

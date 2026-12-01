@@ -719,6 +719,7 @@ describe('career panel surface', () => {
     expect(box().querySelector('.career-work-text')?.textContent).toBe('Day shift starts at 06:00, in 1 hour 20 minutes.');
     expect(box().querySelector('.career-work-note')?.textContent).toBe('Stops what they are doing and leaves now, even with low needs.');
     expect(box().querySelector('.career-work-text')?.classes()).not.toContain('career-work-late');
+    expect(button().getAttribute('aria-describedby'), 'an available button has no reason to point at').toBeNull();
     button().click();
     expect(actions.work).toBe(1);
     render(work({ state: 'late', enabled: true, late: true, text: 'Started at 06:00, 35 minutes ago. Time before they arrive counts as missed work.',
@@ -729,6 +730,8 @@ describe('career panel surface', () => {
       note: 'Go to work becomes available at 04:00, two hours before the shift.' }));
     expect(button().disabled).toBe(true);
     expect(button().textContent, 'the label does not change when disabled').toBe('Go to work');
+    expect(button().getAttribute('aria-describedby'), 'a disabled button points at its reason').toBe('career-work-note');
+    expect(box().querySelector('.career-work-note')?.id).toBe('career-work-note');
     expect(box().querySelector('.career-work-text')?.classes()).not.toContain('career-work-late');
     render(work({ state: 'due', enabled: true, late: false, text: 't', note: 'n' }));
     render({ ...work({ state: 'due', enabled: true, late: false, text: 't', note: 'n' }), pending: true, status: 'Sending them to work…' });

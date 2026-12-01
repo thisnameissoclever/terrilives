@@ -349,13 +349,13 @@ Mutation checks, each restored with a matching SHA-256: tiles times pace, which 
 
 ## Review findings R1 to R4
 
-Each fix has a test that failed first, by assertion, before the fix.
+The tests for R2, R3 and R4 each failed first, by assertion, before the fix. The R1 test was never run against the old code. Its figure for the old code comes from a separate measurement.
 
 | Finding | Fix | Test, and its failure before the fix |
 | --- | --- | --- |
-| R1 | The schema 38 load indexes the outcomes once by person and start, so each sick-day row is one lookup. | `the_largest_sick_day_list_validates_quickly`: 100,000 outcomes and 100,000 sick days. In a debug build the search of the whole list for each row took 18.9 seconds and the index takes 0.15; the test allows 2. |
+| R1 | The schema 38 load indexes the outcomes once by person and start, so each sick-day row is one lookup. | `the_largest_sick_day_list_validates_quickly`: 100,000 outcomes and 100,000 sick days. It was not run before the fix. A separate measurement in a debug build found that the search of the whole list for each row took 18.9 seconds. The index takes 0.15 seconds, and the test allows 2. |
 | R2 | The lateness ramp and the floor-book check use `sick_days::unsent_home`, the rule `home_sick` applies, so a worker sent to work but not yet gone is due again. | `a_worker_sent_but_not_yet_left_is_late_again` and `a_worker_home_sick_but_sent_to_work_leaves_a_floor_book`: no lateness, and the worker set off for the book. |
 | R3 | The wander's survival risk times the wander at the housemate's own pace (`action::wander_ticks`). | `the_wander_risk_times_the_wander_at_the_ill_pace`: two flus that differ only in pace gave the same risk, 0.0602, where the ratio of the wanders' lengths, 1.1875, was expected. |
-| R4 | The schema 38 load refuses a row, kept home or settled, whose illness kind the content does not have, as `InvalidValue`. | `a_sick_day_row_with_an_unknown_illness_kind_is_refused`: the row loaded. |
+| R4 | The schema 38 load keeps a row, kept home or settled, whose illness kind the content does not have, with its code. The kind only names the illness on screen, so the load never fails for it and the sick day still counts. | `a_sick_day_row_with_an_unknown_illness_kind_loads_with_its_code`: the load refused the save as `InvalidValue`. |
 
 A well housemate's wander is the tuned one, bit for bit, and no pinned value moved: `cargo test -j 2 -p terri-sim --lib` over the sick-day, schema 38, reading, Build transaction, attendance, determinism, movement, illness, shift, action and golden filters passed 697 tests, exit 0; in release, the `terri-wasm` sick-day, illness, need-mood and published version 15 tests passed 32, exit 0, with every replay golden, walking count and estimate constant unchanged, and `world_hash_matches_its_golden_vector` with the `save::v21` pins passed 13, exit 0.

@@ -2704,14 +2704,14 @@
     {
       "id": "admin-housemate",
       "section": "admin-panel",
-      "description": "The admin panel open on its Housemate tab, with a housemate chosen in the picker, Undo and Close in the header and the game paused.",
+      "description": "The admin panel open on its Housemate tab, with a housemate chosen in the picker, Undo and Close in the header, the game paused, and the Fill needs and Give the flu buttons in Needs.",
       "access": "Press ~, or hold the lot's bottom corner tile on a touch screen.",
       "desktop": "images/ui-admin-housemate-desktop.png",
       "mobile": "images/ui-admin-housemate-mobile.png",
-      "sourceSnapshot": "admin-phone-titles-2026-11-21",
+      "sourceSnapshot": "2026-11-30-admin-give-flu",
       "imageSha256": {
-        "desktop": "2a97081159d0edf6ca19f82c8e301d069d3c1b703ebc69908e78a2a996d80608",
-        "mobile": "7e18d940a3c27a7315bf25b6a39e473411826e3f406e0942927a3380b9597319"
+        "desktop": "64ee6c69b1e891d9cd75796a9429a1e948aad6a8ff08bc9d365438bd3fdbee0f",
+        "mobile": "59495550407b9a2959167d62b71c56efe8f525ea0295040b4f8bdcb90e0651f1"
       },
       "captureMetadata": {
         "desktop": {
@@ -2722,8 +2722,8 @@
             "height": 960
           },
           "devicePixelRatio": 1,
-          "captureMethod": "Original Chrome compositor viewport screenshot; no image edits",
-          "sourceImageSha256": "2a97081159d0edf6ca19f82c8e301d069d3c1b703ebc69908e78a2a996d80608"
+          "captureMethod": "Headless Chromium 1440 by 960 viewport screenshot of a played new game on the production build of this branch; no image edits. The admin panel was opened with ~ on the Housemate tab with Tim chosen, and Fill Tim's needs was pressed so Undo shows its label. Needs shows Give Tim the flu, available because illness is on.",
+          "sourceImageSha256": "64ee6c69b1e891d9cd75796a9429a1e948aad6a8ff08bc9d365438bd3fdbee0f"
         },
         "mobile": {
           "width": 390,
@@ -2733,10 +2733,12 @@
             "height": 844
           },
           "devicePixelRatio": 1,
-          "captureMethod": "Original Chrome compositor viewport screenshot; no image edits",
-          "sourceImageSha256": "7e18d940a3c27a7315bf25b6a39e473411826e3f406e0942927a3380b9597319"
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of a played new game on the production build of this branch; no image edits. The admin panel was opened with ~ on the Housemate tab with Tim chosen, and Fill Tim's needs was pressed so Undo shows its label. Needs shows Give Tim the flu, available because illness is on.",
+          "sourceImageSha256": "59495550407b9a2959167d62b71c56efe8f525ea0295040b4f8bdcb90e0651f1"
         }
-      }
+      },
+      "htmlSha256": "f16f32f79931784d63da2c84c8752e09450efdd86f8f8135f2546d0dfe286cee",
+      "bundleSha256": "6dffada5082ea6d891a9ad6af8647580d9c16482f4436fb3c9e1db08a2ca29fa"
     },
     {
       "id": "admin-relationships",

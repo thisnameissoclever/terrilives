@@ -10,6 +10,14 @@
 //! empty: a worker in a shift at home then is late and leaves, as before.
 //! No tuning value is checked, so a settled sick day loads under another
 //! share.
+//!
+//! A row whose illness kind the current tuning does not have loads with its
+//! code, so a save never fails for it and the sick day still counts. This
+//! differs from schema 37, which drops an illness row with an unknown kind,
+//! because an illness needs its kind to run, while a sick-day row uses the
+//! kind only to name the illness on screen. Nothing that decides a shift or
+//! its score reads the code, and the reads that name it find no label and
+//! leave the name out.
 use bevy_ecs::prelude::{Entity, World};
 use bevy_ecs::query::With;
 use std::collections::BTreeMap;
@@ -76,10 +84,10 @@ fn validate_shape(kept: &[SavedKeptHome], sick: &[SavedSickDay]) -> Result<(), S
 }
 
 /// The checks against the restored register, each refused as an invalid
-/// value: every row names a living housemate and an illness kind the
-/// content has. A kept-home row matches that person's open shift: the same
-/// start, not settled, their current career, started and with no minute
-/// worked. A sick-day row matches an outcome with the same start that
+/// value: every row names a living housemate. The illness kind is not
+/// checked (see the module notes). A kept-home row matches that person's
+/// open shift: the same start, not settled, their current career, started
+/// and with no minute worked. A sick-day row matches an outcome with the same start that
 /// worked no minute and paid nothing, and its score is finite and from 0 to
 /// that outcome's base.
 fn validate_rows(
@@ -98,15 +106,6 @@ fn validate_rows(
         .collect();
     let now = world.resource::<SimClock>().tick;
     let attendance = world.get_resource::<Attendance>();
-    let illness = &world.resource::<crate::Content>().0.illness;
-    if kept
-        .iter()
-        .map(|row| row.kind)
-        .chain(sick.iter().map(|row| row.kind))
-        .any(|kind| illness.kind(kind).is_none())
-    {
-        return Err(SaveError::InvalidValue);
-    }
     for row in kept {
         let person = *living.get(&row.sim).ok_or(SaveError::InvalidValue)?;
         let career = world.get::<Career>(person).map(|career| career.0);
