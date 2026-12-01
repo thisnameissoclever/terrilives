@@ -478,7 +478,7 @@ including New housemate even without a selected person; Queue mode and Clear ord
 tools and restores the dock on exit. See [CUI-world]-[CUI-build].
 [CH1]-[CH4], [MH1]-[MH5] and [A-mobile-hud-reflow] are historical layouts.
 
-Overview also has a collapsed Personality, habits and bed section: personal drain
+Overview also has a collapsed Personality, habits, and bed section: personal drain
 and refill factors, sleep timing, and recent activity repetition. Its meters
 have text values, and it uses the sheet's existing scrolling area. Opening it
 does not enlarge the closed dock. See [S-sim-details] in `GAME-SYSTEMS.md` and

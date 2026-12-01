@@ -86,10 +86,11 @@ fn making_a_feeling_neutral_while_paused_clears_its_lingering_comfort() {
     let ids = people(&mut sim);
     let (from, to) = (ids[0], ids[1]);
     let (subject, companion) = (entity_of(&sim, from), entity_of(&sim, to));
-    sim.world_mut()
-        .get_mut::<Relationships>(subject)
-        .unwrap()
-        .set(terri_core::SimId(to), 1.0);
+    // A shipped household member holds no feelings at the start, so the
+    // feeling is inserted as the company tests do.
+    let mut feelings = Relationships::default();
+    feelings.set(terri_core::SimId(to), 1.0);
+    sim.world_mut().entity_mut(subject).insert(feelings);
     let subject_position = *sim.world().get::<Position>(subject).unwrap();
     let original_position = *sim.world().get::<Position>(companion).unwrap();
     *sim.world_mut().get_mut::<Position>(companion).unwrap() = subject_position;
@@ -338,7 +339,12 @@ fn relationship_edits_draw_nothing_and_are_deterministic() {
 /// continues identically to the live one for two game days.
 #[test]
 fn an_edited_world_saved_and_reloaded_continues_identically_for_two_days() {
-    let (mut live, a, b, c) = trio();
+    // Without illness, so this replay cannot change with the illness tuning.
+    let mut live = Sim::new_from_shipped_lot();
+    crate::test_content::without_illness(&mut live);
+    let ids = people(&mut live);
+    live.begin_admin().expect("opens");
+    let (a, b, c) = (ids[0], ids[1], ids[2]);
     for edit in [
         set(a, b, 0.6),
         set(c, a, -0.8),
@@ -349,6 +355,7 @@ fn an_edited_world_saved_and_reloaded_continues_identically_for_two_days() {
     let snapshot = live.try_save_snapshot_v28().expect("saves");
     live.end_admin();
     let mut loaded = Sim::new_from_shipped_lot();
+    crate::test_content::without_illness(&mut loaded);
     loaded.load_snapshot_v28(snapshot).expect("loads");
     assert_eq!(loaded.world_hash(), live.world_hash());
     for tick in 0..2 * 1440 {

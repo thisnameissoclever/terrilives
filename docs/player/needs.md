@@ -22,7 +22,7 @@ A chair adds Comfort while eating, and eligible seated company adds Social. Thos
 
 Use a bed for substantial Energy recovery. Long-sofa Lie down supplies a little Energy alongside Comfort, but upright sitting, TV and company do not replace sleep. Showers, exercise and correspondence cost Energy while they run. Swimming also costs Energy during actual paddling; see [swimming](activities/#swimming).
 
-People automatically claim reachable, unassigned sleeping places. A No assigned bed condition means the person lacks permanent ownership of a place, even if someone is currently using an available bed. Add or make a suitable place reachable, then let game time advance. Ownership and current occupancy are different. Find the assignment under [Personality, habits and bed](ui-elements/#schedule).
+People automatically claim reachable, unassigned sleeping places. A No assigned bed condition means the person lacks permanent ownership of a place, even if someone is currently using an available bed. Add or make a suitable place reachable, then let game time advance. Ownership and current occupancy are different. Find the assignment under [Personality, habits, and bed](ui-elements/#schedule).
 
 Sleep rhythm influences when a person wants bed. Your orders can still keep them awake. With death enabled, prolonged empty Energy is dangerous. See [sleep and beds](activities/#sleep-and-rest).
 
@@ -73,6 +73,8 @@ Ordinary actions deliver benefits and costs over their active minutes. Walking a
 Personality changes each need's ordinary loss and positive refill. Negative action costs still apply in full. Failed ordinary attempts reduce positive benefits, while cooking quality affects food. A weak benefit may be smaller than ongoing need loss, leaving a falling meter even during the action.
 
 Sleep and work slow ordinary need loss. While someone is at work, meals, toilet breaks and company automatically restore Hunger, Bladder and Social to about halfway before those needs become Critical. Arriving at work with those needs Low or Critical also restores them. The other four needs continue falling. Commuting and waiting to return home receive no automatic refill.
+
+A cold or the flu makes Energy, Hygiene and Comfort fall faster, and the flu also makes Fun fall faster. Hunger, Bladder and Social are not affected. The effect is larger the worse the illness is. See [what illness changes day to day](mood-and-personality/#illness-effects).
 
 All meters have a floor and ceiling, so excess benefit cannot be saved for later.
 

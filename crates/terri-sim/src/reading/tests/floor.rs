@@ -549,18 +549,25 @@ fn a_save_mid_walk_and_mid_return_continues_identically() {
     }
 }
 
-/// The traced case (`docs/specs/2026-11-19-late-book-returns-verification.md`):
-/// in the shipped household at world seed 11 Casey is reading across the
-/// house when her shift starts at tick 9960, walks the book back for an hour
-/// and, before this change, left 66 minutes late. She now leaves on the
-/// start plus the limit with the book on the floor, and a housemate shelves
-/// it. Manual, like the other long shipped-household runs: about ten
-/// thousand ticks. Run with `--release --ignored`.
+/// This test was written for the case traced in
+/// `docs/specs/2026-11-19-late-book-returns-verification.md`: in the shipped
+/// household at world seed 11, Casey was reading across the house when her
+/// shift started at tick 9960, walked the book back for an hour and, before
+/// the book return cap, left 66 minutes late.
+///
+/// Main's mood changes and then the study desk chair's new seat approaches
+/// moved the household, so seed 11 no longer has Casey carrying a book back
+/// at a shift start. Of seeds 0 to 39, seed 12 is the first where she is, at
+/// her start at tick 7080. She leaves at 7140, the start plus the limit, with
+/// the book on the floor, and a housemate shelves it at tick 7198. On this
+/// tree, with the cap forced false, seed 12 fails because she leaves at 7141
+/// instead. Manual, like the other long shipped-household runs: about 7,200
+/// ticks, five game days. Run with `--release --ignored`.
 #[test]
-#[ignore = "manual check: about a game week; run with --release and --ignored"]
-fn seed_11_casey_leaves_at_the_limit_and_her_book_is_shelved() {
-    const CASEY_START: u64 = 9960;
-    let mut sim = Sim::new_from_shipped_lot_with_seed(11);
+#[ignore = "manual check: about five game days; run with --release and --ignored"]
+fn seed_12_casey_leaves_at_the_limit_and_her_book_is_shelved() {
+    const CASEY_START: u64 = 7080;
+    let mut sim = Sim::new_from_shipped_lot_with_seed(12);
     let casey = sim
         .world_mut()
         .query::<(Entity, &SimName)>()
@@ -657,6 +664,132 @@ fn a_crisis_or_an_open_shift_comes_before_a_floor_book() {
         .shifts
         .remove(&id);
     assert!(heads_for_the_book(&mut sim), "a free housemate goes for it");
+}
+
+/// Illness slice 2, decided rule 6: a worker kept home sick for an open
+/// shift is not due at work, so they tidy a floor book.
+#[test]
+fn a_worker_home_sick_tidies_a_floor_book() {
+    let (mut sim, person, shelf, _seat, title) = fixture("armchair");
+    purchase(&mut sim, Some(shelf), &title);
+    edit_copy(&mut sim, |book| {
+        book.location = BookLocation::Lot { x: 15.0, y: 12.0 }
+    });
+    sim.world_mut()
+        .entity_mut(person)
+        .insert(Needs::all_at(100.0));
+    let id = *sim.world().get::<SimId>(person).unwrap();
+    let tick = now(&sim);
+    sim.world_mut()
+        .resource_mut::<crate::attendance::Attendance>()
+        .shifts
+        .insert(
+            id,
+            terri_core::save_v17::SavedScheduledShift {
+                sim: id.0,
+                career: 0,
+                start_tick: tick,
+                end_tick: tick + 480,
+                worked_ticks: 0,
+                accounted_tick: tick,
+                pay_cents: 0,
+                settled: false,
+                legacy: false,
+            },
+        );
+    sim.world_mut()
+        .resource_mut::<crate::attendance::SickDays>()
+        .mark_home(id, tick, 2);
+    crate::reading::floor::claim(sim.world_mut());
+    assert!(
+        sim.world()
+            .get::<Path>(person)
+            .is_some_and(|path| path.steps.last() == Some(&(15, 12))),
+        "the worker home sick sets off for the book"
+    );
+}
+
+/// Review finding R2: a worker kept home sick whom the player has sent to
+/// work, but who has not left yet, is due at work again, so a floor book
+/// does not hold them.
+#[test]
+fn a_worker_home_sick_but_sent_to_work_leaves_a_floor_book() {
+    let (mut sim, person, shelf, _seat, title) = fixture("armchair");
+    purchase(&mut sim, Some(shelf), &title);
+    edit_copy(&mut sim, |book| {
+        book.location = BookLocation::Lot { x: 15.0, y: 12.0 }
+    });
+    sim.world_mut()
+        .entity_mut(person)
+        .insert(Needs::all_at(100.0));
+    let id = *sim.world().get::<SimId>(person).unwrap();
+    let tick = now(&sim);
+    let mut attendance = sim
+        .world_mut()
+        .resource_mut::<crate::attendance::Attendance>();
+    attendance.shifts.insert(
+        id,
+        terri_core::save_v17::SavedScheduledShift {
+            sim: id.0,
+            career: 0,
+            start_tick: tick,
+            end_tick: tick + 480,
+            worked_ticks: 0,
+            accounted_tick: tick,
+            pay_cents: 0,
+            settled: false,
+            legacy: false,
+        },
+    );
+    attendance.bind_manual_trip(id, tick);
+    sim.world_mut()
+        .resource_mut::<crate::attendance::SickDays>()
+        .mark_home(id, tick, 2);
+    crate::reading::floor::claim(sim.world_mut());
+    assert!(
+        sim.world().get::<Path>(person).is_none(),
+        "the worker sent to work leaves the book"
+    );
+}
+
+/// Illness slice 2, [IL-work] item 1: a reader kept home sick when the
+/// shift starts keeps reading instead of taking the book back to leave.
+#[test]
+fn a_reader_kept_home_sick_keeps_reading() {
+    let (mut sim, person, shelf, far, title) = working_reader(60);
+    let mut pack = sim.world().resource::<Content>().0.clone();
+    crate::test_content::with_sick_day_kind(&mut pack);
+    sim.world_mut()
+        .insert_resource(Content(Box::leak(Box::new(pack))));
+    let id = *sim.world().get::<SimId>(person).unwrap();
+    // A one-day course is at its worst from minute 360 to minute 1368.
+    crate::illness::start(
+        sim.world_mut(),
+        id,
+        crate::test_content::SICK_DAY_KIND,
+        0,
+        1,
+    );
+    purchase(&mut sim, Some(shelf), &title);
+    read(&mut sim, person, far, &title, false);
+    until(&mut sim, person, ReadingStage::Read);
+    make_autonomous(&mut sim, person);
+    sim.world_mut().resource_mut::<SimClock>().tick = START - 1;
+    for _ in 0..30 {
+        sim.tick();
+        assert_eq!(
+            stage(&sim, person),
+            Some(ReadingStage::Read),
+            "still reading at {}",
+            now(&sim)
+        );
+        assert!(!away(&sim, person));
+    }
+    assert!(sim
+        .world()
+        .resource::<crate::attendance::SickDays>()
+        .kept_home_rows()
+        .any(|(sim, start, _)| sim == id && start == START));
 }
 
 /// [LB-cap] item 1: a journey cut off at the limit ends through the same

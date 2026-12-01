@@ -8,6 +8,10 @@ import { BillsPanel } from './ui/bills-panel.js';
 import { newGameSeed } from './new-game-seed.js';
 import { DeathControls } from './ui/death-controls.js';
 import { CareerAutonomyControls } from './ui/career-autonomy-controls.js';
+import { CommonIllnessControls } from './ui/common-illness-controls.js';
+import { DockStatus } from './ui/dock-status.js';
+import { trackDockClearance } from './ui/dock-clearance.js';
+import { trackMoreBelow } from './ui/scroll-fade.js';
 import { AdminPanel } from './admin/admin-panel.js';
 import { createHousemateTab } from './admin/admin-housemate.js';
 import { createRelationshipsTab } from './admin/admin-relationships.js';
@@ -145,7 +149,8 @@ import { OrderHistoryPanel } from './ui/order-history.js';
 import { failureBubbleAnchor, OrderFailureBubbles } from './ui/order-failure-bubbles.js';
 import { BubbleControls } from './ui/bubble-controls.js';
 import { AnnotationSpread } from './render/annotation-spread.js';
-import { WorkOrderConfirmation, formatWorkConflict } from './ui/work-order-confirmation.js';
+import { WorkOrderConfirmation, showWorkConflictDialog } from './ui/work-order-confirmation.js';
+import { sickDayLinesFor } from './ui/sick-day-orders.js';
 import { observeHudScrollbar } from './ui/hud-scrollbar.js';
 import { GameHud } from './ui/game-hud.js';
 import { OptionsMenu, attachOptionsMenu, type OptionsDocument } from './ui/options-menu.js';
@@ -173,6 +178,7 @@ import {
 } from './ui/keyboard-target.js';
 import {
   HouseholdRoster,
+  composeRosterSurfaces,
   createHouseholdRosterSurface,
 } from './ui/household-roster.js';
 import {
@@ -183,7 +189,6 @@ import { OverlayPauseController } from './ui/overlay-pause.js';
 import {
   COMPACT_HUD_MEDIA_QUERY,
   createCompactHud,
-  householdWarningText,
 } from './ui/compact-hud.js';
 import {
   AudioController,
@@ -740,12 +745,14 @@ async function main(): Promise<void> {
   const bubbleControls = new BubbleControls(document);
   const annotationSpread = new AnnotationSpread();
   let workReturnFocus: HTMLElement | null = null;
-  const workConfirmation = new WorkOrderConfirmation(sim, overlayPause, {
+  const workConfirmation = new WorkOrderConfirmation({
+    workConflictsOf: participants => sim.workConflictsOf(participants),
+    // A worker on a sick day sees their own Cancel and Proceed lines, with the order named.
+    sickDayLines: (entity, label) => sickDayLinesFor(sim, entity, label),
+  }, overlayPause, {
     show(conflict) {
       workReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      workMessage.textContent = formatWorkConflict(conflict);
-      workDialog.showModal();
-      workDialog.querySelector<HTMLElement>('h2')?.focus();
+      showWorkConflictDialog(document, { dialog: workDialog, message: workMessage }, conflict);
     },
     close() { workDialog.close(); },
     rejected() {
@@ -759,7 +766,7 @@ async function main(): Promise<void> {
       target.focus();
     },
   });
-  sim.setOrderGate((participants, submit) => workConfirmation.request(participants, submit));
+  sim.setOrderGate((participants, submit, label) => workConfirmation.request(participants, submit, label));
   workProceed.addEventListener('click', () => workConfirmation.proceed());
   workDialog.querySelector('#work-order-cancel')!.addEventListener('click', () => workConfirmation.cancel());
   workDialog.addEventListener('cancel', event => { event.preventDefault(); workConfirmation.cancel(); });
@@ -1060,20 +1067,27 @@ async function main(): Promise<void> {
   const dockTraitsEmpty = document.getElementById('dock-traits-empty');
   const queueEmpty = document.getElementById('queue-empty');
   const dockAlert = document.getElementById('dock-alert');
+  const dockAnnouncement = document.getElementById('dock-alert-announcement');
+  const dockIllness = document.getElementById('dock-illness');
+  const dockSickDay = document.getElementById('dock-sick-day');
+  const dockDanger = document.getElementById('dock-danger');
   const dockCritical = document.getElementById('dock-critical');
-  if (!dockActivity || !dockCritical || !dockTraitsEmpty || !queueEmpty || !dockAlert) throw new Error('missing compact Sim summary');
+  if (!dockActivity || !dockIllness || !dockSickDay || !dockDanger || !dockCritical || !dockTraitsEmpty || !queueEmpty || !dockAlert || !dockAnnouncement) throw new Error('missing compact Sim summary');
+  // The warning box, the illness and danger statuses and the critical status
+  // share one owner, because the need the box names is left out of "Critical".
+  const dockStatus = new DockStatus(document, {
+    alert: dockAlert, announcement: dockAnnouncement, illness: dockIllness, sickDay: dockSickDay, danger: dockDanger, critical: dockCritical, roster: householdRosterRoot,
+  });
   const needMeters = Array.from(needsContent.querySelectorAll<HTMLElement>('[role="meter"]'));
   const syncDockSummary = () => {
     const critical = needsContent.hidden ? [] : needMeters
       .filter(meter => meter.getAttribute('aria-valuetext')?.endsWith(', critical'))
-      .map(meter => meter.getAttribute('aria-label'));
+      .map(meter => meter.getAttribute('aria-label') ?? '');
     // Critical needs share the activity line in expanded and collapsed states.
     const activity = activityValue.textContent ?? '';
-    const urgent = critical.length ? `Critical: ${critical.join(', ')}` : '';
     dockActivity.dataset.urgent = String(critical.length > 0);
     if (dockActivity.textContent !== activity) dockActivity.textContent = activity;
-    if (dockCritical.textContent !== urgent) dockCritical.textContent = urgent;
-    dockCritical.title = urgent;
+    dockStatus.setCritical(critical);
     const selected = sim.selectedIndex() !== null;
     const dock = document.getElementById('sim-dock')!;
     if (dock.dataset.hasSelection !== String(selected)) {
@@ -1087,8 +1101,6 @@ async function main(): Promise<void> {
     }
     dockTraitsEmpty.hidden = !traitsBlock.hidden;
     queueEmpty.hidden = !actionQueueRoot.hidden;
-    const warning = householdWarningText(householdRosterRoot.querySelectorAll<HTMLElement>('.household-member'));
-    if (dockAlert.textContent !== warning) dockAlert.textContent = warning;
     if (needsCaption.title !== needsCaption.textContent) needsCaption.title = needsCaption.textContent ?? '';
   };
   // [OF2] in docs/specs/2026-09-22-options-flyout.md. Its Escape is caught
@@ -1111,6 +1123,16 @@ async function main(): Promise<void> {
   const deathInput = document.querySelector<HTMLInputElement>('#death-enabled');
   if (!deathInput) throw new Error('missing death setting');
   const deathControls = new DeathControls(sim, deathInput);
+  const commonIllnessInput = document.querySelector<HTMLInputElement>('#common-illness-enabled');
+  if (!commonIllnessInput) throw new Error('missing common illness setting');
+  const commonIllness = new CommonIllnessControls(sim, commonIllnessInput);
+  commonIllness.update();
+  commonIllnessInput.addEventListener('change', () => { if (!buildSession.active) commonIllness.change(); });
+  // Options and the Sim details sheet stop above the warning box as well as the dock,
+  // and fade their bottom edge while more lies below.
+  trackDockClearance(document, document.getElementById('sim-dock')!, dockAlert, optionsPanel, document.getElementById('hud'));
+  trackMoreBelow(document, optionsPanel);
+  trackMoreBelow(document, document.getElementById('sim-sheet-content')!);
   deathControls.update();
   deathInput.addEventListener('change', () => { if (!buildSession.active) deathControls.change(); });
   // Rule 15 of the careers spec: the household setting for changing path.
@@ -1198,7 +1220,10 @@ async function main(): Promise<void> {
   );
   const householdRoster = new HouseholdRoster(
     sim,
-    rememberingNames(createHouseholdRosterSurface(document, householdRosterRoot), activityLogNames),
+    composeRosterSurfaces(
+      rememberingNames(createHouseholdRosterSurface(document, householdRosterRoot), activityLogNames),
+      dockStatus,
+    ),
     sim.needBarRefreshMs(),
     () => {
       commandStatus.textContent = 'That person could not be selected';
@@ -1458,6 +1483,7 @@ async function main(): Promise<void> {
       cameraDirty = true;
       menu.close();
       keyboardTargets.clear();
+      dockStatus.resetAfterLoad();
       bookResults.resetAfterLoad();
       activityLogStore.resetAfterLoad();
       activityLogPanel.resetAfterLoad();
@@ -1973,7 +1999,7 @@ async function main(): Promise<void> {
   // off, because every object on it offers exactly one.
   // Queue mode or the modifier held on the row: either appends, the same
   // rule the canvas click follows.
-  const menuKeepouts = ['hud', 'time-controls', 'build-toggle', 'options-toggle', 'build-camera', 'sim-dock', 'builder-controls',
+  const menuKeepouts = ['hud', 'time-controls', 'build-toggle', 'options-toggle', 'build-camera', 'sim-dock', 'dock-alert', 'builder-controls',
     'activity-log-toggle', 'activity-log', 'sim-sheet', 'options-panel', 'builder-dock']
     .map(id => document.getElementById(id)).filter((element): element is HTMLElement => element !== null);
   const menuHead = (person: number) => {
@@ -2366,6 +2392,7 @@ async function main(): Promise<void> {
     gameHud.setBuilding(buildSession.active);
     document.querySelector<HTMLElement>('#sim-dock')!.inert = buildSession.active;
     deathInput!.disabled = buildSession.active;
+    commonIllness.setDisabled(buildSession.active);
     careerAutonomy.setDisabled(buildSession.active);
     activityLogPanel.setBuilding(buildSession.active);
   }
@@ -3070,6 +3097,7 @@ async function main(): Promise<void> {
     clearOrdersAvailability.update(nowMs, sim);
     householdRoster.update(nowMs);
     deathControls.update();
+    commonIllness.update();
     careerAutonomy.update();
     syncNewHousemateButton();
     syncEditHousemateButton();

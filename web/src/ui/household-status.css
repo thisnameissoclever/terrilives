@@ -1,0 +1,346 @@
+/* Household status and the screens issue 380 (illness) touches: the roster
+   marks, the household warning box, the dock's illness, danger and critical
+   statuses, and the layout fixes to the Options, Log and Sim details screens
+   shipped beside them. Loaded last, after the page's own rules and the other
+   HUD sheets, so each rule here adjusts the one it names without a change in
+   the order of those sheets. */
+
+/* Roster: every button shows only the name, so all six housemates fit. The
+   row wraps instead of scrolling sideways, and a name never wraps inside its
+   button (names are at most 23 characters). */
+#household-roster-members { flex-wrap: wrap; overflow-x: visible; }
+#household-roster-members .household-member { max-width: none; white-space: nowrap; }
+
+/* Desktop: the roster gets its own full-width row at the bottom of the
+   household panel, below the name and the need bars, so six names with marks
+   fit on one line instead of stacking in the narrow left column. The phone
+   layout is unchanged. */
+@media (min-width: 601px) and (min-height: 481px) {
+  #sim-dock-body { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  #sim-dock-body > #household-roster { order: 2; }
+}
+
+/* Options: "Report bug" is a link styled as a button. Its underline sat on
+   the descender of the "g" and made the letter look cut off; the underline
+   now sits below the descenders. */
+#report-bug { text-underline-offset: 0.3em; }
+
+/* Roster marks: small icons after the name, the warning triangle first. The
+   thermometer is a solid shape in the same 14-pixel box as the triangle and
+   drawn to the same height, in the game's existing amber (.career-work-late, #f0c36b)
+   so it does not read as weather. --mark-cut colours the notch and the "!"
+   so they match whatever is behind the mark. */
+.household-member-mark { display: inline-block; width: 14px; height: 14px; margin-left: 5px; vertical-align: -2px; }
+.household-member-thermometer { width: 8.75px; height: 14px; color: #f0c36b; }
+.household-member-mark + .household-member-mark { margin-left: 4px; }
+.household-member-danger { color: var(--hud-danger); }
+.household-member { --mark-cut: #202028; }
+/* On the selected button, whose fill is light blue, the thermometer takes the
+   button's dark text colour and the triangle a dark red (#701010, 5.1 to 1
+   against the fill); the notch and the "!" take the fill colour. */
+.household-member[aria-pressed='true'] { --mark-cut: var(--need-fill); }
+.household-member[aria-pressed='true'] .household-member-thermometer { color: #10131a; }
+.household-member[aria-pressed='true'] .household-member-danger { color: #701010; }
+
+/* Roster: a housemate at risk of dying gets a 2-pixel outline in the existing
+   warning color. The game's data-death-warning style only lays out the old
+   full-sentence button, so its padding and alignment are reset here. */
+#household-roster-members .household-member[data-death-warning='true'] {
+  border-color: var(--hud-danger);
+  box-shadow: inset 0 0 0 1px var(--hud-danger);
+  text-align: center;
+}
+
+/* Household warning box: its own box with a 12-pixel clear gap above the household panel,
+   outside the panel's border and exactly as wide, so it cannot read as part
+   of the selected housemate's card. It has one frame: a single border and a
+   flat fill. Each warning is a plain row with no box or border of its own;
+   pressing a row selects the housemate it names, and hover tints the row
+   on a pointer that can hover (a touch screen keeps the tint of the last tap
+   otherwise).
+   The sentence and its colour are unchanged. */
+#sim-dock > #dock-alert {
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  bottom: calc(100% + 13px);
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 2px 0;
+  max-height: none;
+  overflow: visible;
+  background: #33272b;
+  border: 1px solid var(--hud-danger);
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+#sim-dock > #dock-alert:empty { display: none; }
+/* The selected housemate's row is a plain span with the same layout, so it
+   lines up with the buttons but has no chevron, hover tint, or pointer. */
+#dock-alert .dock-alert-line {
+  --mark-cut: #33272b;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 32px;
+  padding: 2px 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--hud-danger);
+  font: inherit;
+  text-align: left;
+}
+#dock-alert button.dock-alert-line { cursor: pointer; }
+@media (hover: hover) {
+  #dock-alert button.dock-alert-line:hover { --mark-cut: #4c3537; background: #4c3537; }
+}
+#dock-alert .dock-alert-line:focus-visible { outline: 2px solid var(--need-fill); outline-offset: -2px; }
+#dock-alert .dock-alert-mark { flex: none; width: 14px; height: 14px; color: var(--hud-danger); }
+#dock-alert .dock-alert-text { flex: 0 1 auto; min-width: 0; }
+/* A right-pointing chevron right after the text says the row can be
+   pressed. It sits inside the text, after the last word, so it stays next
+   to the text when a sentence wraps. */
+#dock-alert .dock-alert-last { white-space: nowrap; }
+#dock-alert .dock-alert-chevron { display: inline-block; width: 14px; height: 14px; margin-left: 4px; vertical-align: -2px; color: var(--hud-danger); }
+/* With two or more warnings, the consequence is said once, as a plain line
+   above the rows. It is text, not a button. */
+#dock-alert .dock-alert-heading { display: block; margin: 0; padding: 6px 10px 2px; color: var(--hud-danger); }
+@media (any-pointer: coarse) { #dock-alert .dock-alert-line { min-height: 44px; } }
+/* The Sim details sheet opens above the warning box, not over it, and gives
+   up the box's height from its own limit, so on a phone it still stops below
+   the status card and Player guide instead of covering them. */
+#sim-dock > #sim-sheet {
+  bottom: calc(100% + 6px + var(--dock-alert-space, 0px));
+  max-height: min(calc(420px - var(--dock-alert-space, 0px)), calc(100dvh - 100% - max(24px, env(safe-area-inset-top)) - env(safe-area-inset-bottom) - var(--dock-alert-space, 0px)));
+}
+/* Phone: the sheet also starts below the controls at the top left. The
+   page measures the room between their bottom edge and where the sheet
+   stops (--sheet-room), so the Bills row, which makes them taller, moves the
+   sheet's top down with it; the sheet's content scrolls inside, with the
+   fade below. A short, wide window has room beside
+   the controls, so only a narrow window needs this. */
+@media (max-width: 600px) {
+  #sim-dock > #sim-sheet {
+    max-height: min(calc(420px - var(--dock-alert-space, 0px)), var(--sheet-room, calc(100dvh - 100% - max(24px, env(safe-area-inset-top)) - env(safe-area-inset-bottom) - var(--dock-alert-space, 0px))));
+  }
+}
+@media (min-width: 601px) and (min-height: 481px) {
+  #sim-dock > #sim-sheet {
+    max-height: min(690px, calc(100dvh - 100% - max(24px, env(safe-area-inset-top)) - env(safe-area-inset-bottom) - var(--dock-alert-space, 0px)));
+  }
+}
+
+/* Sim details: the tab row sits inside a navigation strip with 2 pixels of
+   padding, so Close moves down by the same 2 pixels to share its top edge. */
+#sim-sheet-close { margin-top: 2px; }
+
+/* Options: a checkbox label that wraps starts its second line under the
+   label's text, not under the checkbox (a hanging indent). */
+#options-panel label:has(> input[type='checkbox']) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 6px;
+  align-items: baseline;
+}
+#options-panel label > input[type='checkbox'] { margin: 0; align-self: start; margin-top: 2px; }
+/* Phone: the new illness checkbox made Options a few pixels taller than the
+   space above the dock, so the panel scrolled and its bottom padding hid
+   below the edge. One pixel less between rows lets the whole panel, padding
+   included, fit on a 390 by 844 phone. */
+@media (max-width: 600px), (max-height: 480px) { #options-panel { gap: 7px; } }
+
+/* Sim details, Overview: the collapsed sections sit between rules with equal
+   space above and below each heading. The rules carry no extra margin
+   between sections, and the last section ends at the sheet's edge. */
+#personal-details, #skills-block, #affinities-block { padding-top: 0; }
+#skills-block, #affinities-block { margin-top: 0; }
+#sim-sheet-content:has(> #sim-overview:not([hidden])) { padding-bottom: 0; }
+
+/* While more of the sheet lies below, its bottom 16 pixels fade out, so a
+   section rule can never sit as a second line on the sheet's bottom border.
+   The fade is steep: 15 percent is left 12 pixels above the border and none
+   from 8 pixels, so a rule that lands just above the border shows at about
+   8 percent. Above the bottom 16 pixels nothing is dimmed, so a heading that
+   is fully in view never looks disabled; only a heading the border cuts
+   fades. ui/scroll-fade.ts sets data-more-below from the scroll position and
+   clears it at the end. */
+#sim-sheet-content[data-more-below='true'] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), rgba(0, 0, 0, 0.15) calc(100% - 12px), transparent calc(100% - 8px));
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), rgba(0, 0, 0, 0.15) calc(100% - 12px), transparent calc(100% - 8px));
+}
+/* The fade alone is the cue; a chevron here would repeat the household
+   panel's own expand chevron just below. */
+
+/* A time range such as 06:00 to 14:00 never breaks across lines. */
+.time-range { white-space: nowrap; }
+
+/* Phone: while the Log is open, the Log toggle is hidden, so it never covers
+   the panel's corner; the panel's own Close button closes it. The header no
+   longer needs to leave room for the toggle. */
+@media (max-width: 600px), (max-height: 480px) {
+  #activity-log-toggle[aria-expanded='true'] { display: none; }
+  #activity-log-header { padding-right: 6px; }
+}
+
+/* Options: the panel stops 6 pixels above the household panel, as the Log
+   does, using the same measurement (--options-bottom). On a phone the panel
+   is taller than that space, so it scrolls, and while more lies below, its
+   last 36 pixels fade into the panel's background. The fade is drawn by a
+   sticky overlay so the panel's border and corners stay sharp. */
+#options-panel {
+  max-height: calc(100dvh - var(--options-bottom, 60px) - max(8px, env(safe-area-inset-top)));
+}
+#options-panel[data-more-below='true']::after {
+  content: '';
+  position: sticky;
+  bottom: -8px;
+  height: 36px;
+  margin: -44px -10px -8px;
+  background: linear-gradient(to bottom, transparent, var(--hud-bg));
+  pointer-events: none;
+}
+
+/* Options, sound: the space above Effects, between the two sliders, and
+   below Voices is the same, measured to each slider's centre line. Each
+   slider row is --slider-row tall: 28 pixels with a mouse, and 44 with touch
+   so the target stays large enough. */
+#options-panel #audio-controls { --slider-row: 28px; row-gap: 0; }
+@media (any-pointer: coarse) { #options-panel #audio-controls { --slider-row: 44px; } }
+#audio-controls #effects-volume, #audio-controls #voices-volume { min-height: var(--slider-row); margin-block: 0; }
+#audio-controls #audio-mute { margin-bottom: calc(var(--slider-row) / 2); }
+#audio-controls #voices-volume, #audio-controls label[for='voices-volume'] { margin-bottom: calc(var(--slider-row) / 2 - 8px); }
+
+/* Phone, Sim details: the five tabs and Close fit on one line at 390
+   pixels wide with 6 pixels of side padding on each tab. Close sits apart
+   at the right end of the line, outside the tab row. */
+@media (max-width: 600px), (max-height: 480px) {
+  #sim-sheet-header .hud-button { padding-inline: 6px; }
+  #sim-sheet-header nav { flex-wrap: nowrap; }
+  #sim-sheet-close { margin-left: auto; }
+}
+/* Household warning box: a close button at its top right, in the box's own
+   colours. 32 pixels square with a mouse and 44 with touch. The first line
+   leaves room for it so text never runs under it. */
+#sim-dock > #dock-alert { --alert-close: 32px; }
+@media (any-pointer: coarse) { #sim-dock > #dock-alert { --alert-close: 44px; } }
+#dock-alert > :first-child { padding-right: calc(var(--alert-close) + 2px); }
+#dock-alert .dock-alert-close {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: var(--alert-close);
+  height: var(--alert-close);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--hud-danger);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  #dock-alert .dock-alert-close:hover { background: #4c3537; }
+}
+/* The announcement is for a screen reader only: out of sight, still read. */
+#dock-alert-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#dock-alert .dock-alert-close:focus-visible { outline: 2px solid var(--need-fill); outline-offset: -2px; }
+/* Household panel, the status line: the activity and the illness, danger and
+   critical statuses. A status never shrinks into a narrow column: it keeps
+   its words together and wraps between words across the whole line, and a
+   "|" never starts a line. The statuses take the same 11-pixel text as the shipped
+   "Critical: Hunger". Desktop and phone lay the line out differently, below. */
+.dock-activity-line { min-width: 0; }
+#sim-dock #dock-illness, #sim-dock #dock-sick-day, #sim-dock #dock-danger, #sim-dock #dock-critical {
+  font-size: 11px;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: normal;
+  text-indent: 0;
+  padding: 0;
+}
+/* The shipped bar before the critical status gives way to the bars below. */
+#sim-dock #dock-critical:not(:empty)::before { content: none; margin: 0; }
+
+/* Household panel, the status line: a wrapping row, the same on a desktop and
+   a phone. The activity is the first item. On a desktop it ends in its
+   shipped ellipsis (its tooltip has the full text) when it fills the row; on
+   a phone it wraps its words and shows whole. The statuses then follow on the
+   next row; a short activity leaves room for them beside it. Each status is
+   an item that keeps its own words together until it is wider than the row,
+   and then wraps between words. A status draws its "|" in the 12-pixel gap
+   before it, so the bar always has a space on each side and belongs to the
+   status after it, and the row clips what lies left of its own edge, so a
+   status that starts a row has no bar and a bar never ends a line. Its
+   second declaration gives the bar an empty alternative text, so a screen
+   reader skips it. The clip keeps 4 pixels so the activity's focus ring
+   shows. */
+#sim-dock .dock-activity-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; overflow-x: clip; overflow-clip-margin: 4px; }
+#sim-dock #dock-activity { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+#sim-dock #dock-illness, #sim-dock #dock-sick-day, #sim-dock #dock-danger, #sim-dock #dock-critical { position: relative; flex: 0 1 auto; min-width: min-content; }
+#sim-dock #dock-illness::before, #sim-dock #dock-sick-day::before, #sim-dock #dock-danger::before, #sim-dock #dock-critical:not(:empty)::before {
+  content: '|';
+  content: '|' / '';
+  position: absolute;
+  left: -7px;
+  color: var(--hud-muted);
+}
+
+/* Household panel, the status line on a phone. The name and the line share a
+   row while they fit; when they do not, the whole line moves to its own row
+   under the name, at the panel's full width (a wrapping row, not a grid, so
+   the move needs no measuring). The activity wraps its words instead of
+   ending in an ellipsis. It stays a button, but a phone never clips it, so it
+   has no tooltip and the tooltip code keeps it out of the tab order. */
+@media (max-width: 600px), (max-height: 480px) {
+  #sim-dock #sim-identity { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+  #sim-dock #needs-caption { flex: 0 1 auto; min-width: 0; }
+  #sim-dock .dock-activity-line { flex: 1 1 auto; }
+  #sim-dock #dock-activity { white-space: normal; overflow: visible; overflow-wrap: normal; }
+}
+
+/* Household panel: while the selected housemate is ill, an illness status
+   follows the activity, before any critical status, in the thermometer's
+   amber, with a small thermometer before the text. */
+#dock-illness { color: #f0c36b; }
+/* While the selected housemate's open shift is a sick day (kept home, or on the
+   way to work after Go to work until the first worked minute), "Sick day"
+   follows the illness status as its own status, in the same amber with no icon:
+   the thermometer belongs to the illness. It stays when the illness ends during
+   the shift, because the sick day lasts the whole shift. */
+#dock-sick-day { color: #f0c36b; }
+#dock-illness .dock-illness-mark { display: inline-block; width: 6.9px; height: 11px; margin-right: 3px; vertical-align: -1px; color: #f0c36b; }
+
+/* Household panel: while the selected housemate is in danger and the
+   warning box is closed, a danger status follows any illness status: the
+   warning triangle, then "Will die if hunger stays empty", in the warning
+   red. While the box is open it is hidden, since the box says the same
+   thing right above it. Open or closed, "Critical:" leaves out the empty
+   need, since the box or this status names it, and disappears when no other
+   need is critical. */
+#dock-danger { color: var(--hud-danger); }
+#dock-danger .dock-danger-mark { display: inline-block; width: 11px; height: 11px; margin-right: 3px; vertical-align: -1px; color: var(--hud-danger); }
+
+/* Phone household panel: the roster buttons sat 5 pixels below the mood and
+   life satisfaction bars, against 8 to 9 pixels between the panel's other
+   rows (name to buttons, buttons to the Mood label). A 6-pixel margin above
+   the roster makes that gap 9 pixels, the same as the others. */
+@media (max-width: 600px), (max-height: 480px) {
+  #sim-dock #household-roster { margin-top: 6px; }
+}

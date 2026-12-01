@@ -974,8 +974,13 @@ fn main() {
                         let id = NeedId::ALL[*need_index as usize];
                         let satisfaction = personality.satisfaction[*need_index as usize];
                         let d = scaled_delta(*delta, scale * satisfaction);
-                        let c =
-                            score_advertisement(needs.deficit(id), d, act.duration_ticks, distance);
+                        let c = score_advertisement(
+                            needs.deficit(id),
+                            d,
+                            act.duration_ticks,
+                            distance,
+                            pack.tuning.walk_ticks_per_tile,
+                        );
                         total += c;
                         parts.push_str(&format!("{id:?} {c:.4} (lvl {:.0}) ", needs.get(id)));
                     }
@@ -1039,8 +1044,13 @@ fn main() {
                         let id = NeedId::ALL[*need_index as usize];
                         let satisfaction = personality.satisfaction[*need_index as usize];
                         let d = scaled_delta(*delta, scale * satisfaction);
-                        let c =
-                            score_advertisement(needs.deficit(id), d, act.duration_ticks, distance);
+                        let c = score_advertisement(
+                            needs.deficit(id),
+                            d,
+                            act.duration_ticks,
+                            distance,
+                            pack.tuning.walk_ticks_per_tile,
+                        );
                         total += c;
                         parts.push_str(&format!("{id:?} {c:.4} (lvl {:.0}) ", needs.get(id)));
                     }

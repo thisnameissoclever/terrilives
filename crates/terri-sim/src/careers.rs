@@ -100,12 +100,15 @@ pub enum WorkStatus {
     Outbound,
     /// [CT-ws-home]: on the way home.
     Inbound,
+    /// Illness slice 2: at home, kept home sick for the open shift, which
+    /// has started. Go to work still applies, as for a late worker.
+    SickDay(ShiftTimes),
 }
 
 impl WorkStatus {
     /// Whether Go to work applies: the shift is due or has started.
     pub fn can_go(&self) -> bool {
-        matches!(self, Self::Due(_) | Self::Late(_))
+        matches!(self, Self::Due(_) | Self::Late(_) | Self::SickDay(_))
     }
 }
 
@@ -1447,7 +1450,7 @@ fn go_to_work_or_refuse(world: &mut World, agent: u32) -> Option<CareerRefusal> 
         }
         WorkStatus::Early(_) => return Some(CareerRefusal::NotDue),
         WorkStatus::Due(shift) => Some(shift.start_tick),
-        WorkStatus::Late(_) => None,
+        WorkStatus::Late(_) | WorkStatus::SickDay(_) => None,
     };
     // The route is checked before anything changes, so a refusal leaves the
     // orders and the attendance register as they were.
@@ -1516,6 +1519,13 @@ pub fn go_to_work_status(world: &World, entity: Entity, now: u64) -> WorkStatus 
         None => {}
     }
     let next = match open {
+        // Illness slice 2: kept home sick for the started shift.
+        Some(shift)
+            if shift.start_tick <= now
+                && crate::attendance::sick_days::home_sick(world, entity) =>
+        {
+            return WorkStatus::SickDay(shift)
+        }
         Some(shift) if shift.start_tick <= now => return WorkStatus::Late(shift),
         // Registered before its start, and since sent home by an order.
         Some(shift) => Some(shift),

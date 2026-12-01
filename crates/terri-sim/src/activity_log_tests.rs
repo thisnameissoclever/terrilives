@@ -354,6 +354,8 @@ fn run_household(
     ticks: usize,
 ) -> (Vec<u64>, SimRng, Vec<LogRecord>, ScratchSizes) {
     let mut sim = Sim::new_from_shipped_lot();
+    // Without illness, so this replay cannot change with the illness tuning.
+    crate::test_content::without_illness(&mut sim);
     sim.set_activity_log_enabled(log);
     let bystander = churn.then(|| sim.world_mut().spawn(Position { x: 2.0, y: 2.0 }).id());
     if churn {
@@ -537,10 +539,12 @@ fn assert_log_never_changes_the_world(days: usize) -> (Vec<u64>, Vec<LogRecord>)
 /// Higher need mood gains change the fold from 0x102e_e8bc_9a92_2172. The
 /// hashed balance moves on the first tick, and fading changes later balances.
 /// Both logging modes and the run with the work settings off still agree.
-/// Pending chores can start later in the day, and the weekly assignment boost
-/// changes which housemate owns a duty. Both logging modes give the same run
-/// at the new fold.
-const TWO_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x63c4_df32_5751_189d;
+/// The study desk chair's new side and back seat approaches then moved it from
+/// 0x3d5e_8842_c5c1_4ae3, because Sit there can start and the household's
+/// choices change; measured in a debug build from the failing assertion.
+/// Reconsidering chores and changing their assignment weights changes this run.
+/// Per-tick hashes and the final random state agree in both logging modes.
+const TWO_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x4bef_a6e9_8508_23b9;
 
 /// The same fold over twenty game days, measured the same way. Main at
 /// 6d92fc561 measured 0x8381_918c_1bdb_58be; issue 296 moved it for the
@@ -597,8 +601,11 @@ const TWO_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x63c4_df32_5751_189d;
 /// modes over all 28,800 ticks, with no divergence.
 /// Higher need mood gains and fading move the fold from 0x3fd1_46a7_2310_ce6a.
 /// Both logging modes still agree on every tick and the final random state.
-/// The chore decision and assignment changes also move the twenty-day fold.
-const TWENTY_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x1967_37fa_6454_24c3;
+/// The study desk chair's new side and back seat approaches then moved it from
+/// 0x011b_f1a7_91d5_79f3, for the reason given for the two-day fold; measured
+/// in a release build from the failing assertion.
+/// The chore changes also move the twenty-day run.
+const TWENTY_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0xf67f_0622_f15a_930c;
 
 /// Issue 309: the two-day fold with the log off, the work lateness limit at
 /// 0 and the work Bladder relief at 0 is the shipped two-day value above
@@ -639,7 +646,10 @@ fn the_twenty_day_fold_without_the_work_knobs_is_unchanged() {
     // The November 25 needs, hobby and availability changes moved the
     // work-knobs-off run too.
     // Higher need mood gains and fading move it again from 0x120f_6ae8_e6fe_bc55.
-    assert_eq!(fold_without_the_work_knobs(20), 0x71dd_c08f_f7a1_d31f);
+    // The study desk chair's new side and back seat approaches then moved it
+    // from 0x9a0a_3c9b_8e8d_3a26; measured in a release build from the
+    // failing assertion.
+    assert_eq!(fold_without_the_work_knobs(20), 0x28b8_f572_d561_522f);
 }
 
 /// The fold of the shipped household's per-tick hashes over `days` game
@@ -648,7 +658,8 @@ fn the_twenty_day_fold_without_the_work_knobs_is_unchanged() {
 fn fold_without_the_work_knobs(days: usize) -> u64 {
     let mut sim = Sim::new_from_shipped_lot();
     sim.set_activity_log_enabled(false);
-    let mut pack = terri_data::pack().clone();
+    // Without illness, so this replay cannot change with the illness tuning.
+    let mut pack = terri_data::shipped_without_illness().clone();
     pack.tuning.work_lateness_limit_ticks = 0;
     pack.tuning.work_bladder_relief_threshold = 0.0;
     let ticks = days * pack.tuning.day_ticks as usize;

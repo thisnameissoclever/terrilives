@@ -123,6 +123,28 @@ pub fn repetition(world: &World, sim: u32) -> Vec<f64> {
         .collect()
 }
 
+/// `[kind code or -1, start tick, length days, severity, outbreak first
+/// case SimId, outbreak start tick]` for a living housemate, with zeros after
+/// the -1 when they are well; empty for anyone else (issue 380,
+/// [IL-admin]). Every illness in slice 1 is a first case, so its outbreak is
+/// itself at its start ([P13] in the slice 1 plan).
+pub fn illness(world: &World, sim: u32) -> Vec<f64> {
+    if living(world, sim).is_none() {
+        return Vec::new();
+    }
+    match crate::illness::view(world, SimId(sim)) {
+        Some(view) => vec![
+            f64::from(view.kind),
+            view.start as f64,
+            f64::from(view.length_days),
+            f64::from(view.severity),
+            f64::from(sim),
+            view.start as f64,
+        ],
+        None => vec![-1.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    }
+}
+
 /// `[timer code, ends tick]` for every timed moodlet running for the person,
 /// by ascending code: 0 burnt dinner, 1 had a fight, 2 promoted, 3 got a
 /// raise, 4 demoted, 5 fired.
@@ -147,7 +169,9 @@ pub fn timers(world: &World, sim: u32) -> Vec<f64> {
 /// explanation ([AP-c-sources]): 0 none, which includes "Mood from needs";
 /// 30 job satisfaction; 31 a feeling about someone close by (`arg` their
 /// `SimId`); 32 an overdue bill; 40 to 45 a timed moodlet (the kind minus 40
-/// is its timer code, `ends` the tick it ends). `arg` is 0 otherwise. Kinds
+/// is its timer code, `ends` the tick it ends); 50 the housemate's illness
+/// (`arg` its kind code); 51 worry about an ill housemate (`arg` their
+/// `SimId`). `arg` is 0 otherwise. Kinds
 /// 10 to 26 named a need below a mood band until needs affected mood over
 /// time (issue 355) and are no longer sent.
 pub fn moodlets(world: &World, sim: u32) -> Vec<f64> {
@@ -172,6 +196,8 @@ pub fn moodlets(world: &World, sim: u32) -> Vec<f64> {
                     0.0,
                     housemate::timer_end(world, SimId(sim), timer).map_or(-1.0, |ends| ends as f64),
                 ),
+                MoodSource::Illness { kind } => (50.0, f64::from(kind), -1.0),
+                MoodSource::Concern { sim } => (51.0, f64::from(sim), -1.0),
             };
             [kind, arg, f64::from(moodlet.score), ends]
         })

@@ -63,6 +63,8 @@ const EDITS = [
   ['MarkBillPaid', [['due_day', 'u32'], ['kind', 'u8']]],
   ['DeleteBill', [['due_day', 'u32'], ['kind', 'u8']]],
   ['AddBill', [['due_day', 'u32'], ['kind', 'u8'], ['amount_cents', 'i64'], ['late_fee_cents', 'i64']]],
+  ['StartIllness', [['sim', 'u32'], ['kind', 'u32'], ['length_days', 'u32'], ['elapsed_minutes', 'u32']]],
+  ['EndIllness', [['sim', 'u32']]],
 ] as const satisfies readonly (readonly [string, readonly (readonly [string, Field])[]])[];
 
 type EditRow = typeof EDITS[number];
@@ -343,7 +345,11 @@ export type AdminMoodSource =
   /** The feeling about the housemate with this `SimId`. */
   | { readonly kind: 'feeling'; readonly sim: number }
   | { readonly kind: 'bills' }
-  | { readonly kind: 'timer'; readonly timer: number; readonly endsTick: number };
+  | { readonly kind: 'timer'; readonly timer: number; readonly endsTick: number }
+  /** The housemate's own illness, of this tuning kind code (issue 380). */
+  | { readonly kind: 'illness'; readonly illness: number }
+  /** Worry about the ill housemate with this `SimId` (issue 380). */
+  | { readonly kind: 'concern'; readonly sim: number };
 
 export interface AdminMoodlet { readonly source: AdminMoodSource; readonly score: number }
 
@@ -351,7 +357,9 @@ export interface AdminMoodlet { readonly source: AdminMoodSource; readonly score
  * `admin_moodlets`: `[kind, arg, score, ends tick or -1]` per moodlet, in the
  * order of `mood_summary_of` after its overall label. Kinds: 0 other; 30 job
  * satisfaction; 31 a feeling (`arg` the other's `SimId`); 32 an overdue bill;
- * 40 to 45 a timed moodlet (`ends` its end tick). Kinds 10 to 26 named a need
+ * 40 to 45 a timed moodlet (`ends` its end tick); 50 the housemate's illness
+ * (`arg` its kind code); 51 worry about an ill housemate (`arg` their
+ * `SimId`). Kinds 10 to 26 named a need
  * below a mood band before needs affected mood over time, and are refused.
  */
 export function decodeAdminMoodlets(row: ArrayLike<number>): AdminMoodlet[] {
@@ -364,9 +372,46 @@ export function decodeAdminMoodlets(row: ArrayLike<number>): AdminMoodlet[] {
     else if (kind === 31) source = { kind: 'feeling', sim: arg };
     else if (kind === 32) source = { kind: 'bills' };
     else if (kind >= 40 && kind <= 45) source = { kind: 'timer', timer: kind - 40, endsTick: ends };
+    else if (kind === 50) source = { kind: 'illness', illness: arg };
+    else if (kind === 51) source = { kind: 'concern', sim: arg };
     else throw new AdminWireError(`moodlet kind ${kind}`);
     return { source, score };
   });
+}
+
+/** One housemate's illness as `admin_illness` reads it (issue 380). */
+export interface AdminIllness {
+  /** The tuning's kind code. */
+  readonly kind: number;
+  readonly startTick: number;
+  readonly lengthDays: number;
+  /** From 0 to 1. */
+  readonly severity: number;
+  /** Every case in slice 1 is its own outbreak's first case. */
+  readonly outbreakFirstCase: number;
+  readonly outbreakStartTick: number;
+}
+
+const ILLNESS_LEN = 6;
+
+/** `admin_illness`; null for a well housemate and for anyone who is not a living housemate. */
+export function decodeAdminIllness(row: ArrayLike<number>): AdminIllness | null {
+  if (row.length === 0) return null;
+  check(row.length === ILLNESS_LEN, 'illness length');
+  finite(row);
+  if (row[0] === -1) {
+    check(Array.from(row).slice(1).every(value => value === 0), 'well illness row');
+    return null;
+  }
+  check(Number.isInteger(row[0]) && row[0] >= 0, 'illness kind');
+  return {
+    kind: row[0],
+    startTick: row[1],
+    lengthDays: row[2],
+    severity: row[3],
+    outbreakFirstCase: row[4],
+    outbreakStartTick: row[5],
+  };
 }
 
 export interface AdminBill {

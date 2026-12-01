@@ -137,14 +137,52 @@ export interface CareerResult {
   readonly reason: string | null;
 }
 
+/** The stage of an illness's course (issue 380): it worsens, peaks, then eases. */
+export type IllnessStage = 'worsening' | 'peak' | 'easing';
+
+/** Stage codes as `illness_of` writes them. */
+const ILLNESS_STAGES: readonly IllnessStage[] = ['worsening', 'peak', 'easing'];
+
+/** A housemate's illness as the screens read it; the length stays hidden. */
+export interface IllnessStatus {
+  /** The tuning's kind code. */
+  readonly kind: number;
+  /** Whole game days since it began, 0 on the first day. */
+  readonly daysSoFar: number;
+  readonly stage: IllnessStage;
+}
+
+/**
+ * A worker's sick day (illness slice 2): kept home for the open shift from
+ * `startTick` to `endTick`, or a last settled shift that was a sick day, with
+ * the `score` that joined the week out of the full shift's `base`. `kind` is
+ * the code of the illness kind that kept them home, kept after it ends.
+ */
+export type SickDayStatus =
+  | { readonly state: 'home'; readonly startTick: number; readonly endTick: number; readonly kind: number }
+  | { readonly state: 'settled'; readonly score: number; readonly base: number; readonly kind: number };
+
+/** What sending a worker kept home sick to work now would come to (`SimBridge.goToWorkEstimateOf`). */
+export interface GoToWorkEstimate {
+  /** The tick they would clock in, or while on the way the tick they are expected to. */
+  readonly arrivalTick: number;
+  /** The shift's pay in cents for the minutes from that arrival to the end. */
+  readonly payCents: number;
+  /** Whole points off the shift's score for arriving then. */
+  readonly latePoints: number;
+  /** Whole points off the shift's score for staying home: the sick day's share. */
+  readonly stayHomePoints: number;
+}
+
 /**
  * What the Go to work box shows for one person ([CT-web] item 2 of the
- * Career tab spec). Due, late and early name the shift with its start and
- * end and the tick from which the command applies; early with no shift in
+ * Career tab spec). Due, late, early and sick (kept home for a started
+ * shift, illness slice 2) name the shift with its start and end and the tick
+ * from which the command applies; early with no shift in
  * the coming week and every other state leave what they do not know null,
  * and at work keeps only the end of the shift.
  */
-export type GoToWorkState = 'none' | 'due' | 'late' | 'early' | 'atWork' | 'outbound' | 'inbound';
+export type GoToWorkState = 'none' | 'due' | 'late' | 'early' | 'atWork' | 'outbound' | 'inbound' | 'sick';
 
 export interface GoToWorkStatus {
   readonly state: GoToWorkState;
@@ -154,7 +192,7 @@ export interface GoToWorkStatus {
 }
 
 /** The runtime's state numbers, in order. */
-const GO_TO_WORK_STATES: readonly GoToWorkState[] = ['none', 'due', 'late', 'early', 'atWork', 'outbound', 'inbound'];
+const GO_TO_WORK_STATES: readonly GoToWorkState[] = ['none', 'due', 'late', 'early', 'atWork', 'outbound', 'inbound', 'sick'];
 
 export interface CareerShiftSource {
   readonly path: number;
@@ -283,7 +321,16 @@ const VARIANT_TALK_TO = 4;
 const VARIANT_USE_OBJECT_FIRST = 5;
 const VARIANT_TALK_TO_FIRST = 6;
 
-export type OrderGate = (participants: readonly number[], submit: (approval?: string) => boolean) => boolean;
+/**
+ * Every new browser order crosses this gate before anything is staged.
+ * `label` is the order's own label as the menu draws it, such as "Grab a
+ * snack", or null for an order whose drawn label the bridge cannot reach: a
+ * book order carries only the action id (`readBook`'s `action`, an internal
+ * name, not the menu's text), and a chore or the dishes carry none.
+ */
+export type OrderGate = (
+  participants: readonly number[], submit: (approval?: string) => boolean, label: string | null,
+) => boolean;
 
 function isU64Text(value: string): boolean {
   return /^(0|[1-9][0-9]*)$/.test(value) && BigInt(value) <= 0xffffffffffffffffn;
@@ -825,7 +872,9 @@ export class SimBridge {
   setOrderGate(gate: OrderGate | null): void { this.orderGate = gate; }
 
   /** Every new browser order crosses this gate before anything is staged. */
-  private stagePlayerOrder(participants: readonly number[], stage: (token: string) => boolean): boolean {
+  private stagePlayerOrder(
+    participants: readonly number[], stage: (token: string) => boolean, label: string | null = null,
+  ): boolean {
     let submitted = false;
     const submit = (approval?: string): boolean => {
       if (submitted) return false;
@@ -833,11 +882,12 @@ export class SimBridge {
       const token = approval ?? this.workConflictsOf(participants).token;
       return isU64Text(token) && stage(token);
     };
-    return this.orderGate ? this.orderGate(participants, submit) : submit();
+    return this.orderGate ? this.orderGate(participants, submit, label) : submit();
   }
 
-  private stageTypedPlayerOrder(participants: readonly number[], stage: () => boolean): boolean {
-    return this.stagePlayerOrder(participants, token => stage() && this.handle.confirm_last_order(token));
+  /** A chore or dishes order has no menu label at this seam, so it gates with none. */
+  private stageTypedPlayerOrder(participants: readonly number[], stage: () => boolean, label: string | null = null): boolean {
+    return this.stagePlayerOrder(participants, token => stage() && this.handle.confirm_last_order(token), label);
   }
   canRecoverBook(copy: number): boolean { return this.handle.canRecoverBook(copy); }
   bookPurchasePrice(): number | null { return this.handle.automaticBookPrice() ?? null; }
@@ -1944,6 +1994,105 @@ export class SimBridge {
 
   deathWarning(index: number): string { return this.handle.death_warning(index); }
 
+  /** Whether colds and flu can begin (issue 380). */
+  commonIllnessEnabled(): boolean { return this.handle.common_illness_enabled(); }
+
+  /** Stages the common illness setting; true means it was queued, and the drain applies it. */
+  setCommonIllnessEnabled(enabled: boolean): boolean { return this.handle.set_common_illness_enabled(enabled); }
+
+  /**
+   * A living housemate's illness: the kind code, whole days since it began
+   * (0 on the first day) and its stage; null when they are well or are not
+   * a living housemate.
+   */
+  illnessOf(entityIndex: number): IllnessStatus | null {
+    if (!isU32(entityIndex)) return null;
+    const values = this.handle.illness_of(entityIndex);
+    if (values.length !== 3 || !isU32(values[0]) || !isU32(values[1])) return null;
+    const stage = ILLNESS_STAGES[values[2]];
+    if (stage === undefined) return null;
+    return { kind: values[0], daysSoFar: values[1], stage };
+  }
+
+  /** The label of the housemate's illness, such as "Flu", or '' when they are well. */
+  illnessLabelOf(entityIndex: number): string {
+    if (!isU32(entityIndex)) return '';
+    return this.handle.illness_label_of(entityIndex);
+  }
+
+  /**
+   * The content label of the illness kind with code `kind`, such as "Flu"
+   * (`illness_kind_label`), for the sick-day lines that name the illness
+   * after it has ended, including after a load. Null for a code no kind has.
+   */
+  illnessKindLabel(kind: number): string | null {
+    if (!isU32(kind)) return null;
+    const label = this.handle.illness_kind_label(kind);
+    return label === '' ? null : label;
+  }
+
+  /** The worker's sick day, or null with none, for anything but a living person, or an unusable answer. */
+  sickDayOf(entityIndex: number): SickDayStatus | null {
+    if (!isU32(entityIndex)) return null;
+    const values = Array.from(this.handle.sick_day_of(entityIndex));
+    if (values.length !== 4) return null;
+    const [code, first, second, kind] = values;
+    if (!isU32(kind)) return null;
+    if (code === 1) {
+      return isTick(first) && isTick(second) && second > first
+        ? { state: 'home', startTick: first, endTick: second, kind } : null;
+    }
+    if (code === 2) {
+      const usable = Number.isFinite(first) && Number.isFinite(second) && first >= 0 && first <= second;
+      return usable ? { state: 'settled', score: first, base: second, kind } : null;
+    }
+    return null;
+  }
+
+  /**
+   * The flu as the simulation would start it for the housemate at `entityIndex`
+   * now (`flu_start_of`): the code of the one kind the content marks
+   * `admin_give`, and a length in whole days drawn as a rolled onset's would
+   * be, from the saved stream's digest, the kind's code, the minute and the
+   * housemate's id, so it reads the same within a minute and in a replay. The
+   * admin panel's Give the flu button sends `StartIllness` with these and the
+   * housemate's `SimId`. Null for anything but a living housemate, with no kind
+   * to give, while that kind's class is switched off, or for an unusable answer.
+   */
+  fluStartOf(entityIndex: number): { readonly kind: number; readonly lengthDays: number } | null {
+    if (!isU32(entityIndex)) return null;
+    const values = Array.from(this.handle.flu_start_of(entityIndex));
+    if (values.length !== 2) return null;
+    const [kind, lengthDays] = values;
+    return isU32(kind) && isU32(lengthDays) && lengthDays > 0 ? { kind, lengthDays } : null;
+  }
+
+  /**
+   * What sending the worker at `entityIndex` to work now would come to while
+   * they are kept home sick (`go_to_work_estimate_of`), every figure worked
+   * out by the simulation's own rules: `arrivalTick`, the tick they would
+   * clock in (while on the way, the tick they are expected to); `payCents`,
+   * the shift's pay for the minutes from then to the end; `latePoints`, the
+   * whole points arriving then takes off the shift's score; and
+   * `stayHomePoints`, the whole points staying home takes off. The walk is the
+   * movement system's own minute by minute, at the worker's pace; it leaves out
+   * a wait at a doorway another housemate holds and a climb out of the pool
+   * first. The points come off the shift's score as it reads now, and the
+   * settlement reads it again at the end, so they can differ when the
+   * worker's mood changes over the shift. Null without a sick day for a shift
+   * still open, for anything but a living housemate, or for an unusable
+   * answer. One call costs a route search and a replay of the walk, so read it
+   * at most once a game minute.
+   */
+  goToWorkEstimateOf(entityIndex: number): GoToWorkEstimate | null {
+    if (!isU32(entityIndex)) return null;
+    const values = Array.from(this.handle.go_to_work_estimate_of(entityIndex));
+    if (values.length !== 4) return null;
+    const [arrivalTick, payCents, latePoints, stayHomePoints] = values;
+    const usable = isTick(arrivalTick) && isTick(payCents) && isU32(latePoints) && isU32(stayHomePoints);
+    return usable ? { arrivalTick, payCents, latePoints, stayHomePoints } : null;
+  }
+
   familyTies(): Uint32Array {
     return this.handle.family_ties();
   }
@@ -2188,9 +2337,12 @@ export class SimBridge {
     pushVarint(bytes, agent);
     pushVarint(bytes, named);
     pushVarint(bytes, interaction);
-    const participants = variant === VARIANT_TALK_TO || variant === VARIANT_TALK_TO_FIRST ? [agent, named] : [agent];
+    const talk = variant === VARIANT_TALK_TO || variant === VARIANT_TALK_TO_FIRST;
+    const participants = talk ? [agent, named] : [agent];
     const command = new Uint8Array(bytes);
-    return this.stagePlayerOrder(participants, token => this.handle.enqueue_confirmed_order(command, token));
+    // The label the menu drew for this row: the object's own interaction, or the social vocabulary's.
+    const label = this.orderGate === null ? null : (talk ? this.socialLabels() : this.interactionLabels(named))[interaction] ?? null;
+    return this.stagePlayerOrder(participants, token => this.handle.enqueue_confirmed_order(command, token), label);
   }
 
   /**
@@ -3088,8 +3240,8 @@ export class SimBridge {
    * available way: every bar drawn, every number right, and the labels
    * shifted against them. See `SimHandle::need_names`.
    *
-   * Called once at load, so the seven strings it allocates are not on
-   * any per-frame path.
+   * Called at load and on each roster refresh, so the seven strings it
+   * allocates each time are not on any per-frame path.
    */
   needNames(): string[] {
     return this.handle.need_names();

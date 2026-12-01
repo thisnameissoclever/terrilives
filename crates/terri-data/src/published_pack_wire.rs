@@ -632,6 +632,7 @@ impl From<PublishedTuning> for Tuning {
             topic_memory_remember_floor: Tuning::SHIPPED_TOPIC_MEMORY_REMEMBER_FLOOR,
             topic_memory_avoidance: Tuning::SHIPPED_TOPIC_MEMORY_AVOIDANCE,
             topic_memory_min_factor: Tuning::SHIPPED_TOPIC_MEMORY_MIN_FACTOR,
+            walk_ticks_per_tile: Tuning::SHIPPED_WALK_TICKS_PER_TILE,
             days_per_season: Tuning::SHIPPED_DAYS_PER_SEASON,
             first_season: Tuning::SHIPPED_FIRST_SEASON,
             season_yard_looks: Tuning::SHIPPED_SEASON_YARD_LOOKS,
@@ -906,6 +907,7 @@ impl From<PublishedContentPack> for ContentPack {
             topics: Vec::new(),
             company_mood: crate::pack::CompanyMoodTuning::HISTORICAL,
             hobby_mood: crate::pack::HobbyMoodTuning::HISTORICAL,
+            illness: crate::pack::IllnessTable::HISTORICAL,
             reading: None,
             career_paths,
             // Bills (issue 298): the shipped charges, and no usage, because
@@ -1091,6 +1093,7 @@ impl From<Published2fContentPack> for ContentPack {
             topics: Vec::new(),
             company_mood: crate::pack::CompanyMoodTuning::HISTORICAL,
             hobby_mood: crate::pack::HobbyMoodTuning::HISTORICAL,
+            illness: crate::pack::IllnessTable::HISTORICAL,
             reading: None,
             career_paths,
             // Bills (issue 298): the shipped charges, and no usage, because

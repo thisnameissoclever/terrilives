@@ -15,6 +15,14 @@ use crate::{portals::ActivePortals, Content, Sim};
 use terri_core::{Footprint, NeedId, SimRng, SmartObject};
 use terri_data::{CompiledInteraction, CompiledObject, ContentPack, Tuning};
 
+/// Swaps in the shipped pack without illness kinds, so a replay that guards
+/// another mechanism cannot change with the illness tuning ([IL-save] item
+/// 12 in docs/specs/2026-11-28-illness.md). Call it before the first tick.
+pub fn without_illness(sim: &mut Sim) {
+    sim.world_mut()
+        .insert_resource(Content(terri_data::shipped_without_illness()));
+}
+
 /// Historical envelopes omit owned books. Their fixtures must start with that same state.
 pub(crate) fn without_owned_books(mut sim: Sim) -> Sim {
     let seed = sim
@@ -377,6 +385,9 @@ pub fn pack_tuned(objects: Vec<CompiledObject>, tuning: Tuning) -> &'static Cont
         topics: without_subjects(&terri_data::pack().topics),
         company_mood: terri_data::pack().company_mood,
         hobby_mood: terri_data::pack().hobby_mood,
+        // No illness kinds: a test about illness installs its own through
+        // `pack_with_illness`.
+        illness: terri_data::pack::IllnessTable::HISTORICAL,
         reading: None,
         traits: Vec::new(),
         decay_per_tick: terri_data::pack().decay_per_tick,
@@ -458,6 +469,57 @@ pub fn pack_tuned(objects: Vec<CompiledObject>, tuning: Tuning) -> &'static Cont
         // affinities installs its own kinds.
         affinities: Vec::new(),
     }))
+}
+
+/// The fixture pack with these illness kinds, rolled at 23:00, for tests
+/// about illness (issue 380).
+pub fn pack_with_illness(kinds: Vec<terri_data::pack::IllnessKind>) -> &'static ContentPack {
+    let mut pack = pack(Vec::new()).clone();
+    pack.illness = terri_data::pack::IllnessTable {
+        roll_minute: 1380,
+        kinds,
+        sick_day_score_share: 0.5,
+    };
+    Box::leak(Box::new(pack))
+}
+
+/// Illness slice 2: the code of [`sick_day_kind`].
+pub const SICK_DAY_KIND: u16 = 9;
+
+/// Illness slice 2: a common kind that only keeps a worker home. It never
+/// begins on its own, changes no need, mood, sleep, walk or appeal, rises
+/// over the first quarter of its course, falls over the last twentieth and
+/// keeps a worker home from severity 0.5. A one-day course is at exactly
+/// 0.5 when it is 180 minutes old and at its worst from minute 360 to
+/// minute 1368.
+pub fn sick_day_kind() -> terri_data::pack::IllnessKind {
+    terri_data::pack::IllnessKind {
+        code: SICK_DAY_KIND,
+        label: "Sick day test illness".into(),
+        mood_label: "Has the sick day test illness".into(),
+        class: terri_data::pack::IllnessClass::Common,
+        min_days: 1,
+        max_days: 30,
+        rise_permille: 250,
+        fall_permille: 50,
+        daily_chance: 0.0,
+        shift_multiplier: 1.0,
+        mood_penalty: 0.0,
+        concern_strength: 0.0,
+        concern_build_days: 1,
+        satisfaction_loss_per_day: 0.0,
+        need_decay: [1.0; terri_core::NEED_COUNT],
+        sleep_length: 1.0,
+        extra_walk_ticks: 0,
+        activity_multipliers: Vec::new(),
+        stay_home_severity: 0.5,
+        admin_give: false,
+    }
+}
+
+/// Makes [`sick_day_kind`] `pack`'s only illness kind.
+pub fn with_sick_day_kind(pack: &mut ContentPack) {
+    pack.illness.kinds = vec![sick_day_kind()];
 }
 
 /// The knobs the simulation actually runs on, read from the same content
@@ -619,7 +681,7 @@ pub(crate) fn enclose(sim: &mut Sim) {
 /// Assert complete current admission without changing the live fixture.
 pub(crate) fn assert_current_admission(sim: &Sim) {
     let before = sim.current_v19_view();
-    let restored = crate::save::v35::restore(
+    let restored = crate::save::v38::restore(
         before.0.clone(),
         sim.world().resource::<Content>().0,
         crate::save::Carried::for_load(sim.world()),

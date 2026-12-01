@@ -1513,6 +1513,14 @@ fn contested_score(score: f32, multiplier: f32) -> f32 {
     score.min(score * multiplier)
 }
 
+/// The minutes a wander takes, the time its survival risk weighs: the
+/// pause, then the radius walked at `ticks_per_tile`, the housemate's own
+/// pace. A well housemate's pace is the tuned `walk_ticks_per_tile`, so
+/// their wander is the tuned one.
+pub(crate) fn wander_ticks(tuning: &terri_data::pack::Tuning, ticks_per_tile: u32) -> u32 {
+    tuning.wander_pause_ticks + tuning.wander_radius_tiles * ticks_per_tile
+}
+
 /// Idle agents scan advertisements, sample one weighted by score, reserve
 /// it, and path to it. Serialized on purpose: reservation is contended
 /// state, so it runs in deterministic entity order per [D4].
@@ -1535,8 +1543,14 @@ pub fn select_action(
     positions: Query<(&Position, Option<&Path>), With<Agent>>,
     interpersonal: Option<Res<super::interpersonal::InterpersonalPhase>>,
     // Paired, so the held shift's sleep rhythm (issue 296, [WS-sleep])
-    // joins without a seventeenth parameter.
-    (clock, rhythm): (Res<SimClock>, crate::shifts::ShiftRhythm),
+    // joins without a seventeenth parameter, and with it each housemate's
+    // illness (illness slice 2, [IL-effects]).
+    (clock, rhythm, illnesses, sim_ids): (
+        Res<SimClock>,
+        crate::shifts::ShiftRhythm,
+        Option<Res<crate::illness::Illnesses>>,
+        Query<&SimId>,
+    ),
     mut rng: ResMut<SimRng>,
     mortality: Res<terri_core::save::SavedMortality>,
     reading: Option<Res<crate::reading::Options>>,
@@ -1801,6 +1815,14 @@ pub fn select_action(
         let sleep_offset = personality
             .chronotype_offset_ticks
             .saturating_add(rhythm.offset(agent));
+        // What an illness changes in this decision: the drain every
+        // forecast below multiplies in last, exactly 1 when well.
+        let ill = match (illnesses.as_deref(), sim_ids.get(agent)) {
+            (Some(illnesses), Ok(sim)) => {
+                crate::illness::effects::effects(content.0, illnesses, *sim, clock.tick)
+            }
+            _ => crate::illness::effects::well(content.0),
+        };
         let mut candidates: Vec<(Entity, u32, f32)> = Vec::new();
         let mut outcomes = std::collections::HashMap::new();
         let mut admissions = std::collections::HashMap::new();
@@ -1975,6 +1997,9 @@ pub fn select_action(
                         content.0,
                         tags,
                     )
+                    // Illness puts a housemate off exercise and swimming
+                    // ([IL-effects] item 5); exactly 1 when well.
+                    * ill.activity(tags)
                     * super::circadian::sleep_drive(
                         content.0,
                         &clock,
@@ -2035,6 +2060,7 @@ pub fn select_action(
                             distance,
                             instinct,
                             &content.0.tuning,
+                            ill.walk_ticks_per_tile,
                         );
                     }
                     // Attractiveness and survival risk both keep the authored
@@ -2046,6 +2072,7 @@ pub fn select_action(
                         content.0,
                         &needs,
                         &personality,
+                        &ill.need,
                         instinct,
                         benefits,
                         duration,
@@ -2054,6 +2081,7 @@ pub fn select_action(
                         deprivation,
                         mortality.enabled,
                         snack.is_some(),
+                        ill.walk_ticks_per_tile,
                     );
                     score -= risk;
                     if let Some(phase) = &interpersonal {
@@ -2091,9 +2119,11 @@ pub fn select_action(
                             content.0,
                             &needs,
                             &personality,
+                            &ill.need,
                             benefits,
                             duration,
                             distance,
+                            ill.walk_ticks_per_tile,
                         )
                     } else {
                         let endpoint = media_plan
@@ -2128,9 +2158,13 @@ pub fn select_action(
                             content.0,
                             &needs,
                             &personality,
+                            &ill.need,
                             advert,
                             effects,
-                            super::critical_choices::travel_ticks(distance),
+                            super::critical_choices::travel_ticks(
+                                distance,
+                                ill.walk_ticks_per_tile,
+                            ),
                             sleep,
                         )
                     };
@@ -2188,7 +2222,8 @@ pub fn select_action(
                         traits.as_ref(),
                         content.0,
                         &tags,
-                    );
+                    )
+                    * ill.activity(&tags);
                 let mut score = 0.0;
                 for (need_index, delta) in &chain.advertises {
                     // Cooking cannot promise company before diners actually sit together.
@@ -2206,12 +2241,14 @@ pub fn select_action(
                         distance + legs,
                         instinct,
                         &content.0.tuning,
+                        ill.walk_ticks_per_tile,
                     );
                 }
                 let risk = super::autonomy::survival_penalty(
                     content.0,
                     &needs,
                     &personality,
+                    &ill.need,
                     instinct,
                     &chain.advertises,
                     total_duration,
@@ -2220,6 +2257,7 @@ pub fn select_action(
                     deprivation,
                     mortality.enabled,
                     true,
+                    ill.walk_ticks_per_tile,
                 );
                 score -= risk;
                 let waiting_score = contested_score(score, contested_multiplier);
@@ -2241,9 +2279,11 @@ pub fn select_action(
                             content.0,
                             &needs,
                             &personality,
+                            &ill.need,
                             &chain.advertises,
                             total_duration,
                             distance + legs,
+                            ill.walk_ticks_per_tile,
                         ),
                     );
                     candidates.push((object, row, score));
@@ -2279,7 +2319,8 @@ pub fn select_action(
                 continue;
             }
             let wait = wait.unwrap_or(0);
-            let distance = distance as f32 + wait as f32 * super::advertise::TILES_PER_TICK;
+            let distance =
+                distance as f32 + super::advertise::wait_tiles(wait, ill.walk_ticks_per_tile);
 
             let family = beds.identities.get(agent).ok().is_some_and(|id| {
                 beds.family
@@ -2303,7 +2344,8 @@ pub fn select_action(
                         traits.as_ref(),
                         content.0,
                         &advert.tags,
-                    );
+                    )
+                    * ill.activity(&advert.tags);
                 let mut score = 0.0;
                 for (need_index, delta) in &advert.advertises {
                     let satisfaction = personality.satisfaction[*need_index as usize];
@@ -2317,7 +2359,7 @@ pub fn select_action(
                             traits.as_ref(),
                             content.0,
                             &advert.tags,
-                        )
+                        ) * ill.activity(&advert.tags)
                     };
                     let delta = scaled_delta(*delta, need_scale * satisfaction);
                     let id = NeedId::ALL[*need_index as usize];
@@ -2329,12 +2371,14 @@ pub fn select_action(
                         distance,
                         instinct,
                         &content.0.tuning,
+                        ill.walk_ticks_per_tile,
                     );
                 }
                 let risk = super::autonomy::survival_penalty(
                     content.0,
                     &needs,
                     &personality,
+                    &ill.need,
                     instinct,
                     &advert.advertises,
                     advert.duration_ticks,
@@ -2343,6 +2387,7 @@ pub fn select_action(
                     deprivation,
                     mortality.enabled,
                     false,
+                    ill.walk_ticks_per_tile,
                 );
                 score -= risk;
                 if let Some(phase) = &interpersonal {
@@ -2368,9 +2413,13 @@ pub fn select_action(
                             content.0,
                             &needs,
                             &personality,
+                            &ill.need,
                             &[
                                 super::critical_choices::Phase::Decay(
-                                    super::critical_choices::travel_ticks(distance),
+                                    super::critical_choices::travel_ticks(
+                                        distance,
+                                        ill.walk_ticks_per_tile,
+                                    ),
                                 ),
                                 super::critical_choices::Phase::Active {
                                     ticks: advert.duration_ticks,
@@ -2432,6 +2481,7 @@ pub fn select_action(
                 content.0,
                 &needs,
                 &personality,
+                &ill.need,
                 instinct,
                 &[],
                 1,
@@ -2440,6 +2490,7 @@ pub fn select_action(
                 deprivation,
                 mortality.enabled,
                 false,
+                ill.walk_ticks_per_tile,
             );
             waiting_choices.push((candidates.len(), waiting));
             candidates.push((target, u32::MAX - 1, score - risk));
@@ -2449,14 +2500,16 @@ pub fn select_action(
             content.0,
             &needs,
             &personality,
+            &ill.need,
             instinct,
             &[],
-            content.0.tuning.wander_pause_ticks + content.0.tuning.wander_radius_tiles * 4,
+            wander_ticks(&content.0.tuning, ill.walk_ticks_per_tile),
             0.0,
             false,
             deprivation,
             mortality.enabled,
             false,
+            ill.walk_ticks_per_tile,
         );
         candidates.push((agent, u32::MAX, idle_threshold - wander_risk));
         risks.push(wander_risk);
@@ -2991,12 +3044,14 @@ mod intent_tests {
                 DELTA,
                 DURATION,
                 walk_tiles(AGENT_AT, FRIDGE_AT),
+                4,
             ),
             score_advertisement(
                 needs.deficit(NeedId::Energy),
                 DELTA,
                 DURATION,
                 walk_tiles(AGENT_AT, BED_AT),
+                4,
             ),
         )
     }
@@ -4024,6 +4079,7 @@ mod tests {
             delta,
             duration_ticks,
             walk_tiles(agent_at, object_at),
+            4,
         )
     }
 
@@ -4611,6 +4667,7 @@ mod tests {
             40.0,
             15,
             walk_tiles(LOSER_AT, OBJECT_AT) - 1.0,
+            4,
         );
         let idle_threshold = test_content::tuning().idle_threshold;
         assert!(
@@ -5588,7 +5645,13 @@ mod tests {
         // on an open grid, and this fixture is precisely the one that is
         // not.
         let by_path = |tiles: usize| {
-            score_advertisement(deficit, IDENTICAL_DELTA, IDENTICAL_DURATION, tiles as f32)
+            score_advertisement(
+                deficit,
+                IDENTICAL_DELTA,
+                IDENTICAL_DURATION,
+                tiles as f32,
+                4,
+            )
         };
         let by_straight_line = |at: (f32, f32)| {
             score_advertisement(
@@ -5596,6 +5659,7 @@ mod tests {
                 IDENTICAL_DELTA,
                 IDENTICAL_DURATION,
                 straight_line(AGENT_AT, at),
+                4,
             )
         };
 
@@ -5711,7 +5775,7 @@ mod tests {
         // rather than described. Scoring the sealed object as free, or at
         // its straight-line distance, both hand it the win.
         assert!(
-            score_advertisement(deficit, SEALED_DELTA, DURATION, 0.0) > runner_up_score,
+            score_advertisement(deficit, SEALED_DELTA, DURATION, 0.0, 4) > runner_up_score,
             "an unreachable object scored as FREE must outrank the runner \
              up, or this test cannot see that mistake"
         );
@@ -5720,7 +5784,8 @@ mod tests {
                 deficit,
                 SEALED_DELTA,
                 DURATION,
-                straight_line(AGENT_AT, SEALED_AT)
+                straight_line(AGENT_AT, SEALED_AT),
+                4
             ) > runner_up_score,
             "an unreachable object scored at its straight-line distance \
              must outrank the runner up, or this test cannot see that one \

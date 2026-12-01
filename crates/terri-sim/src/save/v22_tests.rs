@@ -856,7 +856,12 @@ fn loading_schemas_fourteen_to_twenty_one_starts_an_empty_prorated_month() {
         ),
     ];
     for (name, load) in loads {
-        let mut loaded = Sim::new_from_shipped_lot();
+        // Without illness, so the month cannot change with the illness
+        // tuning ([IL-save] item 12 in docs/specs/2026-11-28-illness.md).
+        let mut loaded = Sim::new_household_with_content(
+            Content(terri_data::shipped_without_illness()),
+            terri_data::pack().tuning.rng_seed,
+        );
         load(&source, &mut loaded).unwrap_or_else(|e| panic!("{name}: {e:?}"));
         assert!(loaded.world.resource::<Bills>().is_pristine(), "{name}");
         loaded.tick();

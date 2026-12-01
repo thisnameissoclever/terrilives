@@ -4,14 +4,8 @@ use terri_core::{
     Socialising, Target, TileGrid,
 };
 
-use super::advertise::TILES_PER_TICK;
 use super::interact::sample_duration;
 use crate::Content;
-
-/// Tiles travelled per tick. Imported rather than redeclared so the
-/// scoring function's travel estimate cannot silently drift out of step
-/// with actual movement.
-const SPEED: f32 = TILES_PER_TICK;
 
 #[cfg(test)]
 #[path = "movement_edge_tests.rs"]
@@ -97,11 +91,12 @@ fn draw_voice_pair(clip_count: usize, rng: &mut SimRng) -> Option<ConversationVo
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 pub fn follow_path(
     mut commands: Commands,
-    (content, talks, queues, chores): (
+    (content, talks, queues, chores, illnesses): (
         Res<Content>,
         Query<&Socialising>,
         Query<&terri_core::IntentQueue>,
         Query<&terri_core::chores::ChoreWork>,
+        Option<Res<crate::illness::Illnesses>>,
     ),
     grid: Res<TileGrid>,
     mut rng: ResMut<SimRng>,
@@ -185,6 +180,16 @@ pub fn follow_path(
         )) = agents.get_mut(entity)
         else {
             continue;
+        };
+        // What an illness changes for this housemate this minute: their
+        // walking pace and the length of a sleep they lie down for
+        // (illness slice 2, [IL-effects] items 3 and 4). A well housemate's
+        // values are the tuned pace and a factor of exactly 1.
+        let ill = match (illnesses.as_deref(), identities.get(entity)) {
+            (Some(illnesses), Ok(id)) => {
+                crate::illness::effects::effects(content.0, illnesses, *id, clock.tick)
+            }
+            _ => crate::illness::effects::well(content.0),
         };
         let Some((tx, ty)) = path.next_step() else {
             if reading {
@@ -342,6 +347,17 @@ pub fn follow_path(
                         &mut rng,
                     )
                 };
+                // An ill sleeper sleeps longer ([IL-effects] item 3). The
+                // draw above is taken exactly as for a well one, so the
+                // random stream does not change; only its result is
+                // lengthened, and a factor of 1 keeps it as drawn.
+                let sleeping =
+                    !content.0.sleep_tag.is_empty() && act.tags.contains(&content.0.sleep_tag);
+                let remaining_ticks = if sleeping {
+                    crate::illness::effects::sleep_ticks(remaining_ticks, ill.sleep)
+                } else {
+                    remaining_ticks
+                };
                 // **The capability roll, at the attempt's start** - [E3].
                 // Rolled here beside the duration draw, from the same
                 // generator and in the same entity order, so PRNG
@@ -365,6 +381,15 @@ pub fn follow_path(
                 // stream is the same as it was, and its result is used only
                 // for every other action and for a fill that cannot be
                 // computed (a person whose net rate is not positive).
+                // An ill person's drain is read from their course for each
+                // minute of the use, from this arrival minute on (illness
+                // slice 2).
+                let course = match (illnesses.as_deref(), identities.get(entity)) {
+                    (Some(illnesses), Ok(id)) => {
+                        crate::illness::effects::drain_course(content.0, illnesses, *id)
+                    }
+                    _ => crate::illness::effects::DrainScale::Fixed(crate::illness::effects::WELL),
+                };
                 let remaining_ticks = needs
                     .and_then(|needs| {
                         crate::need_interactions::fill::fill_ticks(
@@ -373,6 +398,8 @@ pub fn follow_path(
                             needs,
                             personality,
                             fumble.unwrap_or(1.0),
+                            &course,
+                            clock.tick,
                         )
                     })
                     .unwrap_or(remaining_ticks);
@@ -534,6 +561,11 @@ pub fn follow_path(
             continue;
         };
 
+        // Tiles walked this minute: one tile per the housemate's pace, the
+        // tuned `walk_ticks_per_tile` plus any illness slowing, the same
+        // pace every travel estimate reads ([IL-effects] item 4). A pace
+        // of 4 is exactly a quarter tile, today's speed.
+        let speed = 1.0 / ill.walk_ticks_per_tile as f32;
         let dx = tx as f32 - pos.x;
         if beds.pools.iter().any(|(owner, episode)| {
             owner != entity && episode.approach == (tx, ty) && episode.uses_ladder()
@@ -543,15 +575,15 @@ pub fn follow_path(
         let dy = ty as f32 - pos.y;
         let dist = (dx * dx + dy * dy).sqrt();
 
-        let next = if dist <= SPEED {
+        let next = if dist <= speed {
             Position {
                 x: tx as f32,
                 y: ty as f32,
             }
         } else {
             Position {
-                x: pos.x + dx / dist * SPEED,
-                y: pos.y + dy / dist * SPEED,
+                x: pos.x + dx / dist * speed,
+                y: pos.y + dy / dist * speed,
             }
         };
         if interpersonal.entry_blocked(entity, next)
@@ -581,13 +613,13 @@ pub fn follow_path(
         }
 
         let grime_from = (pos.x.round() as i32, pos.y.round() as i32);
-        if dist <= SPEED {
+        if dist <= speed {
             pos.x = tx as f32;
             pos.y = ty as f32;
             path.cursor += 1;
         } else {
-            pos.x += dx / dist * SPEED;
-            pos.y += dy / dist * SPEED;
+            pos.x += dx / dist * speed;
+            pos.y += dy / dist * speed;
         }
         let grime_to = (pos.x.round() as i32, pos.y.round() as i32);
         if grime_from != grime_to {
@@ -597,6 +629,50 @@ pub fn follow_path(
         }
         interpersonal.moved(entity, *pos, content.0.tuning.bathroom_privacy_penalty);
     }
+}
+
+/// The minutes [`follow_path`] takes to walk `steps` from `from`, the
+/// last minute being the one that reaches the final step. `pace(k)` is the
+/// walking pace, in ticks per tile, of the walk's minute `k`, counted from
+/// 0.
+///
+/// This replays the mover's own arithmetic, in the same `f32` operations:
+/// a minute moves one tile per pace toward the next step, and a minute that
+/// reaches the step stops on it, so the rest of that minute is lost. That
+/// loss is why a route with turns and diagonal steps takes longer than its
+/// length times the pace. Keep the two in step: a change to how
+/// `follow_path` moves must change this too. A wait for a doorway or a pool
+/// ladder another housemate holds is not foreseen.
+///
+/// Each minute either reaches the step or moves a whole `1 / pace` closer
+/// to it, so the walk ends after about the route's length times the pace in
+/// minutes, and needs no cap of its own.
+pub(crate) fn walk_minutes(
+    from: Position,
+    steps: &[(i32, i32)],
+    mut pace: impl FnMut(u64) -> u32,
+) -> u64 {
+    let mut pos = from;
+    let mut minutes = 0u64;
+    for &(tx, ty) in steps {
+        loop {
+            let speed = 1.0 / pace(minutes).max(1) as f32;
+            minutes += 1;
+            let dx = tx as f32 - pos.x;
+            let dy = ty as f32 - pos.y;
+            let dist = (dx * dx + dy * dy).sqrt();
+            if dist <= speed {
+                pos = Position {
+                    x: tx as f32,
+                    y: ty as f32,
+                };
+                break;
+            }
+            pos.x += dx / dist * speed;
+            pos.y += dy / dist * speed;
+        }
+    }
+    minutes
 }
 
 #[cfg(test)]

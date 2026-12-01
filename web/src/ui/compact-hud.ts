@@ -149,9 +149,3 @@ export function createCompactHud(document: Document, refreshQueue: () => void, b
   }, { capture: true });
   return hud;
 }
-
-/** Household warnings must survive collapse even when another Sim is selected. */
-export function householdWarningText(members: Iterable<Pick<HTMLElement, 'textContent' | 'getAttribute'>>): string {
-  return Array.from(members).filter(member => member.getAttribute('data-death-warning') === 'true')
-    .map(member => member.textContent).filter(Boolean).join(' / ');
-}

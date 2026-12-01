@@ -54,6 +54,18 @@ Your orders can delay a shift or bring someone home. The scheduled end does not 
 
 Weekly reviews use performance and a limited random contribution. A review can wait for a shift or work trip already in progress. Good results can bring a raise or promotion; poor runs can bring demotion and eventually dismissal. A promotion or demotion keeps the person's shift when the new level offers it. Turning off automatic career changes does not turn off reviews. A person's automatic job search is controlled separately in their own Career tab. A person looking for work tries careers by chance, favoring the ones that suit their traits.
 
+### Sick days {#sick-days}
+
+A worker who is at home and too ill stays home when their shift starts. That shift is a sick day. Only [colds and flu](mood-and-personality/#illness) can cause one. How ill is too ill depends on the illness. A cold keeps a worker home only at its worst, while it holds at its peak. The flu keeps a worker home from the point where it reaches half of its peak until it eases back below half, which is about two thirds of its course.
+
+The game makes this decision once, in the minute the shift starts. Recovering during the shift does not turn the sick day back into an ordinary shift. A housemate who is already at work or walking to work when the shift starts is not kept home, including one you sent with Go to work. Someone kept home is not treated as late. They carry on as on a day off, and a new order for them does not open the [work-conflict confirmation](ui-elements/#work-confirmation).
+
+A sick day pays nothing, and it adds no trip fare. In the weekly review it counts as half the score the shift would have earned with full attendance, where a missed shift counts as zero. So it costs half as much score as an ordinary missed shift, but it still costs some. The weekly review treats that score like any other, so several sick days in one week can pull its score below the level that counts as a good week toward a promotion (a weekly score of at least {{number:tuning.career_good_threshold}} out of 100), and a week made only of sick days counts as a poor week.
+
+You can still send a worker who is home sick with the [Career tab's Go to work button](ui-elements/#go-to-work). A worker who is sent and works is paid for the time they work, and the shift then counts as an ordinary late shift, not a sick day. Arriving after the start costs points for the minutes missed, as it does for any late worker, and working while ill carries no extra cost of its own. The person's lower mood still feeds into the shift's score, as any mood does. If you send them and then give an order that turns them back before they reach work, they have worked no part of the shift, so it still counts as a sick day.
+
+There is no limit on sick days. A worker stays home on every shift that starts while they are too ill.
+
 ## Bills {#bills}
 
 The household pays four bills on the first day of each month: Rent, Electricity, Water and Transportation. A new household starts with enough money for its first month's bills. Each bill charges for the month that just ended. A month is seven days, so every month starts on a Monday.
@@ -80,7 +92,7 @@ Floor grime comes from actual use on eligible flooring. Grass and street do not 
 
 ## Death and grief {#death}
 
-With Sims can die if hunger or energy stays empty enabled in [Options](ui-elements/#options), prolonged deprivation can kill a housemate. New games enable this. A critical warning does not cancel your explicit orders, so cancel or replace a queue that keeps someone from food or sleep.
+With Sims can die if hunger or energy stays empty enabled in [Options](ui-elements/#options), prolonged deprivation can kill a housemate. New games enable this. A critical warning does not cancel your explicit orders, so cancel or replace a queue that keeps someone from food or sleep. When a housemate's hunger or energy has stayed empty long enough, a warning box appears above the dock; see [death warnings](ui-elements/#death-warnings). Colds and flu do not kill anyone; see [colds and flu](mood-and-personality/#illness).
 
 Death removes the person from active household life and releases their work and claims. Their identity, family connections and survivors' feelings remain available in the household history. Orders naming a dead partner cannot continue.
 

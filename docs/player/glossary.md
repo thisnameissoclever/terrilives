@@ -31,6 +31,7 @@
 | Hobby | A loved activity tag that increases completion-based life satisfaction. |
 | Home shelf slot | The shelf place retained for a borrowed book until it returns. An empty-looking slot may already belong to a copy. |
 | Hygiene | A person's current bodily cleanliness. Housework and the cleanliness preference are separate. |
+| Illness | A cold or the flu. It runs its course, lowers mood and life satisfaction, makes some needs fall faster, slows walking, lengthens sleep, puts the person off exercise and swimming, and worries housemates who do not hate the ill person. See [colds and flu](mood-and-personality/#illness). |
 | Grievance | An actual incident attributable to another person, such as a privacy violation or an overdue assigned chore. It gives an autonomous argument a subject. See [fights](relationships/#fights). |
 | Life satisfaction | A longer-term assessment affected by sustained mood, rewarding activities, work, conditions and neglect. |
 | Mastery | Progress in a skill, used for relevant capability checks. It differs from the displayed ladder level. |
@@ -53,6 +54,7 @@
 | Secondary seat | A real occupied chair used during another activity, such as TV or a meal, supplying its seating Comfort. |
 | Severity | How strongly a condition is currently present. Appropriate completed activities can reduce it. |
 | Shyness | A temperament value affecting privacy respect and reactions. It does not by itself establish compatibility. |
+| Sick day | A shift a worker stays home from because they are too ill when it starts. It pays nothing and counts as half the score of a full shift in the weekly review. See [sick days](the-world/#sick-days). |
 | Skill | Learned progress through completed attempts at an activity, such as Cooking, Fitness or Reading. |
 | Taste | A person's lasting preference for book genres and particular titles. |
 | Title | The authored book, distinct from one owned copy. Taste, familiarity and progress follow the person and title. |

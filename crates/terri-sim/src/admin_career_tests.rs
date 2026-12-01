@@ -1050,7 +1050,10 @@ fn career_edits_draw_nothing_and_are_deterministic() {
 /// reloaded continues identically to the live one for two game days.
 #[test]
 fn a_career_edited_world_saved_and_reloaded_continues_identically() {
-    let (mut live, _, id) = job_world(|_| {});
+    // Without illness, so the continuation cannot change with the illness
+    // tuning ([IL-save] item 12 in docs/specs/2026-11-28-illness.md).
+    let (mut live, _, id) =
+        job_world(|pack| pack.illness = terri_data::pack::IllnessTable::HISTORICAL);
     let edits = every_kind_in(&live, id);
     // Everything but the last edit, which leaves the job.
     for edit in &edits[..edits.len() - 1] {

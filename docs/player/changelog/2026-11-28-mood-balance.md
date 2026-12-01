@@ -1,14 +1,13 @@
-# Mood, company, and chores
+# Mood, company and Export save
 
-Mood changes more gently when liked housemates go their separate ways. Housemates can reconsider chores after taking care of a need.
+Mood changes more gently when liked housemates go their separate ways. In the installed game, Export save no longer hides a note about a failed save.
 
 ## Improved
 
 - Needs at 80% or higher lift mood a little faster. Above 90%, they lift it a little faster again. Empty needs lower mood faster too, and past need effects gradually fade.
 - Enjoying a loved activity lifts mood faster and can provide a larger lift.
 - Liked company gives a slightly smaller boost while close by, and the comfort lingers as housemates move apart.
-- The chore board gives more weight to housemates without jobs when it makes new assignments. Preferences and workload still matter.
 
 ## Fixed
 
-- A housemate can reconsider a pending chore after their needs recover. They are more likely to start it as midnight approaches.
+- In the installed game, if a save fails while the Export save window is open, the failure note stays on screen after you choose a file. Before, the note that the game was exported replaced it.

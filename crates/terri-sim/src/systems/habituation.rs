@@ -359,14 +359,14 @@ mod tests {
         let deficit = 0.8;
 
         // What select_action computes for the free interaction.
-        let free = advertise::score_advertisement(deficit, BENEFIT * scale, DURATION, DIST);
+        let free = advertise::score_advertisement(deficit, BENEFIT * scale, DURATION, DIST, 4);
         // And for the costly one - the benefit scaled, the cost NOT.
-        let costly = advertise::score_advertisement(deficit, BENEFIT * scale, DURATION, DIST)
-            + advertise::score_advertisement(deficit, COST, DURATION, DIST);
+        let costly = advertise::score_advertisement(deficit, BENEFIT * scale, DURATION, DIST, 4)
+            + advertise::score_advertisement(deficit, COST, DURATION, DIST, 4);
         // The wrong version, scaling both.
         let costly_if_cost_were_scaled =
-            advertise::score_advertisement(deficit, BENEFIT * scale, DURATION, DIST)
-                + advertise::score_advertisement(deficit, COST * scale, DURATION, DIST);
+            advertise::score_advertisement(deficit, BENEFIT * scale, DURATION, DIST, 4)
+                + advertise::score_advertisement(deficit, COST * scale, DURATION, DIST, 4);
 
         assert!(
             costly < free,
@@ -378,7 +378,7 @@ mod tests {
         );
         // And the shortfall is exactly the unscaled cost's own contribution.
         let shortfall = free - costly;
-        let unscaled_cost_term = -advertise::score_advertisement(deficit, COST, DURATION, DIST);
+        let unscaled_cost_term = -advertise::score_advertisement(deficit, COST, DURATION, DIST, 4);
         assert!(
             (shortfall - unscaled_cost_term).abs() < 1e-6,
             "the shortfall must equal the cost at FULL strength; {shortfall} vs              {unscaled_cost_term}"

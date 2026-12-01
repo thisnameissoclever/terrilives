@@ -102,9 +102,9 @@ pub(crate) fn hated_communal_gain(
     terri_core::SimRng::from_seed(hash.finish()).next_f32() < tuning.hated_communal_chance
 }
 
-/// The digest `hated_communal_gain` takes: the generator's exact state,
-/// read without advancing it.
-fn stream_digest(world: &World) -> u64 {
+/// The digest `hated_communal_gain` and the illness rolls take: the
+/// generator's exact state, read without advancing it.
+pub(crate) fn stream_digest(world: &World) -> u64 {
     let mut hash = terri_core::FnvHasher::default();
     world.resource::<terri_core::SimRng>().hash_into(&mut hash);
     hash.finish()

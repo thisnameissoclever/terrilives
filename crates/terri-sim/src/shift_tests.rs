@@ -1614,6 +1614,8 @@ fn a_new_job_after_a_night_shift_starts_the_day_after_it_ends() {
     let mut sim = shipped_with(|pack| {
         pinned(pack);
         pack.tuning.career_search_chance = 0.0;
+        // Without illness, so this replay cannot change with the illness tuning.
+        pack.illness = terri_data::pack::IllnessTable::HISTORICAL;
     });
     let (id, entity) = worker(&mut sim);
     let night_watch = path_index(pack(&sim), "night_watch");

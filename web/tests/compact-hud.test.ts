@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { CompactHud, createCompactHud, householdWarningText, COMPACT_HUD_MEDIA_QUERY, type CompactHudState, type SimPanel } from '../src/ui/compact-hud.js';
+import { CompactHud, createCompactHud, COMPACT_HUD_MEDIA_QUERY, type CompactHudState, type SimPanel } from '../src/ui/compact-hud.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../src/ui/compact-hud.css', import.meta.url), 'utf8');
@@ -265,32 +265,27 @@ it('highlights the matching dock opener across tab switches and clears it on eve
   expect(css).toContain("#sim-dock-header [data-open-sim-panel][aria-expanded='true']");
 });
 
-it('keeps non-selected household death warnings outside the collapsed roster', () => {
-  const members = [
-    { textContent: 'Tim', getAttribute: () => 'false' },
-    { textContent: 'Bill is at risk of dying from hunger', getAttribute: () => 'true' },
-    { textContent: 'Casey is at risk of dying from exhaustion', getAttribute: () => 'true' },
-  ];
-  expect(householdWarningText(members)).toBe('Bill is at risk of dying from hunger / Casey is at risk of dying from exhaustion');
-  expect(householdWarningText([])).toBe('');
+it('keeps household death warnings in a box of their own above the dock, outside the collapsed roster', () => {
+  const dock = html.indexOf('id="sim-dock"');
   const alert = html.indexOf('id="dock-alert"');
-  expect(alert).toBeGreaterThan(html.indexOf('id="sim-dock"'));
-  expect(alert).toBeLessThan(html.indexOf('id="sim-dock-body"'));
-  expect(html.slice(alert, alert + 80)).toContain('aria-live="polite"');
+  expect(alert).toBeGreaterThan(dock);
+  expect(alert).toBeLessThan(html.indexOf('id="sim-dock-header"'));
+  // The box is rebuilt on every selection, so it is not a live region; a separate hidden one says the warnings when they change.
+  expect(html.slice(alert, alert + 40)).not.toContain('aria-live');
+  expect(html).toContain('<p id="dock-alert-announcement" role="status" aria-live="polite"></p>');
 });
 
-it('keeps the current activity on the dock and lists critical needs on their own line', () => {
+it('keeps the current activity on the dock, then the illness, sick day, danger and critical statuses', () => {
   const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
-  expect(html).toContain('<button id="dock-activity" type="button"></button><span id="dock-critical"></span>');
+  expect(html).toContain('<button id="dock-activity" type="button"></button><span id="dock-illness" hidden></span><span id="dock-sick-day" hidden></span><span id="dock-danger" hidden></span><span id="dock-critical"></span>');
   expect(main).toContain("const activity = activityValue.textContent ?? '';");
-  expect(main).toContain('dockCritical.textContent = urgent');
+  expect(main).toContain('dockStatus.setCritical(critical)');
   expect(main).toContain('dockActivity.textContent = activity');
 });
 
-it('wires household warnings into the frame refresh outside the selected-person projection', () => {
+it('wires household warnings into the roster refresh outside the selected-person projection', () => {
   const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
-  expect(main).toContain("householdWarningText(householdRosterRoot.querySelectorAll<HTMLElement>('.household-member'))");
-  expect(main).toContain('dockAlert.textContent = warning');
+  expect(main).toMatch(/composeRosterSurfaces\(\s*rememberingNames\(createHouseholdRosterSurface\(document, householdRosterRoot\), activityLogNames\),\s*dockStatus,\s*\)/);
   expect(main).toContain('if (needsUpdated) syncDockSummary();');
 });
 

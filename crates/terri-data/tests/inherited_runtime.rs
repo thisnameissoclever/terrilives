@@ -20,6 +20,12 @@ fn compile_fixture(
     tuning.duration_variance = 0.0;
     tuning.company_mood = terri_data::pack::CompanyMoodTuning::HISTORICAL;
     tuning.hobby_mood = terri_data::pack::HobbyMoodTuning::HISTORICAL;
+    // The retained pack predates illness, so it carries no kinds.
+    tuning.illness = terri_data::schema::IllnessTuningDef {
+        roll_minute: 0,
+        kinds: Vec::new(),
+        sick_day_score_share: terri_data::pack::IllnessTable::HISTORICAL.sick_day_score_share,
+    };
     // Preserve the retained pack's original need mood balance in both gain tiers.
     tuning.need_mood.high_level = 80.0;
     tuning.need_mood.high_gain_units = 2;

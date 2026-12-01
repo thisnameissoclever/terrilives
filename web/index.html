@@ -627,13 +627,33 @@
         background: #1b1d24;
       }
       .career-work[hidden] { display: none; }
-      .career-work-button { grid-row: span 2; min-height: 40px; padding: 0 16px; border: 1px solid var(--hud-edge);
+      .career-work-button { grid-column: 1; grid-row: 1 / span 2; min-height: 40px; padding: 0 16px; border: 1px solid var(--hud-edge);
         border-radius: 4px; font: inherit; font-weight: 600; cursor: pointer; }
       .career-work-button:disabled { cursor: default; }
       .career-work-button:focus-visible, .career-work:focus-visible { outline: 2px solid var(--need-fill); outline-offset: 2px; }
       #sim-career .career-work p { margin: 0; }
-      .career-work-note { color: var(--hud-muted); font-size: 12px; }
+      .career-work-text { grid-column: 2; grid-row: 1; }
+      .career-work-note { grid-column: 2; grid-row: 2; color: var(--hud-muted); font-size: 12px; }
       .career-work-late { color: #f0c36b; font-weight: 600; }
+      /* Go to work box while a worker is on a sick day (illness slice 2): the amber
+         headline carries the cost of staying home, and the note holds one line, the
+         Go to work estimate or the reason it is not available. The line reads at the
+         headline's size in the panel's ordinary text colour, its label and figures
+         semibold. The line about going to work has a labelled form for a wide box
+         and an unlabelled one for a phone, where the button sits directly below it. */
+      #sim-career .career-work-choices { display: grid; gap: 3px; }
+      #sim-career .career-work-choice strong { color: var(--hud-text); font-weight: 600; }
+      #sim-career .career-work-text strong { font-weight: 600; }
+      #sim-career .career-work-note.career-work-choices { color: var(--hud-text); font-size: inherit; }
+      #sim-career .career-work-choice-narrow { display: none; }
+      @media (max-width: 600px) {
+        #sim-career .career-work-choice-wide { display: none; }
+        #sim-career .career-work-choice-narrow { display: inline; }
+        /* The box stacks: the text across the full width, then Go to work at the 44-pixel touch height. */
+        #sim-career .career-work.career-work-sick-day { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+        #sim-career .career-work-sick-day > * { grid-column: 1; grid-row: auto; }
+        #sim-career .career-work-sick-day .career-work-button { width: 100%; min-height: 44px; margin-top: 2px; }
+      }
       .career-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 18px; margin: 10px 0 4px; }
       .career-facts[hidden] { display: none; }
       .career-facts > div { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
@@ -1412,6 +1432,7 @@
       .order-failure-squiggle { position: relative; z-index: 1; width: 100%; height: 100%; fill: none; stroke: #713a37; stroke-width: 2.4; stroke-linecap: round; }
       #work-order-dialog { max-width: min(30rem, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
       #work-order-message { white-space: pre-line; line-height: 1.5; }
+      #work-order-dialog h2 { margin-top: 0; }
       #work-order-dialog menu { display: flex; justify-content: flex-end; gap: 10px; padding: 0; }
       #order-history { max-height: 240px; overflow: auto; user-select: text; }
       #order-history-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -1533,6 +1554,7 @@
     <link rel="stylesheet" href="/src/ui/build-controls.css" />
     <link rel="stylesheet" href="/src/ui/action-intent.css" />
     <link rel="stylesheet" href="/src/ui/object-menu.css" />
+    <link rel="stylesheet" href="/src/ui/household-status.css" />
   </head>
   <body>
     <canvas
@@ -1622,6 +1644,7 @@
           aria-pressed="false"
         >Light: auto</button>
         <label><input id="death-enabled" type="checkbox" /> Sims can die if hunger or energy stays empty</label>
+        <label><input id="common-illness-enabled" type="checkbox" /> Sims can catch colds and flu</label>
         <label><input id="career-autonomous-change" type="checkbox" /> Allow sims to change careers autonomously</label>
         <section id="audio-controls" aria-label="Audio controls">
         <button
@@ -1685,8 +1708,12 @@
     <a id="world-player-guide" class="hud-button" href="./guide/" target="_blank" rel="noopener" aria-label="Player guide (opens in a new tab)" title="Opens in a new tab.">Player guide</a>
     </div>
     <section id="sim-dock" aria-label="Selected Sim and household">
+      <!-- Household warnings: a box of its own above the dock, filled and closed by ui/dock-status.ts. -->
+      <p id="dock-alert"></p>
+      <!-- The warnings, said once when they change; the box above is rebuilt on every selection and so is not a live region. -->
+      <p id="dock-alert-announcement" role="status" aria-live="polite"></p>
       <div id="sim-dock-header">
-        <div id="sim-identity"><strong id="needs-caption">Select a person</strong><span class="dock-activity-line"><button id="dock-activity" type="button"></button><span id="dock-critical"></span></span></div>
+        <div id="sim-identity"><strong id="needs-caption">Select a person</strong><span class="dock-activity-line"><button id="dock-activity" type="button"></button><span id="dock-illness" hidden></span><span id="dock-sick-day" hidden></span><span id="dock-danger" hidden></span><span id="dock-critical"></span></span></div>
         <button id="edit-housemate" class="hud-button" type="button" hidden disabled>Edit</button>
         <div id="dock-wellbeing">
           <section id="mood-block" aria-label="Mood">
@@ -1717,7 +1744,6 @@
         <button id="dock-queue" class="hud-button" type="button" data-open-sim-panel="queue" aria-controls="sim-sheet" aria-expanded="false" disabled title="Select a person">Queue</button>
         <button id="sim-dock-collapse" class="hud-button" type="button" aria-controls="sim-dock-body" aria-expanded="true" aria-label="Collapse Sim dock"></button>
       </div>
-      <p id="dock-alert" role="status" aria-live="polite"></p>
       <div id="sim-dock-body">
         <section id="household-roster" aria-label="Household"><div id="household-roster-members"></div></section>
         <div id="dock-needs">
@@ -1740,16 +1766,14 @@
             <span class="summary-label">Career</span>
             <span class="summary-value"><span id="career-value" class="career-title"></span><button id="career-info" class="career-info" type="button" aria-label="Open the review graph. Pauses the game." aria-haspopup="dialog" aria-controls="career-graph-dialog" hidden>i</button></span>
           </div>
-          <div class="summary-row">
-            <span class="summary-label">Doing</span>
-            <span id="activity-value" class="summary-value"></span>
-          </div>
+          <!-- The dock shows what the selected person is doing, under their name. This holds the text the dock reads and is never shown. -->
+          <span id="activity-value" hidden></span>
           <div id="orders-row" class="summary-row" hidden>
             <span class="summary-label">Orders waiting</span>
             <span id="orders-value" class="summary-value">0</span>
           </div>
         </div><details id="personal-details">
-          <summary>Personality, habits and bed</summary>
+          <summary>Personality, habits, and bed</summary>
           <p id="personal-details-empty">Select a person to see their personality and habits.</p>
           <div id="personal-details-content" hidden></div>
         </details><details id="skills-block"><summary>Skills</summary><p id="skills-empty">Select a person to see their skills.</p><ul id="skill-list" hidden></ul></details><details id="affinities-block"><summary>Likes and dislikes</summary><p id="affinities-empty">Select a person to see their likes and dislikes.</p><ul id="affinity-list" hidden></ul></details></section>

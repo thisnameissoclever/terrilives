@@ -31,6 +31,11 @@ export interface Section {
   readonly heading: HTMLElement;
   /** Buttons that belong in the heading row, such as "Fill Tim's needs". */
   readonly actions: HTMLElement;
+  /**
+   * A muted note after the heading row's buttons, on its own line, such as
+   * "Illness is off in Options." Hidden until the tab gives it text and shows it.
+   */
+  readonly note: HTMLElement;
   readonly body: HTMLElement;
   readonly status: HTMLElement;
   /** Shows a refusal sentence; null clears it. */
@@ -63,6 +68,8 @@ export function createSection(doc: Document, title: string, range?: string, opti
   head.append(heading, rangeNode);
   const summaryNode = textNode(doc, 'span', 'admin-section-summary', '');
   const actions = make(doc, 'span', 'admin-section-actions');
+  const note = textNode(doc, 'span', 'admin-note admin-section-note', '');
+  note.hidden = true;
   const body = make(doc, 'div', 'admin-section-body');
   const status = make(doc, 'p', 'admin-status');
   status.setAttribute('role', 'status');
@@ -70,15 +77,15 @@ export function createSection(doc: Document, title: string, range?: string, opti
   if (foldable) {
     // Buttons never sit inside a summary: they follow the body, and the desktop style lifts them to the heading row.
     head.append(summaryNode);
-    root.append(head, body, actions, status);
+    root.append(head, body, actions, note, status);
     // Where folding is off the summary only shows the heading, so a click must not close the section.
     head.addEventListener('click', event => { if (folding !== true) event.preventDefault(); });
   } else {
-    head.append(actions);
+    head.append(actions, note);
     root.append(head, body, status);
   }
   return {
-    root, heading, actions, body, status,
+    root, heading, actions, note, body, status,
     report(message) {
       status.textContent = message ?? '';
       if (message) revealStatus(status);
@@ -296,12 +303,15 @@ export function checkRow(doc: Document, options: {
 export function actionButton(doc: Document, options: {
   readonly text: string; readonly key: string; readonly onClick: () => void;
   readonly intent?: ActionIntent; readonly disabled?: boolean; readonly name?: string;
+  /** The id of the element that says why the button is off, for assistive technology. */
+  readonly describedBy?: string;
 }): HTMLButtonElement {
   const button = make(doc, 'button', 'hud-button admin-action');
   button.type = 'button';
   button.textContent = options.text;
   button.setAttribute('data-key', options.key);
   if (options.name !== undefined) button.setAttribute('aria-label', options.name);
+  if (options.describedBy !== undefined) button.setAttribute('aria-describedby', options.describedBy);
   if (options.intent !== undefined) setActionIntent(button, options.intent);
   button.disabled = options.disabled === true;
   button.addEventListener('click', () => { if (!button.disabled) options.onClick(); });

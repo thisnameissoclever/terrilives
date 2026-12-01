@@ -19,18 +19,21 @@ fn main_schema_thirty_saves_load_with_nothing_remembered_and_save_current() {
         let (original, tail) =
             postcard::take_from_bytes::<SaveSnapshotV30>(&bytes[SAVE_HEADER_BYTES..]).unwrap();
         assert!(tail.is_empty(), "{name}");
-        let original = CurrentV5View(SaveSnapshotV35 {
-            previous: SaveSnapshotV33 {
-                previous: SaveSnapshotV31 {
-                    current: original,
-                    topic_memory: vec![],
+        let original = CurrentV5View(crate::current_test_snapshot::current_from_v35(
+            SaveSnapshotV35 {
+                previous: SaveSnapshotV33 {
+                    previous: SaveSnapshotV31 {
+                        current: original,
+                        topic_memory: vec![],
+                    },
+                    hobby_mood: vec![],
                 },
-                hobby_mood: vec![],
+                company_mood: Vec::new(),
             },
-            company_mood: Vec::new(),
-        });
+        ));
         assert_eq!(original.world.content_fingerprint, 0xf7e3_a71d_c98e_ff9d);
         let mut migrated = SimHandle::from_lot();
+        crate::illness_boundary_tests::without_illness(&mut migrated);
         assert!(migrated.load_bytes(bytes), "{name}");
         assert!(
             migrated.sim.world().resource::<TopicMemory>().is_empty(),
@@ -52,6 +55,7 @@ fn main_schema_thirty_saves_load_with_nothing_remembered_and_save_current() {
         assert_eq!(saved.0.current, original.0.current, "{name}");
 
         let mut resumed = SimHandle::from_lot();
+        crate::illness_boundary_tests::without_illness(&mut resumed);
         assert!(resumed.load_bytes(&current), "{name}");
         assert_eq!(resumed.save_bytes(), current, "{name}");
         for tick in 0..1440 {
@@ -72,19 +76,23 @@ fn main_schema_thirty_saves_load_with_nothing_remembered_and_save_current() {
 #[test]
 fn memories_cross_the_boundary_through_a_save() {
     let mut handle = SimHandle::from_lot();
+    crate::illness_boundary_tests::without_illness(&mut handle);
     assert!(handle.load_bytes(SUNDAY));
-    // Two game days: the first after this save, a Monday, happens to leave
-    // no remembered chat.
-    for _ in 0..2 * 1440 {
+    // Three game days. The study desk chair's side and back seat approaches
+    // moved the household's schedule, and the first remembered chat now
+    // comes about four hours into the third day after this save, so two
+    // days no longer leave one; the run was lengthened by a day.
+    for _ in 0..3 * 1440 {
         handle.tick();
     }
     let bytes = handle.save_bytes();
     let saved = decode_current(&bytes);
     assert!(
         !saved.topic_memory.is_empty(),
-        "two days of chats leave memories"
+        "three days of chats leave memories"
     );
     let mut reloaded = SimHandle::from_lot();
+    crate::illness_boundary_tests::without_illness(&mut reloaded);
     assert!(reloaded.load_bytes(&bytes));
     assert_eq!(
         reloaded.sim.world().resource::<TopicMemory>(),

@@ -96,6 +96,7 @@ fn schema_twenty_three_saves_load_with_no_inputs_and_continue() {
 #[test]
 fn the_first_full_week_after_a_mid_week_load_writes_a_row() {
     let mut handle = SimHandle::from_lot();
+    crate::illness_boundary_tests::without_illness(&mut handle);
     assert!(handle.load_bytes(THURSDAY));
     let reviewed = |handle: &SimHandle, week: u64| -> Vec<(bool, bool)> {
         handle

@@ -140,7 +140,15 @@ fn a_full_use_takes_the_closed_form_number_of_ticks_from_any_start() {
                 floor,
             );
             assert_eq!(
-                fill_ticks(pack, act, &needs, None, 1.),
+                fill_ticks(
+                    pack,
+                    act,
+                    &needs,
+                    None,
+                    1.,
+                    &crate::illness::effects::DrainScale::Fixed(crate::illness::effects::WELL),
+                    0
+                ),
                 Some(expected),
                 "{kind} from {start}"
             );
@@ -159,7 +167,15 @@ fn shipped_full_uses_from_an_empty_bar_take_15_37_and_43_ticks() {
         let mut needs = Needs::all_at(50.);
         needs.set(need, 0.);
         assert_eq!(
-            fill_ticks(pack, action(pack, kind), &needs, None, 1.),
+            fill_ticks(
+                pack,
+                action(pack, kind),
+                &needs,
+                None,
+                1.,
+                &crate::illness::effects::DrainScale::Fixed(crate::illness::effects::WELL),
+                0
+            ),
             Some(ticks),
             "{kind}"
         );
@@ -183,7 +199,15 @@ fn a_satisfaction_multiplier_scales_the_rate_and_so_the_length() {
             floor,
         );
         assert_eq!(
-            fill_ticks(pack, act, &needs, Some(&personality), 1.),
+            fill_ticks(
+                pack,
+                act,
+                &needs,
+                Some(&personality),
+                1.,
+                &crate::illness::effects::DrainScale::Fixed(crate::illness::effects::WELL),
+                0
+            ),
             Some(expected),
             "satisfaction {satisfaction}"
         );
@@ -192,8 +216,24 @@ fn a_satisfaction_multiplier_scales_the_rate_and_so_the_length() {
     let mut other = Personality::neutral();
     other.satisfaction[NeedId::Comfort.index()] = 3.;
     assert_eq!(
-        fill_ticks(pack, act, &needs, Some(&other), 1.),
-        fill_ticks(pack, act, &needs, None, 1.)
+        fill_ticks(
+            pack,
+            act,
+            &needs,
+            Some(&other),
+            1.,
+            &crate::illness::effects::DrainScale::Fixed(crate::illness::effects::WELL),
+            0
+        ),
+        fill_ticks(
+            pack,
+            act,
+            &needs,
+            None,
+            1.,
+            &crate::illness::effects::DrainScale::Fixed(crate::illness::effects::WELL),
+            0
+        )
     );
 }
 
@@ -209,7 +249,18 @@ fn a_fumbled_attempt_fills_more_slowly_by_its_delta_scale() {
         drain_of(pack, NeedId::Bladder),
         pack.tuning.min_interaction_ticks,
     );
-    assert_eq!(fill_ticks(pack, act, &needs, None, 0.5), Some(expected));
+    assert_eq!(
+        fill_ticks(
+            pack,
+            act,
+            &needs,
+            None,
+            0.5,
+            &crate::illness::effects::DrainScale::Fixed(crate::illness::effects::WELL),
+            0
+        ),
+        Some(expected)
+    );
 }
 
 #[test]
@@ -224,8 +275,26 @@ fn a_model_that_authors_twice_the_rate_fills_in_about_half_the_ticks() {
     }
     let mut needs = Needs::all_at(50.);
     needs.set(NeedId::Hygiene, 0.);
-    let slow = fill_ticks(pack, basic, &needs, None, 1.).unwrap();
-    let fast = fill_ticks(pack, &better, &needs, None, 1.).unwrap();
+    let slow = fill_ticks(
+        pack,
+        basic,
+        &needs,
+        None,
+        1.,
+        &crate::illness::effects::DrainScale::Fixed(crate::illness::effects::WELL),
+        0,
+    )
+    .unwrap();
+    let fast = fill_ticks(
+        pack,
+        &better,
+        &needs,
+        None,
+        1.,
+        &crate::illness::effects::DrainScale::Fixed(crate::illness::effects::WELL),
+        0,
+    )
+    .unwrap();
     let expected = closed_form_ticks(
         0.,
         authored_rate(&better, NeedId::Hygiene),
@@ -247,10 +316,32 @@ fn the_floor_applies_near_full_and_the_cap_applies_for_a_tiny_rate() {
     let act = action(pack, "toilet");
     let mut nearly_full = Needs::all_at(50.);
     nearly_full.set(NeedId::Bladder, 99.9);
-    assert_eq!(fill_ticks(pack, act, &nearly_full, None, 1.), Some(floor));
+    assert_eq!(
+        fill_ticks(
+            pack,
+            act,
+            &nearly_full,
+            None,
+            1.,
+            &crate::illness::effects::DrainScale::Fixed(crate::illness::effects::WELL),
+            0
+        ),
+        Some(floor)
+    );
     let mut full = Needs::all_at(100.);
     full.set(NeedId::Hunger, 3.);
-    assert_eq!(fill_ticks(pack, act, &full, None, 1.), Some(floor));
+    assert_eq!(
+        fill_ticks(
+            pack,
+            act,
+            &full,
+            None,
+            1.,
+            &crate::illness::effects::DrainScale::Fixed(crate::illness::effects::WELL),
+            0
+        ),
+        Some(floor)
+    );
 
     // A rate just above the drain would need far more than the cap.
     let drain = drain_of(pack, NeedId::Bladder);
@@ -260,7 +351,15 @@ fn the_floor_applies_near_full_and_the_cap_applies_for_a_tiny_rate() {
     let mut empty = Needs::all_at(50.);
     empty.set(NeedId::Bladder, 0.);
     assert_eq!(
-        fill_ticks(pack, act, &empty, Some(&slow), 1.),
+        fill_ticks(
+            pack,
+            act,
+            &empty,
+            Some(&slow),
+            1.,
+            &crate::illness::effects::DrainScale::Fixed(crate::illness::effects::WELL),
+            0
+        ),
         Some(cap),
         "a barely positive net rate stops at the limit"
     );
@@ -278,7 +377,15 @@ fn a_net_rate_at_or_below_zero_leaves_the_drawn_length() {
         let mut personality = Personality::neutral();
         personality.satisfaction[NeedId::Bladder.index()] = scale as f32;
         assert_eq!(
-            fill_ticks(pack, act, &empty, Some(&personality), 1.),
+            fill_ticks(
+                pack,
+                act,
+                &empty,
+                Some(&personality),
+                1.,
+                &crate::illness::effects::DrainScale::Fixed(crate::illness::effects::WELL),
+                0
+            ),
             None,
             "{scale}"
         );
@@ -292,13 +399,27 @@ fn any_other_action_has_no_fill_length() {
     needs.set(NeedId::Hygiene, 0.);
     for kind in ["sink", "kitchen_sink", "bed", "radio"] {
         assert_eq!(
-            fill_ticks(pack, action(pack, kind), &needs, None, 1.),
+            fill_ticks(
+                pack,
+                action(pack, kind),
+                &needs,
+                None,
+                1.,
+                &crate::illness::effects::DrainScale::Fixed(crate::illness::effects::WELL),
+                0
+            ),
             None,
             "{kind}"
         );
         // Forecasts use the authored length for them.
         assert_eq!(
-            planned_ticks(pack, action(pack, kind), &needs, None),
+            planned_ticks(
+                pack,
+                action(pack, kind),
+                &needs,
+                None,
+                &crate::illness::effects::WELL
+            ),
             action(pack, kind).duration_ticks,
             "{kind}"
         );
@@ -350,7 +471,15 @@ fn the_arrival_tick_delivers_without_a_drain_before_it() {
         let mut arriving = Needs::all_at(50.);
         arriving.set(need, on_arrival as f32);
         assert_eq!(
-            fill_ticks(pack, act, &arriving, None, 1.),
+            fill_ticks(
+                pack,
+                act,
+                &arriving,
+                None,
+                1.,
+                &crate::illness::effects::DrainScale::Fixed(crate::illness::effects::WELL),
+                0
+            ),
             Some(extra + 1),
             "{kind}: fill length from {on_arrival}"
         );
@@ -603,14 +732,43 @@ fn a_forecast_plans_the_fill_length_for_a_fill_and_the_authored_length_otherwise
     let neutral = Personality::neutral();
     for (kind, need) in FIXTURES {
         let act = action(pack, kind);
-        let after_walk = crate::systems::critical_choices::after_decay(pack, &needs, &neutral, 3);
+        let after_walk = crate::systems::critical_choices::after_decay(
+            pack,
+            &needs,
+            &neutral,
+            &crate::illness::effects::WELL,
+            3,
+        );
         assert_eq!(
-            super::fill::planned_ticks_after(pack, act, &needs, &neutral, 3),
-            fill_ticks(pack, act, &after_walk, None, 1.).unwrap(),
+            super::fill::planned_ticks_after(
+                pack,
+                act,
+                &needs,
+                &neutral,
+                &crate::illness::effects::WELL,
+                3
+            ),
+            fill_ticks(
+                pack,
+                act,
+                &after_walk,
+                None,
+                1.,
+                &crate::illness::effects::DrainScale::Fixed(crate::illness::effects::WELL),
+                0
+            )
+            .unwrap(),
             "{kind} planned from the needs the person arrives with"
         );
         assert_ne!(
-            super::fill::planned_ticks_after(pack, act, &needs, &neutral, 0),
+            super::fill::planned_ticks_after(
+                pack,
+                act,
+                &needs,
+                &neutral,
+                &crate::illness::effects::WELL,
+                0
+            ),
             act.duration_ticks,
             "{kind}: the authored length is not what a fill takes"
         );
@@ -619,7 +777,14 @@ fn a_forecast_plans_the_fill_length_for_a_fill_and_the_authored_length_otherwise
     for kind in ["sink", "kitchen_sink", "bed", "radio"] {
         let act = action(pack, kind);
         assert_eq!(
-            super::fill::planned_ticks_after(pack, act, &needs, &neutral, 3),
+            super::fill::planned_ticks_after(
+                pack,
+                act,
+                &needs,
+                &neutral,
+                &crate::illness::effects::WELL,
+                3
+            ),
             act.duration_ticks,
             "{kind}"
         );
@@ -650,7 +815,14 @@ fn the_forecast_of_a_fill_agrees_with_what_delivery_produces() {
             // One tick of travel: the tick the person arrives on drains them
             // before the use begins, as the harness below does.
             let forecast = crate::systems::critical_choices::object_outcome(
-                pack, &needs, &neutral, act, effects, 1, false,
+                pack,
+                &needs,
+                &neutral,
+                &crate::illness::effects::WELL,
+                act,
+                effects,
+                1,
+                false,
             );
             let (mut sim, person, _) = about_to_use(kind, need, start);
             let (ticks, end) = run_to_the_end(&mut sim, person);

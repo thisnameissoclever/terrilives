@@ -144,10 +144,12 @@ it('leaves an unowned worker event to the browser and suppresses a known closed 
 it.each(['prepare','draw'])('shows a current real worker AbortError in the actual creator %s consumer without treating its name as owner cancellation',async mode=>{
   const failure=new Error('Compiler aborted its calculation',{cause:new Error('Invariant failed')});failure.name='AbortError';compiler.failure=failure;const owner=service(),appearance=defaultAppearance();
   const view=Object.assign(Object.create(CreatorView.prototype),{destroyed:false,session:{draft:{value:{appearance}}},preview:{prepare:()=>mode==='prepare'?owner.acquire('creator',appearance).ready:Promise.resolve(),draw:()=>owner.acquire('creator',appearance).ready},
-    previewInFlight:false,previewReady:false,appearanceReady:false,preparationKey:'',preparationGeneration:0,previewKey:'',previewError:'',facing:0,action:'idle',queuedDraw:false,
+    previewInFlight:false,previewReady:false,appearanceReady:false,preparationKey:'',preparationGeneration:0,preparationError:'',previewKey:'',previewError:'',facing:0,action:'idle',queuedDraw:false,
     frame:0,element:()=>({textContent:''}),visible:()=>mode==='draw',syncStatus:vi.fn(),refreshAnimation:vi.fn()});
   try{await Reflect.get(view,'drawPreview').call(view);await vi.waitFor(()=>expect(Peer.responses).toBeGreaterThan(0),{interval:1,timeout:1000});
-    await vi.waitFor(()=>expect(view.previewError).toBe(failure.message),{interval:1,timeout:1000});expect(owner.diagnostics().lastError).toBe(failure.message);
+    // A failed preparation and a failed draw are kept apart; the status line shows either.
+    const shown=()=>mode==='prepare'?view.preparationError:view.previewError,other=()=>mode==='prepare'?view.previewError:view.preparationError;
+    await vi.waitFor(()=>expect(shown()).toBe(failure.message),{interval:1,timeout:1000});expect(other()).toBe('');expect(owner.diagnostics().lastError).toBe(failure.message);
   }finally{owner.dispose();}
 });
 

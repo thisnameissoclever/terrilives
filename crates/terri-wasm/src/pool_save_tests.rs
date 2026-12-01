@@ -132,7 +132,9 @@ fn shared_pool_save_keeps_both_slots_and_refuses_impossible_claims() {
     let current = handle.save_bytes();
     let mut older = SAVE_MAGIC.to_vec();
     older.extend(32u16.to_le_bytes());
-    older.extend(postcard::to_allocvec(&baseline.0.previous.previous).unwrap());
+    older.extend(
+        postcard::to_allocvec(&baseline.0.previous.previous.previous.previous.previous).unwrap(),
+    );
     assert!(
         handle.load_bytes(&older),
         "published V32 supports shared pools"
@@ -863,16 +865,18 @@ fn a_pre_rectangle_save_keeps_its_square_pool_and_active_order() {
         postcard::take_from_bytes::<terri_core::SaveSnapshotV28>(&bytes[SAVE_HEADER_BYTES..])
             .unwrap();
     assert!(tail.is_empty());
-    let source = CurrentV5View(terri_core::SaveSnapshotV35 {
-        previous: terri_core::SaveSnapshotV33 {
-            previous: terri_core::SaveSnapshotV31 {
-                current: source,
-                topic_memory: vec![],
+    let source = CurrentV5View(crate::current_test_snapshot::current_from_v35(
+        terri_core::SaveSnapshotV35 {
+            previous: terri_core::SaveSnapshotV33 {
+                previous: terri_core::SaveSnapshotV31 {
+                    current: source,
+                    topic_memory: vec![],
+                },
+                hobby_mood: vec![],
             },
-            hobby_mood: vec![],
+            company_mood: Vec::new(),
         },
-        company_mood: Vec::new(),
-    });
+    ));
     let mut handle = SimHandle::new(12, 12);
     assert!(handle.load_bytes(bytes));
 

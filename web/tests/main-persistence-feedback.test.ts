@@ -59,7 +59,7 @@ function fixture() {
       frontDoorLines: () => [], streetColumn: () => null, orderEventsSince: () => ({ nextCursor: '9' }) },
     decodeWindowPlacements: () => [], lightingDirty: false, cameraDirty: false,
     menu: { close: vi.fn() }, keyboardTargets: { clear: vi.fn() }, bookResults: resettable(),
-    orderDiagnostics: resettable(), bookCommerce: resettable(), builder: resettable(),
+    orderDiagnostics: resettable(), bookCommerce: resettable(), builder: resettable(), dockStatus: resettable(),
     activityLogStore: resettable(), activityLogPanel: resettable(),
     careerReviewWindow: { close: vi.fn() }, adminPanel: { close: vi.fn() },
     housemateDialog: { open: false, close: vi.fn() }, housemateView: undefined, creatorSession: undefined,
@@ -90,6 +90,8 @@ it('retains the successful confirmed-Load receipt through actual world cleanup a
   expect(f.persistence.controlState().confirmationDisabled).toBe(true);
   f.waiting.resolve(new Uint8Array([1])); await f.finished.promise;
   expect(f.context.builder.resetAfterLoad).toHaveBeenCalledOnce();
+  // The warning box shows again in the loaded world, whatever it was closed on.
+  expect(f.context.dockStatus.resetAfterLoad).toHaveBeenCalledOnce();
   expect(f.context.orderDiagnostics.resetAfterLoad).toHaveBeenCalledWith('9');
   expect(f.context.audio.reset).toHaveBeenCalledWith('load');
   expect(f.context.cameraDirty).toBe(true); expect(f.context.lightingDirty).toBe(true);

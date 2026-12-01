@@ -12,8 +12,16 @@ pub const SAVE_MAGIC: [u8; 8] = *b"TERRISAV";
 
 /// The current payload schema. The prefix is decoded before postcard so an
 /// incompatible future payload is reported as incompatible, not merely corrupt.
-/// V34 is reserved for an unpublished WALK preview and has no public decoder.
-pub const SAVE_SCHEMA_VERSION: u16 = 35;
+///
+/// Version 36 appends, to the V35 payload, the previous render position of
+/// each walker whose samples differed. A load on a path corner uses that
+/// position so the walker keeps facing the way they were walking. Version 37
+/// appends illness (issue 380) to the V36 payload, and version 38 appends
+/// sick days (illness slice 2) to the V37 payload. Older schemas still load,
+/// and a save that predates a field has nothing of it to restore. V34 was
+/// used by the unpublished walk preview and stays refused: it has no public
+/// decoder.
+pub const SAVE_SCHEMA_VERSION: u16 = 38;
 
 /// Frozen V5 envelope - [RC-save] in `docs/specs/2026-09-22-colourways.md`: the
 /// V4 envelope with each placed object's colourway appended, for the objects

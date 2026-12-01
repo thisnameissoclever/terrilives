@@ -373,6 +373,14 @@ pub enum SimCommand {
     /// point and never left in a saved queue: the one path that stages it
     /// drains it in the same call ([AP-save-queue]). Code 41.
     Admin(Box<crate::admin::AdminChange>),
+    /// Illness (issue 380, [IL-settings] in
+    /// `docs/specs/2026-11-28-illness.md`): switch common illnesses on or
+    /// off for the household. Applied by the drain after the ordinary
+    /// commands before it, as the death setting is. Switching off ends every
+    /// common illness in that minute. Code 42.
+    SetCommonIllness {
+        enabled: bool,
+    },
 }
 
 /// The finite set of commands that can require a work confirmation.
@@ -1447,6 +1455,21 @@ mod window_wire_tests {
             postcard::to_allocvec(&SimCommand::ChangeShift { agent: 0, shift: 0 }).unwrap()[0],
             39
         );
+    }
+
+    /// Illness (issue 380, [IL-settings]): the common illness setting
+    /// appends code 42 after `Admin` and carries its value as one byte. The
+    /// published saved command records stay frozen, so it has no saved code.
+    #[test]
+    fn common_illness_setting_keeps_wire_code_forty_two() {
+        for (command, bytes) in [
+            (SimCommand::SetCommonIllness { enabled: true }, vec![42, 1]),
+            (SimCommand::SetCommonIllness { enabled: false }, vec![42, 0]),
+        ] {
+            assert_eq!(postcard::to_allocvec(&command).unwrap(), bytes);
+            assert_eq!(postcard::from_bytes::<SimCommand>(&bytes).unwrap(), command);
+            assert!(postcard::from_bytes::<SavedCommand>(&bytes).is_err());
+        }
     }
 }
 

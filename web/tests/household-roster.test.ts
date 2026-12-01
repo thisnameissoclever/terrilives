@@ -13,11 +13,22 @@ import {
 class FakeButton {
   type = '';
   className = '';
-  textContent: string | null = null;
+  /** Marks and other children after the name; assigning `textContent` clears them, as in a page. */
+  children: { tag: string; className: string }[] = [];
+  private text: string | null = null;
   private readonly attributes = new Map<string, string>();
   private clickListener: (() => void) | null = null;
 
   constructor(private readonly root: FakeRoot) {}
+
+  get textContent(): string | null { return this.text; }
+  set textContent(value: string | null) { this.text = value; this.children = []; }
+
+  append(...nodes: { tag: string; className: string }[]): void { this.children.push(...nodes); }
+
+  removeAttribute(name: string): void {
+    this.attributes.delete(name);
+  }
 
   addEventListener(type: string, listener: () => void): void {
     if (type === 'click') this.clickListener = listener;
@@ -50,6 +61,12 @@ class FakeDocument {
 
   createElement(): FakeButton {
     return new FakeButton(this.root);
+  }
+
+  /** A drawing: only its tag and class are kept, and its own parts are ignored. */
+  createElementNS(_namespace: string, tag: string): { tag: string; className: string; append(): void; setAttribute(name: string, value: string): void } {
+    const node = { tag, className: '', append() {}, setAttribute(name: string, value: string) { if (name === 'class') node.className = value; } };
+    return node;
   }
 }
 
@@ -155,6 +172,21 @@ describe('householdMembers', () => {
     const source = new MutableSource();
     expect(householdMembers(source)).toEqual([
       { simId: 0, entity: 3, name: 'Terri' },
+      { simId: 1, entity: 2, name: 'Doug' },
+      { simId: 2, entity: 10, name: 'Nadia' },
+    ]);
+  });
+
+  // Illness slice 2: a housemate whose open shift is a sick day carries the mark the dock reads.
+  it('marks a housemate whose open shift is a sick day, kept home or on the way to work, and no one else', () => {
+    const source = new MutableSource();
+    const marked = Object.assign(source, {
+      sickDayOf: (entity: number) => entity === 3
+        ? { state: 'home' as const, startTick: 360, endTick: 840, kind: 1 }
+        : entity === 2 ? { state: 'settled' as const, score: 30, base: 60, kind: 1 } : null,
+    });
+    expect(householdMembers(marked)).toEqual([
+      { simId: 0, entity: 3, name: 'Terri', sickDay: true },
       { simId: 1, entity: 2, name: 'Doug' },
       { simId: 2, entity: 10, name: 'Nadia' },
     ]);
@@ -332,7 +364,11 @@ describe('createHouseholdRosterSurface', () => {
     button.click();
     expect(selected).toEqual([0]);
     surface.render([{ ...members[0], warning: 'Needs food' }], 0, () => undefined);
-    expect(button.textContent).toBe('Needs food');
+    // The name stays, and a warning only adds a mark to it.
+    expect(button.textContent).toBe('Terri');
+    expect(button.children.map(child => child.className)).toEqual(['household-member-mark household-member-danger']);
+    expect(probe.writes).toBe(1);
+    surface.render([{ ...members[0], warning: 'Needs food' }], 0, () => undefined);
     expect(probe.writes).toBe(1);
     button.textContent = 'External change';
     surface.render(members, 0, () => undefined);
@@ -412,18 +448,75 @@ describe('createHouseholdRosterSurface', () => {
   });
 });
 
-it('shows and then clears the sim-derived death warning without losing the row', () => {
+it('shows the name with a mark for danger and for illness, and never the warning sentence in its place', () => {
   const doc = new FakeDocument();
   const root = new FakeRoot(doc);
   const surface = createHouseholdRosterSurface(doc as unknown as Document, root as unknown as HTMLElement);
-  surface.render([{ simId: 0, entity: 1, name: 'Alex', warning: "Alex's hunger is empty. They will die if it stays empty." }], null, () => {});
-  expect(root.items[0].textContent).toBe("Alex's hunger is empty. They will die if it stays empty.");
-  expect(root.items[0].getAttribute('data-death-warning')).toBe('true');
+  const warning = "Alex's hunger is empty. They will die if it stays empty.";
+  const marks = (button: FakeButton) => button.children.map(child => child.className);
+  surface.render([{ simId: 0, entity: 1, name: 'Alex', warning }], null, () => {});
   const button = root.items[0];
+  expect(button.textContent).toBe('Alex');
+  expect(marks(button)).toEqual(['household-member-mark household-member-danger']);
+  expect(button.getAttribute('data-death-warning')).toBe('true');
+  expect(button.getAttribute('aria-label')).toBe('Alex is in danger');
+  expect(button.getAttribute('title')).toBe('Alex is in danger');
+
+  // Both show when both hold: the triangle first, then the thermometer.
+  surface.render([{ simId: 0, entity: 1, name: 'Alex', warning, illness: 'Cold' }], null, () => {});
+  expect(marks(button)).toEqual([
+    'household-member-mark household-member-danger',
+    'household-member-mark household-member-thermometer',
+  ]);
+  expect(button.getAttribute('aria-label')).toBe('Alex is in danger and has a cold');
+
+  surface.render([{ simId: 0, entity: 1, name: 'Alex', illness: 'Flu' }], null, () => {});
+  expect(marks(button)).toEqual(['household-member-mark household-member-thermometer']);
+  expect(button.getAttribute('aria-label')).toBe('Alex has the flu');
+  expect(button.getAttribute('data-death-warning')).toBe('false');
+  expect(button.getAttribute('data-illness')).toBe('true');
+
+  // Well again: the name alone, with no tooltip left behind.
   surface.render([{ simId: 0, entity: 1, name: 'Alex' }], null, () => {});
   expect(root.items[0]).toBe(button);
-  expect(root.items[0].textContent).toBe('Alex');
-  expect(root.items[0].getAttribute('data-death-warning')).toBe('false');
+  expect(button.textContent).toBe('Alex');
+  expect(marks(button)).toEqual([]);
+  expect(button.getAttribute('aria-label')).toBeNull();
+  expect(button.getAttribute('title')).toBeNull();
   surface.render([], null, () => {});
   expect(root.items).toHaveLength(0);
+});
+
+describe('householdMembers and the illness marks', () => {
+  it('reads the illness label and names the empty needs behind a warning', () => {
+    const source = new MutableSource();
+    const warnings = new Map([[10, "Nadia's hunger and energy are empty. They will die if either stays empty."]]);
+    const labels = new Map([[2, 'Cold'], [10, 'Flu']]);
+    const withSignals: HouseholdRosterSource = Object.assign(Object.create(source), {
+      deathWarning: (entity: number) => warnings.get(entity) ?? '',
+      illnessLabelOf: (entity: number) => labels.get(entity) ?? '',
+      needsOf: (entity: number) => (entity === 10 ? new Float32Array([0, 0, 50, 50, 50, 50, 50]) : new Float32Array(7).fill(50)),
+      needNames: () => ['hunger', 'energy', 'hygiene', 'bladder', 'social', 'fun', 'comfort'],
+    });
+    expect(householdMembers(withSignals)).toEqual([
+      { simId: 0, entity: 3, name: 'Terri' },
+      { simId: 1, entity: 2, name: 'Doug', illness: 'Cold' },
+      {
+        simId: 2, entity: 10, name: 'Nadia', illness: 'Flu', emptyNeeds: ['hunger', 'energy'],
+        warning: "Nadia's hunger and energy are empty. They will die if either stays empty.",
+      },
+    ]);
+  });
+
+  it('leaves the empty needs out when the levels no longer agree with the warning', () => {
+    const source = new MutableSource();
+    const stale: HouseholdRosterSource = Object.assign(Object.create(source), {
+      deathWarning: (entity: number) => (entity === 3 ? "Terri's hunger is empty. They will die if it stays empty." : ''),
+      needsOf: () => new Float32Array(7).fill(10),
+      needNames: () => ['hunger', 'energy', 'hygiene', 'bladder', 'social', 'fun', 'comfort'],
+    });
+    expect(householdMembers(stale)[0]).toEqual({
+      simId: 0, entity: 3, name: 'Terri', warning: "Terri's hunger is empty. They will die if it stays empty.",
+    });
+  });
 });

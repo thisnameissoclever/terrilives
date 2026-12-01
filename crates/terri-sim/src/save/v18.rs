@@ -34,11 +34,23 @@ pub(crate) fn is_work_command(command: &SimCommand) -> bool {
     matches!(command, SimCommand::GoToWork { .. })
 }
 
+/// Whether `command` is the common illness setting (issue 380), which no
+/// schema up to thirty-six can record. Every writer up to schema
+/// thirty-six leaves it out of the queue it saves and out of the positions
+/// it counts, so the rest of the queue still loads in order; schema
+/// thirty-seven carries it.
+pub(crate) fn is_illness_command(command: &SimCommand) -> bool {
+    matches!(command, SimCommand::SetCommonIllness { .. })
+}
+
 /// Whether the schema-seventeen envelope leaves `command` out of its
 /// command records: a queued setting, which schema eighteen places by
-/// position, a shift command or Go to work.
+/// position, a shift command, Go to work or an illness setting.
 pub(crate) fn left_out_of_records(command: &SimCommand) -> bool {
-    is_queued_setting(command) || is_shift_command(command) || is_work_command(command)
+    is_queued_setting(command)
+        || is_shift_command(command)
+        || is_work_command(command)
+        || is_illness_command(command)
 }
 
 fn saved_setting(command: &SimCommand) -> Option<SavedQueuedSetting> {
@@ -66,7 +78,9 @@ pub(crate) fn capture(sim: &Sim) -> SaveSnapshotV18 {
         .resource::<CommandQueue>()
         .as_slice()
         .iter()
-        .filter(|command| !is_shift_command(command) && !is_work_command(command))
+        .filter(|command| {
+            !is_shift_command(command) && !is_work_command(command) && !is_illness_command(command)
+        })
         .enumerate()
         .filter_map(|(position, command)| {
             saved_setting(command).map(|setting| (position as u32, setting))

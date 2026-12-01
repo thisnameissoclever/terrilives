@@ -133,6 +133,7 @@ impl Placement {
             | SimCommand::ChangeShift { .. }
             | SimCommand::GoToWork { .. }
             | SimCommand::Admin(_)
+            | SimCommand::SetCommonIllness { .. }
             | SimCommand::SetCareerAutonomy { .. }
             | SimCommand::SetJobSearch { .. }
             | SimCommand::SetCareerChange { .. }
@@ -625,6 +626,9 @@ pub(crate) fn drain_ordinary_commands(
             }
             SimCommand::Admin(_) => {
                 unreachable!("an admin change is applied by the drain itself")
+            }
+            SimCommand::SetCommonIllness { .. } => {
+                unreachable!("a household setting is applied by the drain itself")
             }
             SimCommand::CleanDishes {
                 agent,

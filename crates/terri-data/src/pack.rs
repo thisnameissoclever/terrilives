@@ -1286,6 +1286,11 @@ pub struct Tuning {
     /// The least a remembered dislike leaves of a topic's weight, above 0
     /// and at most 1.
     pub topic_memory_min_factor: f32,
+    /// Illness slice 2 ([IL-effects] item 4), appended after the topic
+    /// memory knobs: the game minutes a well housemate takes to walk one
+    /// tile, from 1 to 16. A pack published before it walks
+    /// [`Tuning::SHIPPED_WALK_TICKS_PER_TILE`].
+    pub walk_ticks_per_tile: u32,
 }
 
 /// The most ticks any lift from liked furniture takes to fade (issue 344):
@@ -1401,6 +1406,9 @@ impl Tuning {
     pub const SHIPPED_TOPIC_MEMORY_REMEMBER_FLOOR: f32 = 0.3333;
     pub const SHIPPED_TOPIC_MEMORY_AVOIDANCE: f32 = 0.9;
     pub const SHIPPED_TOPIC_MEMORY_MIN_FACTOR: f32 = 0.1;
+    /// The walking pace every pack published before illness slice 2 had:
+    /// a quarter of a tile per minute.
+    pub const SHIPPED_WALK_TICKS_PER_TILE: u32 = 4;
 
     /// The pay of one shift of `kind` for a person paid `pay` whole dollars
     /// per shift, in cents ([WB-wages]): `pay * 100` with the night premium
@@ -1822,6 +1830,86 @@ pub struct ContentPack {
     pub topics: Vec<crate::topics::CompiledTopic>,
     pub company_mood: CompanyMoodTuning,
     pub hobby_mood: HobbyMoodTuning,
+    /// Issue 380: the daily illness roll and the illness kinds. Appended at
+    /// the pack tail; older published packs carry
+    /// [`IllnessTable::HISTORICAL`], so they never produce an illness.
+    pub illness: IllnessTable,
+}
+
+/// The longest illness course in whole game days, so a saved length fits
+/// in a byte's range ([IL-model] item 1).
+pub const MAX_ILLNESS_DAYS: u16 = 255;
+
+/// The compiled `[illness]` table ([IL-save] item 10 in
+/// `docs/specs/2026-11-28-illness.md`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct IllnessTable {
+    /// The game minute of the day at which well housemates roll.
+    pub roll_minute: u32,
+    /// In ascending `code` order, which is the order kinds are tried.
+    pub kinds: Vec<IllnessKind>,
+    /// Illness slice 2 ([IL-work] item 4): the share, from 0 to 1, of a
+    /// fully worked shift's score that a sick day adds to the weekly
+    /// review. Appended at the table's tail.
+    pub sick_day_score_share: f32,
+}
+
+impl IllnessTable {
+    /// No kinds: the table of every pack published before illness. Its
+    /// share is the owner's ruling, half, though with no kinds nobody is
+    /// ever kept home.
+    pub const HISTORICAL: Self = Self {
+        roll_minute: 0,
+        kinds: Vec::new(),
+        sick_day_score_share: 0.5,
+    };
+
+    pub fn kind(&self, code: u16) -> Option<&IllnessKind> {
+        self.kinds
+            .binary_search_by_key(&code, |kind| kind.code)
+            .ok()
+            .map(|at| &self.kinds[at])
+    }
+}
+
+/// Which household setting governs a kind ([IL-settings]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum IllnessClass {
+    Common,
+}
+
+/// One compiled illness kind. The rise and fall shares are whole
+/// thousandths, so a course's phases are exact whole minutes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct IllnessKind {
+    pub code: u16,
+    pub label: String,
+    pub mood_label: String,
+    pub class: IllnessClass,
+    pub min_days: u16,
+    pub max_days: u16,
+    pub rise_permille: u16,
+    pub fall_permille: u16,
+    pub daily_chance: f32,
+    pub shift_multiplier: f32,
+    pub mood_penalty: f32,
+    pub concern_strength: f32,
+    pub concern_build_days: u16,
+    pub satisfaction_loss_per_day: f32,
+    /// Illness slice 2 ([IL-effects]): each need's decay multiplier at
+    /// peak severity, by need index, 1 for a need the kind does not name.
+    pub need_decay: [f32; NEED_COUNT],
+    /// The sleep length multiplier at peak severity.
+    pub sleep_length: f32,
+    /// Game minutes added to each tile walked at peak severity.
+    pub extra_walk_ticks: u32,
+    /// Appeal multipliers at peak severity by activity tag, sorted by tag.
+    pub activity_multipliers: Vec<(String, f32)>,
+    /// The severity at which a worker stays home at the start of a shift.
+    pub stay_home_severity: f32,
+    /// Whether the admin panel's Give the flu button starts this kind;
+    /// exactly one compiled kind carries it.
+    pub admin_give: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -2567,6 +2655,7 @@ mod tests {
             topic_memory_remember_floor: 0.375,
             topic_memory_avoidance: 0.875,
             topic_memory_min_factor: 0.125,
+            walk_ticks_per_tile: 5,
             days_per_season: 5,
             first_season: 2,
             season_yard_looks: [
@@ -2588,6 +2677,7 @@ mod tests {
             topics: Vec::new(),
             company_mood: CompanyMoodTuning::HISTORICAL,
             hobby_mood: HobbyMoodTuning::HISTORICAL,
+            illness: IllnessTable::HISTORICAL,
             circadian: None,
             sleep_tag: String::new(),
             decay_per_tick: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7],
@@ -3441,8 +3531,9 @@ mod tests {
     /// ([WL-tuning]), the four bytes of the presence fade (issue 344), the
     /// three bytes of the Career tab knobs (issues 311 and 317,
     /// [CT-tuning]), the six bytes of the admin panel knobs (issue 312,
-    /// [AP-tuning]) and the thirteen bytes of the topic memory knobs (issue
-    /// 359); every established field stays put.
+    /// [AP-tuning]), the thirteen bytes of the topic memory knobs (issue
+    /// 359) and the one-byte varint of the walking pace (illness slice 2);
+    /// every established field stays put.
     #[test]
     fn the_appended_tuning_knobs_keep_their_slots() {
         let before = postcard::to_allocvec(&a_tuning()).expect("tuning must serialise");
@@ -3456,13 +3547,24 @@ mod tests {
                 .filter_map(|(index, (left, right))| (left != right).then_some(index))
                 .collect()
         };
-        // Issue 359: the four topic memory knobs are the last thirteen
-        // bytes: the fade days as a one-byte varint (43), then the remember
-        // floor, the avoidance and the least factor as floats (0.375, 0.875
-        // and 0.125). Changing each moves only its own bytes.
-        let memory = before.len() - 13;
+        // Illness slice 2: the walking pace is the last byte, a one-byte
+        // varint (5). Changing it moves only that byte.
+        let walk = before.len() - 1;
+        assert_eq!(before[walk..], [5]);
         assert_eq!(
-            before[memory..],
+            changed(Tuning {
+                walk_ticks_per_tile: 6,
+                ..a_tuning()
+            }),
+            vec![walk]
+        );
+        // Issue 359: the four topic memory knobs are the thirteen bytes
+        // before it: the fade days as a one-byte varint (43), then the
+        // remember floor, the avoidance and the least factor as floats
+        // (0.375, 0.875 and 0.125). Changing each moves only its own bytes.
+        let memory = walk - 13;
+        assert_eq!(
+            before[memory..walk],
             [
                 &[43u8][..],
                 &0.375f32.to_le_bytes()[..],

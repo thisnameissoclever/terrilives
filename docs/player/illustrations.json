@@ -13,13 +13,13 @@
     },
     "sim-needs": {
       "title": "Needs and overview",
-      "desktop": "images/guide/sim-needs-desktop.png",
-      "mobile": "images/guide/sim-needs-mobile.png"
+      "desktop": "images/guide/illness-overview-desktop.png",
+      "mobile": "images/guide/illness-overview-mobile.png"
     },
     "sim-personality": {
       "title": "Personality",
-      "desktop": "images/guide/sim-personality-desktop.png",
-      "mobile": "images/guide/sim-personality-mobile.png"
+      "desktop": "images/guide/illness-personality-desktop.png",
+      "mobile": "images/guide/illness-personality-mobile.png"
     },
     "sim-queue": {
       "title": "Queue",
@@ -138,8 +138,8 @@
     },
     "options": {
       "title": "Options",
-      "desktop": "images/debug-report-options-desktop.png",
-      "mobile": "images/debug-report-options-mobile.png"
+      "desktop": "images/guide/illness-options-desktop.png",
+      "mobile": "images/guide/illness-options-mobile.png"
     },
     "load-confirm": {
       "title": "Load game confirmation",
@@ -229,8 +229,8 @@
     },
     "household": {
       "title": "Household dock",
-      "desktop": "images/guide/household-desktop.png",
-      "mobile": "images/guide/household-mobile.png"
+      "desktop": "images/guide/illness-household-desktop.png",
+      "mobile": "images/guide/illness-household-mobile.png"
     },
     "startup-report-sharing": {
       "title": "Sending a startup report",
@@ -268,9 +268,9 @@
       "mobile": "images/ui-admin-household-mobile.png"
     },
     "dock-no-selection": {
-      "title": "Expanded dock with nobody selected",
-      "desktop": "images/guide/dock-no-selection-desktop.png",
-      "mobile": "images/guide/dock-no-selection-mobile.png"
+      "title": "Dock with nobody selected",
+      "desktop": "images/guide/illness-no-selection-desktop.png",
+      "mobile": "images/guide/illness-no-selection-mobile.png"
     },
     "floor-retry": {
       "title": "Floor material failure and Retry",
@@ -291,6 +291,31 @@
       "title": "Save from any Edit housemate tab",
       "desktop": "images/guide/edit-housemate-save-desktop.png",
       "mobile": "images/guide/edit-housemate-save-mobile.png"
+    },
+    "household-warnings": {
+      "title": "Death warning box",
+      "desktop": "images/guide/illness-household-warnings-desktop.png",
+      "mobile": "images/guide/illness-household-warnings-mobile.png"
+    },
+    "log-illness": {
+      "title": "Illness in the Log",
+      "desktop": "images/guide/illness-log-desktop.png",
+      "mobile": "images/guide/illness-log-mobile.png"
+    },
+    "sick-day-career": {
+      "title": "Career tab on a sick day",
+      "desktop": "images/guide/sick-day-career-desktop.png",
+      "mobile": "images/guide/sick-day-career-mobile.png"
+    },
+    "sick-day-log": {
+      "title": "Log line for a sick day",
+      "desktop": "images/guide/sick-day-log-desktop.png",
+      "mobile": "images/guide/sick-day-log-mobile.png"
+    },
+    "sick-day-dock": {
+      "title": "Dock status on a sick day",
+      "desktop": "images/guide/sick-day-dock-desktop.png",
+      "mobile": "images/guide/sick-day-dock-mobile.png"
     }
   },
   "crops": [
@@ -1384,8 +1409,8 @@
         "height": 820
       },
       "method": "Pillow crop of the source image at 1:1 size; no scaling or color change",
-      "sourceSha256": "2a97081159d0edf6ca19f82c8e301d069d3c1b703ebc69908e78a2a996d80608",
-      "outputSha256": "8622da265a0710c07dc5e7879ff6864cfdeb5034da58bfd8d0002a315846ca67"
+      "sourceSha256": "64ee6c69b1e891d9cd75796a9429a1e948aad6a8ff08bc9d365438bd3fdbee0f",
+      "outputSha256": "a99fbad9abb2b38077fd533df52f4c3aacd652c6c5e13ac5b6f1ea0508bb05d6"
     },
     {
       "output": "images/guide/admin-relationships-desktop.png",

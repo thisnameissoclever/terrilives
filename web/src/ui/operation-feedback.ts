@@ -97,6 +97,8 @@ export class SceneFeedback {
     if(feedback.state==='pending')this.pendingIndicator.start(feedback.expectedSlow ?? true);
     this.placementDirty=true;this.fits=true;this.syncBox();
   }
+  /** Whether this owner's record is still the one on the surface; another owner replaces it without telling the first. */
+  shows(owner:string,feedback:OperationFeedback):boolean { return this.owner===owner&&this.current===feedback; }
   clear(owner:string):void {
     if(this.owner!==owner)return;
     this.pendingIndicator.stop();
