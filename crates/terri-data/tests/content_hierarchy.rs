@@ -423,6 +423,12 @@ fn compile_objects_with(
     if without_usage {
         tuning.bills.uses.clear();
         tuning.bills.daily.clear();
+        // Objects this old predate the exercise bike and the pool, so no
+        // action carries the tags illness puts housemates off (illness
+        // slice 2), and compilation would refuse them as misspelled.
+        for kind in &mut tuning.illness.kinds {
+            kind.activity_multipliers.clear();
+        }
         for step in chains.chain.iter_mut().flat_map(|chain| &mut chain.step) {
             step.bill_uses.clear();
         }

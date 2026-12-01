@@ -12,7 +12,7 @@ The paths below use the actual button and panel names. Desktop uses clicks and r
 
 Desktop: choose a name under Household in the bottom dock. Phone: use the Household name buttons along the bottom; expand the dock with the up-chevron if needed. Selecting a person changes the name, current activity, mood, satisfaction and all Sim details to that person's information.
 
-Edit sits beside the selected name and opens that person's character draft. It is hidden without a selected person. Critical needs appear after the current activity and remain visible when the dock is collapsed. When the selected person is ill, Ill: cold or Ill: flu appears between the activity and the critical needs.
+Edit sits beside the selected name and opens that person's character draft. It is hidden without a selected person. Critical needs appear after the current activity and remain visible when the dock is collapsed. When the selected person is ill, Ill: cold or Ill: flu appears between the activity and the critical needs. While their open shift is a [sick day](the-world/#sick-days), Sick day appears after the Ill tag, or on its own once they have recovered, and it goes when the person works their first minute of the shift or when the shift ends, whichever comes first.
 
 Household buttons show only names, plus marks that help you spot someone who needs attention. A thermometer after a name means that person is ill. Hovering over the name reads, for example, Bill has a cold, and selecting the person adds Ill: cold to the status line under their name. A red outline and a warning triangle mean that person will die if a need stays empty. A person who is ill and in danger shows both marks, and hovering reads, for example, Bill is in danger and has a cold. The marks are not buttons of their own: choose the name to select the person.
 
@@ -21,6 +21,8 @@ Click or tap empty floor to clear the selection. Hollow mood, life-satisfaction 
 If the activity beside the selected name is clipped, hover over it, focus it with the keyboard, or click or tap it to read the full text. Escape or a press outside closes the popup. Reading it does not issue an order.
 
 :::illustration household
+
+:::illustration sick-day-dock
 
 :::illustration dock-no-selection
 
@@ -56,9 +58,13 @@ Choose Log at the top right to see what the household has done recently. Each li
 
 The filter buttons choose what the Log shows. Actions, Social and Career are on at first. Actions shows finished activities, chats and fights. Social shows chats, fights, activities shared with company, annoyances, deaths, colds and flu starting and ending, and how people felt about each other's chores and meals, so a missed chore that someone resents shows with the filters that start on. Chores adds the week's duties and the result of every chore, including chores done for someone else. Skills adds skill levels, and Career adds hiring, quitting and weekly reviews. **Details + mood** adds numbers to activity entries and shows meaningful mood rises and falls. A mood entry gives the person, how many mood points changed, their resulting mood, and the main reason. A continuous change, such as a nearby companion walking away, can update one entry as it happens. **Timestamps** puts the day and time first, such as D2, T08:15. Your filter choices last until the page reloads.
 
+A worker kept home from a shift gets one line, written in the minute the shift starts and shown under the Career filter, such as Tim: Took a sick day with the flu. If the game cannot name the illness, the line reads Tim: Took a sick day.
+
 :::illustration log
 
 :::illustration log-illness
+
+:::illustration sick-day-log
 
 The Log shows the whole household. To follow one person, select them in the [Household](#household) row, then tick Only with their name, such as Only Tim, at the end of the filter row. The Log then shows only the lines that involve that person, either as the one who acted or as someone named in a shown part of the line. The checkbox follows the selected person and stays ticked until you untick it. With nobody selected, it is hidden and the Log shows everyone.
 
@@ -136,9 +142,13 @@ The facts grid lists Shift, Pay, Pay range at this level, This week, Last review
 
 The Go to work box tells you when the selected person's next shift starts or started, and its button sends them to work now. The button is available from {{number:tuning.go_to_work_window_ticks}} game minutes before the shift starts until the shift ends. The person stops what they are doing and leaves, even with low needs, and a sleeper gets up. A housemate who is reading puts their book down where they stand instead of carrying it back first. Anything queued for them is cancelled.
 
-Arriving early is on time. The time before the shift starts is not paid, and it counts as no missed work. Arriving after the shift has started counts the minutes between the start and arrival as missed work.
+Arriving early is on time. The time before the shift starts is not paid, and it counts as no missed work. Arriving after the shift has started counts the minutes between the start and arrival as missed work. The same is true for a housemate who stayed home [sick](the-world/#sick-days) when the shift began: the button still sends them, and what they miss is counted from the start of the shift.
 
-The button is unavailable, with a note saying why, when the shift is further away than that, when the person is already at work, on the way to work or on the way home, and when they have no shift in the next seven days. If the person has no way out of the house to work, the command is refused with a message. See [work and pay](the-world/#careers).
+The button is unavailable when the shift is further away than that, when the person is already at work, on the way to work or on the way home, and when they have no shift in the next seven days. The box beside the button says why, in its first line or its note. If the person has no way out of the house to work, the command is refused with the message They cannot find a way out to work. See [work and pay](the-world/#careers).
+
+:::illustration sick-day-career
+
+While the person's open shift is a [sick day](the-world/#sick-days), the headline turns amber and reads, for example, Sick day until 14:00, with the flu: no pay and about 17 off the shift's score. Once the illness that kept them home has ended, whether they are now well or have caught a different one, the headline says they were too ill with the flu when the shift started instead. Under the headline, a Go to work line says when they would arrive if sent now and what that would pay and cost, for example arrives about 09:26, about $103 pay and about 14 off the shift's score for arriving late. These figures come from the game's estimate, and they leave out anything that might change on the way, such as a new order or a need running out. If they could not arrive before the shift ends, the box says so and the button is unavailable, with that sentence as its reason. Once the sick day has settled, a separate line below the box reads, for example, Last shift: sick day with the flu, with the base performance and how much the weekly review takes off. Sending the person turns the headline into an On the way to work line, and the shift stays a sick day if they would arrive after it ends.
 
 ### Score inputs {#score-inputs}
 
@@ -281,7 +291,7 @@ The game pauses while the panel is open. The panel says so, and says which speed
 
 The panel has three tabs. Housemate and Relationships act on the housemate named in the picker under the tabs; the picker starts on your selected person. Household acts on the whole household.
 
-- **Housemate** sets needs, life satisfaction, likes and dislikes, skills and traits, and the job, shift, pay, job satisfaction and good or poor weeks in a row, and turns Job search on or off. It clears repetition and ends timed moodlets such as Promoted or Had a fight. Mood is shown but cannot be set, because it follows from everything else. Changing a need leaves the mood it has already built up as it is; the new level adds to or takes from Mood from needs from then on.
+- **Housemate** sets needs, life satisfaction, likes and dislikes, skills and traits, and the job, shift, pay, job satisfaction and good or poor weeks in a row, and turns Job search on or off. It clears repetition and ends timed moodlets such as Promoted or Had a fight. Mood is shown but cannot be set, because it follows from everything else. Give the flu, beside the Fill button in the Needs section, starts a flu for the chosen housemate at the beginning of its course. A housemate who already has an illness has that illness end first. The button is unavailable while Sims can catch colds and flu is off in [Options](#options), and a note beside it says Illness is off in Options. Changing a need leaves the mood it has already built up as it is; the new level adds to or takes from Mood from needs from then on.
 - **Relationships** sets how the chosen person feels about each other housemate, sets one or all of those feelings to 0, or has them start a fight. The fight begins when the game resumes.
 - **Household** sets Funds, edits, pays, adds or deletes bills, removes late fees and marks bills paid, and skips ahead.
 
@@ -385,7 +395,9 @@ Review shows the assembled draft. Expand a section to inspect its settings or ch
 
 ## Work-conflict confirmation {#work-confirmation}
 
-Give a new order that conflicts with a person's work due or underway. A paused dialog names every affected person, remaining shift time, and pay/performance consequences. Proceed sends the instruction; Cancel sends nothing and preserves the queues and attendance. It can cover both participants in a conversation.
+Give a new order that conflicts with a person's work due or underway. A paused dialog names every affected person, the remaining shift time, and pay/performance consequences. The sick-day form below leaves out the remaining shift time. Proceed sends the instruction; Cancel sends nothing and preserves the queues and attendance. It can cover both participants in a conversation.
+
+For a person whose open shift is a [sick day](the-world/#sick-days), the dialog also says what Proceed costs. This form appears only when Go to work has already sent the sick worker, because a new order for a worker kept home does not open the dialog. It names the illness and says the shift stays a sick day, with no pay and about a number of points off the shift's score. Cancel says that the person keeps going to work and when they would arrive, with the pay and score cost of arriving late. If the illness that kept them home has ended, Proceed says they were too ill with that illness when the shift started instead.
 
 Older accepted orders can already delay work without another prompt. Your order retains priority even through critical needs. See [orders and attendance](home-and-controls/#orders).
 

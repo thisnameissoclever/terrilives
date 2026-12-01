@@ -1,4 +1,12 @@
 //! Scheduled shifts and actual attendance for player-directed work interruptions.
+pub mod go_estimate;
+#[cfg(test)]
+mod sick_day_tests;
+pub mod sick_days;
+
+pub use go_estimate::GoToWorkEstimate;
+pub use sick_days::{SickDayDiagnostics, SickDayView, SickDays};
+
 use crate::{careers::Careers, Content};
 use bevy_ecs::prelude::*;
 use std::collections::BTreeMap;
@@ -19,6 +27,17 @@ pub struct Attendance {
     /// Manual work trips own the registration until recall or settlement.
     manual_trips: BTreeMap<SimId, u64>,
     open_base_pay: BTreeMap<SimId, (u64, Option<u32>)>,
+}
+
+#[cfg(test)]
+impl Attendance {
+    /// Binds a Go to work trip to the shift starting at `start` for `sim`,
+    /// as `depart_manually` does before it departs: the state of a worker
+    /// sent to work who has not left yet, such as one waiting to climb out
+    /// of the pool.
+    pub(crate) fn bind_manual_trip(&mut self, sim: SimId, start: u64) {
+        self.manual_trips.insert(sim, start);
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -93,6 +112,13 @@ pub fn work_conflicts(world: &World, agents: &[u32]) -> WorkPreflight {
             .get::<crate::world_geometry::WaitingToReturn>(actor)
             .is_some();
         let pending = manual_work_trip(world, actor);
+        // Illness slice 2: a worker home sick has no work an order would
+        // interrupt. The marker keeps the token apart from an unmarked
+        // shift's, which is unchanged.
+        if sick_days::home_sick(world, actor) {
+            hash.write_bytes(b"home-sick-v1");
+            continue;
+        }
         let away = needs_recall(world, actor) || pending;
         if saved.is_none() && !due_now && !away {
             continue;
@@ -319,13 +345,18 @@ pub(crate) fn account_and_settle(world: &mut World) {
             attendance.replaced.remove(&sim);
             attendance.manual_trips.remove(&sim);
             attendance.open_base_pay.remove(&sim);
+            // A person no longer in the world keeps no sick-day mark, so a
+            // save taken now passes the schema 38 checks.
+            if let Some(mut days) = world.get_resource_mut::<SickDays>() {
+                days.forget(sim);
+            }
             continue;
         };
         let working = world.get::<AtWork>(actor).is_some()
             && world
                 .get::<crate::world_geometry::WaitingToReturn>(actor)
                 .is_none();
-        let expired = {
+        let (expired, worked) = {
             let mut attendance = world.resource_mut::<Attendance>();
             let Attendance {
                 shifts, replaced, ..
@@ -345,8 +376,13 @@ pub(crate) fn account_and_settle(world: &mut World) {
                 shift.worked_ticks += until.saturating_sub(shift.accounted_tick);
             }
             shift.accounted_tick = until;
-            now >= shift.end_tick
+            (now >= shift.end_tick, shift.worked_ticks > 0)
         };
+        // Illness slice 2: a worked minute ends a sick day; the shift is
+        // an ordinary late one from then on.
+        if worked {
+            sick_days::clear(world, sim);
+        }
         if expired {
             settle(world, actor, sim, Scoring::Week);
         }
@@ -408,6 +444,7 @@ pub(crate) fn remove_registration(world: &mut World, sim: SimId, start: u64) {
     if let Some(previous) = attendance.replaced.remove(&sim) {
         attendance.shifts.insert(sim, previous);
     }
+    sick_days::clear(world, sim);
 }
 fn settle(world: &mut World, actor: Entity, sim: SimId, scoring: Scoring) {
     end_manual_work_trip(world, actor);
@@ -423,6 +460,13 @@ fn settle(world: &mut World, actor: Entity, sim: SimId, scoring: Scoring) {
         shift.settled = true;
         shift.clone()
     };
+    // Illness slice 2 ([IL-work] item 3): a shift kept home sick with no
+    // minute worked is a sick day. Every settlement clears the mark.
+    let sick_kind = world
+        .get_resource::<SickDays>()
+        .and_then(|days| days.kept_home_kind(sim, shift.start_tick))
+        .filter(|_| shift.worked_ticks == 0);
+    sick_days::clear(world, sim);
     let pack = world.resource::<Content>().0;
     let job = &pack.careers[shift.career as usize];
     let source = crate::careers::ShiftSource {
@@ -474,7 +518,22 @@ fn settle(world: &mut World, actor: Entity, sim: SimId, scoring: Scoring) {
         score,
         pay_cents: pay,
     };
-    let reason = format!("Scheduled {:.1} min; worked {:.1} min; missed {:.1} min; base {:.2}; attendance deduction {:.2}; score {:.2}; pay {} cents", outcome.scheduled_minutes,outcome.worked_minutes,outcome.missed_minutes,outcome.base_score,outcome.deduction,outcome.score,outcome.pay_cents);
+    let mut reason = format!("Scheduled {:.1} min; worked {:.1} min; missed {:.1} min; base {:.2}; attendance deduction {:.2}; score {:.2}; pay {} cents", outcome.scheduled_minutes,outcome.worked_minutes,outcome.missed_minutes,outcome.base_score,outcome.deduction,outcome.score,outcome.pay_cents);
+    // [Sick-day arithmetic]: the outcome is a missed shift's, and a sick day
+    // scored into the week counts the share of the full score. A forfeited
+    // shift records no sick day.
+    let counted = sick_kind.filter(|_| scoring == Scoring::Week).map(|kind| {
+        (
+            sick_days::sick_score(base, pack.illness.sick_day_score_share),
+            kind,
+        )
+    });
+    if let Some((counted, kind)) = counted {
+        reason.push_str(&format!("; sick day, counted score {counted:.2}"));
+        if let Some(mut days) = world.get_resource_mut::<SickDays>() {
+            days.record_settled(sim, shift.start_tick, counted, kind);
+        }
+    }
     world.resource_mut::<Attendance>().outcomes.push(outcome);
     // A shift with time worked was a trip to work ([WB-bills]); settlement
     // happens once per scheduled shift, so a worker sent home and back
@@ -489,7 +548,7 @@ fn settle(world: &mut World, actor: Entity, sim: SimId, scoring: Scoring) {
         source,
         pay,
         ratio,
-        (scoring == Scoring::Week).then_some((score, read)),
+        (scoring == Scoring::Week).then_some((counted.map_or(score, |(counted, _)| counted), read)),
         crate::careers::week_of(shift.start_tick, pack.tuning.day_ticks),
     );
     world
@@ -538,6 +597,17 @@ pub(crate) fn start_tick(world: &mut World) {
             .shifts
             .get(&sim)
             .is_some_and(|s| !s.settled && s.career == career && s.end_tick > now);
+        // Illness slice 2 ([IL-work] items 1 and 2): in the start minute a
+        // worker at home and ill enough is kept home for the shift. On that
+        // minute and every later one, a worker kept home and not sent since
+        // skips the withdrawal and the departure below, so a waiting fight
+        // and a book in hand stay.
+        if active {
+            sick_days::decide_at_start(world, actor, sim, now);
+            if sick_days::home_sick(world, actor) {
+                continue;
+            }
+        }
         if active && world.get::<AtWork>(actor).is_none() && world.get::<Commuting>(actor).is_none()
         {
             // A waiting game-made fight never delays the shift; a player's
@@ -2055,6 +2125,9 @@ pub(crate) fn forget(world: &mut World, sim: SimId) {
         a.open_base_pay.remove(&sim);
         a.outcomes.retain(|s| s.sim != sim.0);
     }
+    if let Some(mut days) = world.get_resource_mut::<SickDays>() {
+        days.forget(sim);
+    }
 }
 
 /// Preserve the remaining entitlement of old saves whose office countdown began on arrival.
@@ -2291,10 +2364,10 @@ mod editable_return_tests {
                 .iter(sim.world())
                 .any(|c| *c == Commuting::Inbound)
             {
-                let saved = sim.save_snapshot_v37();
+                let saved = sim.save_snapshot_v38();
                 let hash = sim.world_hash();
-                sim.load_snapshot_v37(saved.clone()).unwrap();
-                assert_eq!(sim.save_snapshot_v37(), saved);
+                sim.load_snapshot_v38(saved.clone()).unwrap();
+                assert_eq!(sim.save_snapshot_v38(), saved);
                 assert_eq!(sim.world_hash(), hash);
                 return;
             }

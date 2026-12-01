@@ -149,7 +149,8 @@ import { OrderHistoryPanel } from './ui/order-history.js';
 import { failureBubbleAnchor, OrderFailureBubbles } from './ui/order-failure-bubbles.js';
 import { BubbleControls } from './ui/bubble-controls.js';
 import { AnnotationSpread } from './render/annotation-spread.js';
-import { WorkOrderConfirmation, formatWorkConflict } from './ui/work-order-confirmation.js';
+import { WorkOrderConfirmation, showWorkConflictDialog } from './ui/work-order-confirmation.js';
+import { sickDayLinesFor } from './ui/sick-day-orders.js';
 import { observeHudScrollbar } from './ui/hud-scrollbar.js';
 import { GameHud } from './ui/game-hud.js';
 import { OptionsMenu, attachOptionsMenu, type OptionsDocument } from './ui/options-menu.js';
@@ -744,12 +745,14 @@ async function main(): Promise<void> {
   const bubbleControls = new BubbleControls(document);
   const annotationSpread = new AnnotationSpread();
   let workReturnFocus: HTMLElement | null = null;
-  const workConfirmation = new WorkOrderConfirmation(sim, overlayPause, {
+  const workConfirmation = new WorkOrderConfirmation({
+    workConflictsOf: participants => sim.workConflictsOf(participants),
+    // A worker on a sick day sees their own Cancel and Proceed lines, with the order named.
+    sickDayLines: (entity, label) => sickDayLinesFor(sim, entity, label),
+  }, overlayPause, {
     show(conflict) {
       workReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      workMessage.textContent = formatWorkConflict(conflict);
-      workDialog.showModal();
-      workDialog.querySelector<HTMLElement>('h2')?.focus();
+      showWorkConflictDialog(document, { dialog: workDialog, message: workMessage }, conflict);
     },
     close() { workDialog.close(); },
     rejected() {
@@ -763,7 +766,7 @@ async function main(): Promise<void> {
       target.focus();
     },
   });
-  sim.setOrderGate((participants, submit) => workConfirmation.request(participants, submit));
+  sim.setOrderGate((participants, submit, label) => workConfirmation.request(participants, submit, label));
   workProceed.addEventListener('click', () => workConfirmation.proceed());
   workDialog.querySelector('#work-order-cancel')!.addEventListener('click', () => workConfirmation.cancel());
   workDialog.addEventListener('cancel', event => { event.preventDefault(); workConfirmation.cancel(); });
@@ -1066,13 +1069,14 @@ async function main(): Promise<void> {
   const dockAlert = document.getElementById('dock-alert');
   const dockAnnouncement = document.getElementById('dock-alert-announcement');
   const dockIllness = document.getElementById('dock-illness');
+  const dockSickDay = document.getElementById('dock-sick-day');
   const dockDanger = document.getElementById('dock-danger');
   const dockCritical = document.getElementById('dock-critical');
-  if (!dockActivity || !dockIllness || !dockDanger || !dockCritical || !dockTraitsEmpty || !queueEmpty || !dockAlert || !dockAnnouncement) throw new Error('missing compact Sim summary');
+  if (!dockActivity || !dockIllness || !dockSickDay || !dockDanger || !dockCritical || !dockTraitsEmpty || !queueEmpty || !dockAlert || !dockAnnouncement) throw new Error('missing compact Sim summary');
   // The warning box, the illness and danger statuses and the critical status
   // share one owner, because the need the box names is left out of "Critical".
   const dockStatus = new DockStatus(document, {
-    alert: dockAlert, announcement: dockAnnouncement, illness: dockIllness, danger: dockDanger, critical: dockCritical, roster: householdRosterRoot,
+    alert: dockAlert, announcement: dockAnnouncement, illness: dockIllness, sickDay: dockSickDay, danger: dockDanger, critical: dockCritical, roster: householdRosterRoot,
   });
   const needMeters = Array.from(needsContent.querySelectorAll<HTMLElement>('[role="meter"]'));
   const syncDockSummary = () => {

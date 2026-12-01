@@ -103,6 +103,19 @@ fn illness_label_of_is_empty_when_well() {
     assert_eq!(ill.illness_label_of(index), "Flu");
 }
 
+/// The label of a kind by its code, for the sick-day lines that name an
+/// illness after it has ended: the shipped cold and flu, and empty for a
+/// code no kind has, including one too large for a kind code.
+#[test]
+fn illness_kind_label_reads_the_content_label_by_code() {
+    let handle = SimHandle::from_lot();
+    assert_eq!(handle.illness_kind_label(1), "Cold");
+    assert_eq!(handle.illness_kind_label(FLU), "Flu");
+    assert_eq!(handle.illness_kind_label(0), "");
+    assert_eq!(handle.illness_kind_label(99), "");
+    assert_eq!(handle.illness_kind_label(u32::from(u16::MAX) + 1 + FLU), "");
+}
+
 /// True means the command was queued; nothing changes until the drain.
 #[test]
 fn set_common_illness_enabled_is_queue_acceptance_only() {
@@ -121,11 +134,22 @@ fn set_common_illness_enabled_is_queue_acceptance_only() {
 }
 
 /// The cross-target golden for illness ([L13]): the shipped household with
-/// a seven-day flu started through the admin panel at tick 0, then 28 game
-/// days, in which the origin roll also starts at least one illness.
-/// `web/tests/illness-wasm.test.ts` runs the same scenario through the
-/// release wasm and holds the same constant.
-const ILLNESS_REPLAY_GOLDEN: u64 = 3_325_737_841_328_781_816;
+/// a seven-day flu started on its second housemate through the admin panel
+/// at tick 0, then 28 game days, in which the origin roll also starts at
+/// least one illness. `web/tests/illness-wasm.test.ts` runs the same
+/// scenario through the release wasm and holds the same constant.
+///
+/// Why the second housemate: the roll draws from the world digest, so any
+/// change to behaviour reshuffles it. After illness slice 2 the flu on the
+/// first housemate rolled nothing until day 73. A deterministic search over
+/// the housemate, the flu's length and a lead of whole days before the start
+/// found that the same seven-day flu on the second housemate rolls a cold for
+/// the third six days and 23 hours in, early enough for the window to hold
+/// the rolled cold's whole course.
+/// When a later change loses the onset again, repeat that search: replay each
+/// variant from a fresh shipped household, stop at the first onset or day 28,
+/// and prefer the variant closest to this one with an onset by about day 21.
+const ILLNESS_REPLAY_GOLDEN: u64 = 18_127_531_274_138_109_244;
 
 #[test]
 fn shipped_household_illness_replay_matches_its_golden_vector() {
@@ -133,7 +157,7 @@ fn shipped_household_illness_replay_matches_its_golden_vector() {
     let (people, _) = housemates_and_furniture(&handle);
     assert_eq!(handle.admin_begin(), 0);
     let start = AdminEdit::StartIllness {
-        sim: handle.sim_id_of(people[0]),
+        sim: handle.sim_id_of(people[1]),
         kind: FLU,
         length_days: 7,
         elapsed_minutes: 0,
@@ -150,4 +174,20 @@ fn shipped_household_illness_replay_matches_its_golden_vector() {
     let onsets = handle.sim.illness_diagnostics().onsets;
     assert!(onsets >= 1, "the replay also rolls an illness");
     assert_eq!(handle.world_hash(), ILLNESS_REPLAY_GOLDEN);
+}
+
+/// Give the flu (illness slice 2): the shipped flu with a length inside its
+/// course for a housemate, the same twice in one minute, and empty for
+/// furniture and for no one.
+#[test]
+fn flu_start_of_reads_the_flu_and_a_length_for_a_housemate() {
+    let handle = SimHandle::from_lot();
+    let (people, furniture) = housemates_and_furniture(&handle);
+    let read = handle.flu_start_of(people[0]);
+    assert_eq!(read.len(), 2, "{read:?}");
+    assert_eq!(read[0], FLU);
+    assert!((7..=14).contains(&read[1]), "{read:?}");
+    assert_eq!(handle.flu_start_of(people[0]), read);
+    assert!(handle.flu_start_of(furniture).is_empty());
+    assert!(handle.flu_start_of(u32::MAX).is_empty());
 }

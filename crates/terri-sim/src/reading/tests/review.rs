@@ -547,6 +547,7 @@ fn fix1_native_reference_facts_and_capped_plan_score_use_distinct_units() {
             plan.route_steps as f32,
             instinct,
             &pack.tuning,
+            4,
         )
     })
     .sum::<f32>()

@@ -421,6 +421,35 @@ describe('grouping and numbers', () => {
   });
 });
 
+// Illness slice 2: a worker stays home from a shift, under Career, once at the shift's start.
+describe('sick day lines', () => {
+  const sickDay = (seq: number, actor: number, label: number) =>
+    record({ seq, tick: 100 + seq, kind: KIND.sickDay, triggers: R, actor, label, values: [label === L.Cold ? 1 : 2] });
+
+  it('says who took a sick day and with what, with the article of the kind', () => {
+    const store = storeOf(sickDay(1, TIM, L.Flu), sickDay(2, CASEY, L.Cold));
+    expect(lines(store, R)).toEqual(['Tim: Took a sick day with the flu', 'Casey: Took a sick day with a cold']);
+  });
+
+  it('drops the clause for a kind the label table does not hold, or no label at all', () => {
+    const unheld = sickDay(1, TIM, 999);
+    const none = record({ seq: 2, tick: 102, kind: KIND.sickDay, triggers: R, actor: BILL, label: 0xffff_ffff });
+    expect(lines(storeOf(unheld, none), R)).toEqual(['Tim: Took a sick day', 'Bill: Took a sick day']);
+  });
+
+  it('shows under Career with the default filters, and under no other single filter', () => {
+    const store = storeOf(sickDay(1, TIM, L.Flu));
+    expect(lines(store, DEFAULT_FILTERS)).toEqual(['Tim: Took a sick day with the flu']);
+    expect(lines(store, A | C | S | K)).toEqual([]);
+  });
+
+  it('narrows to the selected housemate and takes a timestamp', () => {
+    const store = storeOf(sickDay(1, TIM, L.Flu), sickDay(2, CASEY, L.Cold));
+    expect(lines(store, R, CASEY)).toEqual(['Casey: Took a sick day with a cold']);
+    expect(lines(store, R | T, TIM)).toEqual(['D1, T01:41 Tim: Took a sick day with the flu']);
+  });
+});
+
 // Issue 380: an illness begins and ends under Social, as a death does.
 describe('illness lines', () => {
   const began = (seq: number, actor: number, label: number) =>

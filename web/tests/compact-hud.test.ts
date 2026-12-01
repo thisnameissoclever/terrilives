@@ -275,9 +275,9 @@ it('keeps household death warnings in a box of their own above the dock, outside
   expect(html).toContain('<p id="dock-alert-announcement" role="status" aria-live="polite"></p>');
 });
 
-it('keeps the current activity on the dock, then the illness, danger and critical statuses', () => {
+it('keeps the current activity on the dock, then the illness, sick day, danger and critical statuses', () => {
   const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
-  expect(html).toContain('<button id="dock-activity" type="button"></button><span id="dock-illness" hidden></span><span id="dock-danger" hidden></span><span id="dock-critical"></span>');
+  expect(html).toContain('<button id="dock-activity" type="button"></button><span id="dock-illness" hidden></span><span id="dock-sick-day" hidden></span><span id="dock-danger" hidden></span><span id="dock-critical"></span>');
   expect(main).toContain("const activity = activityValue.textContent ?? '';");
   expect(main).toContain('dockStatus.setCritical(critical)');
   expect(main).toContain('dockActivity.textContent = activity');

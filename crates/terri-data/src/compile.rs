@@ -742,6 +742,7 @@ pub fn compile(
     // One tag universe for every definition that keys on an activity, so a
     // trait and a skill cannot disagree about what exists.
     let known_tags = activity_tags(&compiled, &social, &chains);
+    check_illness_activity_tags(&illness, &known_tags)?;
     let traits = compile_traits(traits, &known_tags, affinity)?;
     // [SK-content]: skills key on the same tags as traits, and nothing
     // resolves against them at compile time.
@@ -3456,14 +3457,16 @@ const BILL_LABEL_MAX_CHARS: usize = 32;
 /// Validates and compiles the `[illness]` table ([IL-save] item 10 in
 /// `docs/specs/2026-11-28-illness.md`). Each course's rise and fall are at
 /// least one minute and fit inside its shortest length, so severity never
-/// divides by zero and the two phases never overlap.
+/// divides by zero and the two phases never overlap. Illness slice 2's
+/// effect values are range checked here; their activity tags are checked
+/// against the compiled actions by [`check_illness_activity_tags`].
 fn compile_illness(
     def: &crate::schema::IllnessTuningDef,
     day_ticks: u32,
 ) -> Result<crate::pack::IllnessTable, ContentError> {
     use crate::pack::{IllnessClass, IllnessKind, IllnessTable, MAX_ILLNESS_DAYS};
     let invalid = || ContentError::InvalidIllnessTuning;
-    if def.roll_minute >= day_ticks {
+    if def.roll_minute >= day_ticks || !(0.0..=1.0).contains(&def.sick_day_score_share) {
         return Err(invalid());
     }
     let mut labels = std::collections::BTreeSet::new();
@@ -3517,6 +3520,28 @@ fn compile_illness(
         {
             return Err(invalid());
         }
+        // Illness slice 2. Written as accepted ranges so NaN fails them.
+        let mut need_decay = [1.0; terri_core::NEED_COUNT];
+        for (name, value) in &kind.need_decay {
+            let need = terri_core::NeedId::from_name(name).ok_or_else(invalid)?;
+            if !(1.0..=3.0).contains(value) {
+                return Err(invalid());
+            }
+            need_decay[need.index()] = *value;
+        }
+        let multipliers_ok = kind
+            .activity_multipliers
+            .iter()
+            .all(|(tag, value)| !tag.trim().is_empty() && (0.0..=1.0).contains(value));
+        // A NaN severity fails the comparison, so it is refused too.
+        let severity_ok = kind.stay_home_severity > 0.0 && kind.stay_home_severity <= 1.0;
+        if !(1.0..=2.0).contains(&kind.sleep_length)
+            || kind.extra_walk_ticks > 8
+            || !multipliers_ok
+            || !severity_ok
+        {
+            return Err(invalid());
+        }
         kinds.push(IllnessKind {
             code: kind.code,
             label: label.to_owned(),
@@ -3532,12 +3557,48 @@ fn compile_illness(
             concern_strength: kind.concern_strength,
             concern_build_days: kind.concern_build_days,
             satisfaction_loss_per_day: kind.satisfaction_loss_per_day,
+            need_decay,
+            sleep_length: kind.sleep_length,
+            extra_walk_ticks: kind.extra_walk_ticks,
+            // A `BTreeMap` iterates in key order, so the list is sorted.
+            activity_multipliers: kind
+                .activity_multipliers
+                .iter()
+                .map(|(tag, value)| (tag.clone(), *value))
+                .collect(),
+            stay_home_severity: kind.stay_home_severity,
+            admin_give: kind.admin_give,
         });
+    }
+    // The admin panel's Give the flu button starts exactly one kind. The
+    // historical table has no kinds and so none to give.
+    let given = kinds.iter().filter(|kind| kind.admin_give).count();
+    if !kinds.is_empty() && given != 1 {
+        return Err(invalid());
     }
     Ok(IllnessTable {
         roll_minute: def.roll_minute,
         kinds,
+        sick_day_score_share: def.sick_day_score_share,
     })
+}
+
+/// Illness slice 2: every tag an illness kind puts housemates off must be
+/// carried by a compiled action or chain step, so a misspelled tag fails
+/// compilation instead of quietly doing nothing.
+fn check_illness_activity_tags(
+    illness: &crate::pack::IllnessTable,
+    known_tags: &BTreeSet<String>,
+) -> Result<(), ContentError> {
+    let unknown = illness
+        .kinds
+        .iter()
+        .flat_map(|kind| &kind.activity_multipliers)
+        .any(|(tag, _)| !known_tags.contains(tag));
+    if unknown {
+        return Err(ContentError::InvalidIllnessTuning);
+    }
+    Ok(())
 }
 
 /// Compiles `[bills]` ([WB-tuning] in
@@ -4059,6 +4120,11 @@ fn compile_tuning(tuning: TuningFile) -> Result<CompiledTuning, ContentError> {
     ];
     if let Some((key, _)) = topic_memory_rules.into_iter().find(|(_, holds)| !holds) {
         return Err(ContentError::TopicMemoryTuningOutOfRange { key });
+    }
+    // Illness slice 2 ([IL-effects] item 4): at least a minute a tile, so
+    // movement never divides by zero, and at most 16.
+    if !(1..=16).contains(&tuning.walk_ticks_per_tile) {
+        return Err(ContentError::WalkTicksPerTileOutOfRange);
     }
     if let Some(domestic) = &tuning.domestic {
         for value in [
@@ -4697,6 +4763,7 @@ fn compile_tuning(tuning: TuningFile) -> Result<CompiledTuning, ContentError> {
             topic_memory_remember_floor: tuning.topic_memory_remember_floor,
             topic_memory_avoidance: tuning.topic_memory_avoidance,
             topic_memory_min_factor: tuning.topic_memory_min_factor,
+            walk_ticks_per_tile: tuning.walk_ticks_per_tile,
             days_per_season: tuning.days_per_season,
             first_season: tuning.first_season,
             season_yard_looks: tuning.season_yard_looks,
@@ -6131,6 +6198,7 @@ mod tests {
             illness: crate::schema::IllnessTuningDef {
                 roll_minute: 0,
                 kinds: Vec::new(),
+                sick_day_score_share: 0.5,
             },
             reading: None,
             choice_comfort_temperature: 1.0,
@@ -6246,6 +6314,7 @@ mod tests {
             topic_memory_remember_floor: crate::Tuning::SHIPPED_TOPIC_MEMORY_REMEMBER_FLOOR,
             topic_memory_avoidance: crate::Tuning::SHIPPED_TOPIC_MEMORY_AVOIDANCE,
             topic_memory_min_factor: crate::Tuning::SHIPPED_TOPIC_MEMORY_MIN_FACTOR,
+            walk_ticks_per_tile: crate::Tuning::SHIPPED_WALK_TICKS_PER_TILE,
             bills: shipped_bills_def(),
             need_mood: crate::schema::NeedMoodTuningDef::default(),
             meal_appreciation_gain: 0.0,
@@ -6417,6 +6486,21 @@ mod tests {
         )
     }
 
+    /// [`compile_tuned`] with the one action tagged `exercise` and
+    /// `stretching`, the tags [`two_illness_kinds`] puts housemates off.
+    fn compile_illness_tuned(tuning: TuningFile) -> Result<ContentPack, ContentError> {
+        compile_bare(
+            full_needs(),
+            one_object(InteractionDef {
+                tags: vec!["exercise".into(), "stretching".into()],
+                ..snack()
+            }),
+            bare_lot(),
+            test_atlas(),
+            tuning,
+        )
+    }
+
     /// A valid two-kind `[illness]` table with distinct values, so a value
     /// copied from the wrong field is visible.
     fn two_illness_kinds() -> crate::schema::IllnessTuningDef {
@@ -6439,6 +6523,16 @@ mod tests {
                     concern_strength: 3.0,
                     concern_build_days: 1,
                     satisfaction_loss_per_day: 0.2,
+                    need_decay: [("energy".into(), 1.25), ("hygiene".into(), 1.125)]
+                        .into_iter()
+                        .collect(),
+                    sleep_length: 1.125,
+                    extra_walk_ticks: 1,
+                    activity_multipliers: [("stretching".into(), 0.625), ("exercise".into(), 0.5)]
+                        .into_iter()
+                        .collect(),
+                    stay_home_severity: 1.0,
+                    admin_give: false,
                 },
                 IllnessKindDef {
                     code: 4,
@@ -6455,15 +6549,24 @@ mod tests {
                     concern_strength: 6.0,
                     concern_build_days: 2,
                     satisfaction_loss_per_day: 0.35,
+                    need_decay: [("fun".into(), 1.375), ("comfort".into(), 3.0)]
+                        .into_iter()
+                        .collect(),
+                    sleep_length: 2.0,
+                    extra_walk_ticks: 8,
+                    activity_multipliers: [("exercise".into(), 0.0)].into_iter().collect(),
+                    stay_home_severity: 0.5,
+                    admin_give: true,
                 },
             ],
+            sick_day_score_share: 0.375,
         }
     }
 
     #[test]
     fn illness_tuning_compiles_shares_to_permille_and_copies_kinds() {
         use crate::pack::{IllnessClass, IllnessKind, IllnessTable};
-        let pack = compile_tuned(tuning_where(|t| {
+        let pack = compile_illness_tuned(tuning_where(|t| {
             t.day_ticks = 1440;
             t.illness = two_illness_kinds();
         }))
@@ -6488,6 +6591,15 @@ mod tests {
                         concern_strength: 3.0,
                         concern_build_days: 1,
                         satisfaction_loss_per_day: 0.2,
+                        need_decay: [1.0, 1.25, 1.125, 1.0, 1.0, 1.0, 1.0],
+                        sleep_length: 1.125,
+                        extra_walk_ticks: 1,
+                        activity_multipliers: vec![
+                            ("exercise".into(), 0.5),
+                            ("stretching".into(), 0.625)
+                        ],
+                        stay_home_severity: 1.0,
+                        admin_give: false,
                     },
                     IllnessKind {
                         code: 4,
@@ -6504,8 +6616,15 @@ mod tests {
                         concern_strength: 6.0,
                         concern_build_days: 2,
                         satisfaction_loss_per_day: 0.35,
+                        need_decay: [1.0, 1.0, 1.0, 1.0, 1.0, 1.375, 3.0],
+                        sleep_length: 2.0,
+                        extra_walk_ticks: 8,
+                        activity_multipliers: vec![("exercise".into(), 0.0)],
+                        stay_home_severity: 0.5,
+                        admin_give: true,
                     },
                 ],
+                sick_day_score_share: 0.375,
             }
         );
         assert_eq!(pack.illness.kind(4).map(|k| k.max_days), Some(14));
@@ -6521,7 +6640,7 @@ mod tests {
         let refused = |change: &dyn Fn(&mut IllnessTuningDef)| {
             let mut illness = two_illness_kinds();
             change(&mut illness);
-            compile_tuned(tuning_where(|t| {
+            compile_illness_tuned(tuning_where(|t| {
                 t.day_ticks = 1440;
                 t.illness = illness;
             }))
@@ -6626,6 +6745,109 @@ mod tests {
                 "non-finite loss",
                 Box::new(first(|k| k.satisfaction_loss_per_day = f32::INFINITY)),
             ),
+            // Illness slice 2: one case per rule in the plan's Tuning table.
+            (
+                "unknown need",
+                Box::new(first(|k| {
+                    k.need_decay.insert("thirst".into(), 1.5);
+                })),
+            ),
+            (
+                "need decay below one",
+                Box::new(first(|k| {
+                    k.need_decay.insert("energy".into(), 0.875);
+                })),
+            ),
+            (
+                "need decay above three",
+                Box::new(first(|k| {
+                    k.need_decay.insert("energy".into(), 3.125);
+                })),
+            ),
+            (
+                "non-finite need decay",
+                Box::new(first(|k| {
+                    k.need_decay.insert("energy".into(), f32::NAN);
+                })),
+            ),
+            (
+                "sleep below one",
+                Box::new(first(|k| k.sleep_length = 0.875)),
+            ),
+            (
+                "sleep above two",
+                Box::new(first(|k| k.sleep_length = 2.125)),
+            ),
+            (
+                "non-finite sleep",
+                Box::new(first(|k| k.sleep_length = f32::NAN)),
+            ),
+            (
+                "walk above eight",
+                Box::new(first(|k| k.extra_walk_ticks = 9)),
+            ),
+            (
+                "activity multiplier below zero",
+                Box::new(first(|k| {
+                    k.activity_multipliers.insert("exercise".into(), -0.125);
+                })),
+            ),
+            (
+                "activity multiplier above one",
+                Box::new(first(|k| {
+                    k.activity_multipliers.insert("exercise".into(), 1.125);
+                })),
+            ),
+            (
+                "non-finite activity multiplier",
+                Box::new(first(|k| {
+                    k.activity_multipliers.insert("exercise".into(), f32::NAN);
+                })),
+            ),
+            (
+                "activity tag no action carries",
+                Box::new(first(|k| {
+                    k.activity_multipliers.insert("jogging".into(), 0.5);
+                })),
+            ),
+            (
+                "blank activity tag",
+                Box::new(first(|k| {
+                    k.activity_multipliers.insert(" ".into(), 0.5);
+                })),
+            ),
+            (
+                "zero stay home severity",
+                Box::new(first(|k| k.stay_home_severity = 0.0)),
+            ),
+            (
+                "stay home severity above one",
+                Box::new(first(|k| k.stay_home_severity = 1.125)),
+            ),
+            (
+                "non-finite stay home severity",
+                Box::new(first(|k| k.stay_home_severity = f32::NAN)),
+            ),
+            (
+                "no kind the admin panel gives",
+                Box::new(|i| i.kinds[1].admin_give = false),
+            ),
+            (
+                "two kinds the admin panel gives",
+                Box::new(|i| i.kinds[0].admin_give = true),
+            ),
+            (
+                "share below zero",
+                Box::new(|i| i.sick_day_score_share = -0.125),
+            ),
+            (
+                "share above one",
+                Box::new(|i| i.sick_day_score_share = 1.125),
+            ),
+            (
+                "non-finite share",
+                Box::new(|i| i.sick_day_score_share = f32::NAN),
+            ),
         ];
         for (name, change) in cases {
             assert_eq!(
@@ -6668,6 +6890,101 @@ mod tests {
             IllnessTable::HISTORICAL
         );
         assert!(!crate::pack().illness.kinds.is_empty());
+    }
+
+    /// The admin panel's Give the flu button starts the one shipped kind
+    /// that carries `admin_give`, and that kind is the flu.
+    #[test]
+    fn the_shipped_flu_is_the_one_kind_the_admin_panel_gives() {
+        let given: Vec<&str> = crate::pack()
+            .illness
+            .kinds
+            .iter()
+            .filter(|kind| kind.admin_give)
+            .map(|kind| kind.label.as_str())
+            .collect();
+        assert_eq!(given, ["Flu"]);
+    }
+
+    /// Illness slice 2: an absent need compiles to 1, tags come out sorted,
+    /// the range boundaries are accepted, and a kind authored without the
+    /// new keys is refused at parse time, because every new key is required.
+    #[test]
+    fn illness_effects_compile_need_tables_and_activity_tags() {
+        let pack = compile_illness_tuned(tuning_where(|t| {
+            t.day_ticks = 1440;
+            t.illness = two_illness_kinds();
+        }))
+        .unwrap();
+        let cold = pack.illness.kind(1).unwrap();
+        assert_eq!(cold.need_decay[terri_core::NeedId::Hunger.index()], 1.0);
+        assert_eq!(cold.need_decay[terri_core::NeedId::Energy.index()], 1.25);
+        let tags: Vec<&str> = cold
+            .activity_multipliers
+            .iter()
+            .map(|(tag, _)| tag.as_str())
+            .collect();
+        assert_eq!(tags, ["exercise", "stretching"]);
+        let mut edges = two_illness_kinds();
+        edges.sick_day_score_share = 0.0;
+        edges.kinds[0].stay_home_severity = 1.0;
+        edges.kinds[0].extra_walk_ticks = 0;
+        edges.kinds[0].sleep_length = 1.0;
+        edges.kinds[0].need_decay.insert("hunger".into(), 1.0);
+        edges.kinds[0]
+            .activity_multipliers
+            .insert("exercise".into(), 1.0);
+        assert!(compile_illness_tuned(tuning_where(|t| {
+            t.day_ticks = 1440;
+            t.illness = edges;
+        }))
+        .is_ok());
+        let missing = "roll_minute = 1\nsick_day_score_share = 0.5\n[[kinds]]\ncode = 1\nlabel = \"Cold\"\nmood_label = \"Has a cold\"\nclass = \"common\"\nmin_days = 3\nmax_days = 6\nrise_share = 0.3\nfall_share = 0.4\ndaily_chance = 0.005\nshift_multiplier = 2.0\nmood_penalty = 15.0\nconcern_strength = 3.0\nconcern_build_days = 1\nsatisfaction_loss_per_day = 0.2\n";
+        assert!(toml::from_str::<crate::schema::IllnessTuningDef>(missing).is_err());
+    }
+
+    #[test]
+    fn walk_ticks_per_tile_is_refused_outside_one_to_sixteen() {
+        for ticks in [0, 17, u32::MAX] {
+            assert_eq!(
+                compile_tuned(tuning_where(|t| t.walk_ticks_per_tile = ticks)).unwrap_err(),
+                ContentError::WalkTicksPerTileOutOfRange,
+                "{ticks}"
+            );
+        }
+        for ticks in [1, 4, 16] {
+            let pack = compile_tuned(tuning_where(|t| t.walk_ticks_per_tile = ticks)).unwrap();
+            assert_eq!(pack.tuning.walk_ticks_per_tile, ticks);
+        }
+    }
+
+    /// Every pack published before illness slice 2 walks four minutes a
+    /// tile and carries the owner's share, half.
+    #[test]
+    fn historical_packs_walk_four_ticks_per_tile_and_share_half() {
+        let (published, _) = postcard::take_from_bytes::<
+            crate::published_pack_wire::Published2fContentPack,
+        >(GOLDEN_PACK_BYTES)
+        .unwrap();
+        let (old, _) =
+            postcard::take_from_bytes::<crate::published_pack_wire::PublishedContentPack>(
+                PRE_NEEDS_GOLDEN_PACK_BYTES,
+            )
+            .unwrap();
+        for (name, pack) in [
+            ("latest pre-books", crate::latest_pre_books_pack()),
+            ("contextual pre-books", crate::contextual_pre_books_pack()),
+            ("published 2f", &ContentPack::from(published)),
+            ("published before needs", &ContentPack::from(old)),
+        ] {
+            assert_eq!(pack.tuning.walk_ticks_per_tile, 4, "{name}");
+            assert_eq!(pack.illness.sick_day_score_share, 0.5, "{name}");
+        }
+        assert_eq!(crate::Tuning::SHIPPED_WALK_TICKS_PER_TILE, 4);
+        assert_eq!(
+            crate::pack::IllnessTable::HISTORICAL.sick_day_score_share,
+            0.5
+        );
     }
 
     #[test]

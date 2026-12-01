@@ -10,19 +10,33 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use terri_core::{
     layout::WallLine,
     rooms::{validate_room_name, RoomId, RoomSelection, SavedRooms},
-    SaveSnapshotV35, SaveSnapshotV37,
+    SaveSnapshotV35, SaveSnapshotV37, SaveSnapshotV38,
 };
 
-fn saved_rooms(snapshot: &SaveSnapshotV37) -> &SavedRooms {
+fn saved_rooms(snapshot: &SaveSnapshotV38) -> &SavedRooms {
     &snapshot.room_world_v16().rooms
 }
 
 /// Whether two households match apart from their walk steps. A walk step is
 /// presentation only and can differ between the live world and a replayed
-/// candidate, so Build leaves it out of every draft comparison; illness is
-/// household state and stays in (issue 380). The destructuring names every
-/// V37 field, so a new one has to be placed here.
-pub(super) fn same_apart_from_walk_steps(a: &SaveSnapshotV37, b: &SaveSnapshotV37) -> bool {
+/// candidate, so Build leaves it out of every draft comparison; illness and
+/// sick days are household state and stay in (issue 380, illness slice 2).
+/// The destructuring names every V38 field, so a new one has to be placed
+/// here.
+pub(super) fn same_apart_from_walk_steps(a: &SaveSnapshotV38, b: &SaveSnapshotV38) -> bool {
+    let SaveSnapshotV38 {
+        previous,
+        kept_home,
+        sick_days,
+    } = a;
+    same_v37_apart_from_walk_steps(previous, &b.previous)
+        && *kept_home == b.kept_home
+        && *sick_days == b.sick_days
+}
+
+/// [`same_apart_from_walk_steps`] for the V37 layers. The destructuring
+/// names every V37 field.
+fn same_v37_apart_from_walk_steps(a: &SaveSnapshotV37, b: &SaveSnapshotV37) -> bool {
     let SaveSnapshotV37 {
         previous,
         common_illness_off,
@@ -183,12 +197,12 @@ pub(crate) struct Replaying;
 struct Prepared {
     review: BuildReview,
     candidate: Box<Sim>,
-    draft: SaveSnapshotV37,
+    draft: SaveSnapshotV38,
     overlaps: Vec<RoomOverlap>,
 }
 #[derive(Resource)]
 pub struct BuildTransaction {
-    baseline: SaveSnapshotV37,
+    baseline: SaveSnapshotV38,
     // The draft room map can move into a larger grid before land is confirmed.
     rent_tiles: Option<(u32, u32)>,
     pool_contacts_required: bool,
@@ -203,7 +217,7 @@ pub struct BuildTransaction {
 }
 impl BuildTransaction {
     pub(crate) fn new(
-        baseline: SaveSnapshotV37,
+        baseline: SaveSnapshotV38,
         request_runtime: crate::social_episode::requests::runtime::Runtime,
         session: u64,
         pool_contacts_required: bool,
@@ -280,7 +294,7 @@ pub(crate) fn carry_adoption(old: &World, restored: &mut Sim) -> Result<(), Save
     restored.world.insert_resource(BuildEpoch(epoch));
     Ok(())
 }
-pub(crate) fn committed(world: &World) -> Option<&SaveSnapshotV37> {
+pub(crate) fn committed(world: &World) -> Option<&SaveSnapshotV38> {
     world
         .get_resource::<BuildTransaction>()
         .map(|b| &b.baseline)
@@ -321,7 +335,10 @@ impl Sim {
                     .record(*id)
                     .is_some_and(|room| room.name != *name),
             })
-            || !same_authored(&build.baseline.previous.previous, &save::v35::capture(self))
+            || !same_authored(
+                &build.baseline.previous.previous.previous,
+                &save::v35::capture(self),
+            )
     }
     /// Exact cache identity across edits, names, sessions and successful loads.
     pub fn rooms_revision(&self) -> u64 {
@@ -378,8 +395,8 @@ impl Sim {
                 return Err(error);
             }
         }
-        let baseline = save::v37::capture(self);
-        if let Err(error) = save::v37::restore(
+        let baseline = save::v38::capture(self);
+        if let Err(error) = save::v38::restore(
             baseline.clone(),
             self.world.resource::<Content>().0,
             save::Carried::for_load(&self.world),
@@ -468,8 +485,8 @@ impl Sim {
         self.prepare_build_commit_projected_validated(
             choices,
             |candidate| {
-                save::v37::restore(
-                    save::v37::capture(candidate),
+                save::v38::restore(
+                    save::v38::capture(candidate),
                     candidate.world.resource::<Content>().0,
                     save::Carried::for_load(&candidate.world),
                 )
@@ -520,7 +537,7 @@ impl Sim {
             revision: b.revision,
             preparation,
         };
-        let mut candidate = save::v37::restore(
+        let mut candidate = save::v38::restore(
             b.baseline.clone(),
             self.world.resource::<Content>().0,
             save::Carried::for_load(&self.world),
@@ -547,13 +564,16 @@ impl Sim {
             }
         }
         candidate.world.remove_resource::<Replaying>();
-        let draft = save::v37::capture(self);
-        if !same_apart_from_walk_steps(&save::v37::capture(&candidate), &draft) {
+        let draft = save::v38::capture(self);
+        if !same_apart_from_walk_steps(&save::v38::capture(&candidate), &draft) {
             return Err(BuildCommitError::DraftMismatch);
         }
-        let no_net_change = same_authored(&b.baseline.previous.previous, &draft.previous.previous);
+        let no_net_change = same_authored(
+            &b.baseline.previous.previous.previous,
+            &draft.previous.previous.previous,
+        );
         if no_net_change {
-            candidate = save::v37::restore(
+            candidate = save::v38::restore(
                 b.baseline.clone(),
                 self.world.resource::<Content>().0,
                 save::Carried::for_load(&self.world),
@@ -671,7 +691,7 @@ impl Sim {
                     && token.revision == b.revision
             })
             .ok_or(BuildCommitError::StaleToken)?;
-        if !same_apart_from_walk_steps(&save::v37::capture(self), &prepared.draft) {
+        if !same_apart_from_walk_steps(&save::v38::capture(self), &prepared.draft) {
             return Err(BuildCommitError::DraftMismatch);
         }
         Ok(prepared)
@@ -772,7 +792,7 @@ impl Sim {
         // shell may have drained records since; installing that copy would
         // hand them over a second time.
         ordinary::runtime::carry_activity_log(&self.world, &mut prepared.candidate.world);
-        let baseline = save::v37::capture(&prepared.candidate);
+        let baseline = save::v38::capture(&prepared.candidate);
         let pool_contacts_required = crate::pool::contacts_required(&prepared.candidate.world);
         let rent_tiles = crate::rooms::rent_tiles(&prepared.candidate.world);
         let request_runtime =
@@ -816,10 +836,10 @@ impl Sim {
     /// untouched.
     pub(crate) fn restore_session_baseline(
         &self,
-        baseline: SaveSnapshotV37,
+        baseline: SaveSnapshotV38,
         request_runtime: &crate::social_episode::requests::runtime::Runtime,
     ) -> Result<Sim, SaveError> {
-        let mut restored = save::v37::restore(
+        let mut restored = save::v38::restore(
             baseline,
             self.world.resource::<Content>().0,
             save::Carried::for_load(&self.world),
@@ -868,7 +888,7 @@ impl Sim {
     }
     pub(crate) fn committed_projection(&self) -> Option<Sim> {
         committed(&self.world).map(|snapshot| {
-            save::v37::restore(
+            save::v38::restore(
                 snapshot.clone(),
                 self.world.resource::<Content>().0,
                 save::Carried::for_load(&self.world),

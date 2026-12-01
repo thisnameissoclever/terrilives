@@ -1128,6 +1128,90 @@ impl SimHandle {
             .map_or_else(String::new, |view| view.label)
     }
 
+    /// The content label of the illness kind with code `kind`, such as
+    /// "Flu", for the sick-day lines that name an illness after it has
+    /// ended; empty for a code no kind has, including one too large to be a
+    /// kind code.
+    pub fn illness_kind_label(&self, kind: u32) -> String {
+        u16::try_from(kind)
+            .ok()
+            .and_then(|kind| self.sim.illness_kind_label(kind))
+            .map_or_else(String::new, str::to_owned)
+    }
+
+    /// Give the flu (illness slice 2): `[kind code, length days]`, what the
+    /// admin panel's button sends as `StartIllness` for the housemate at
+    /// `entity_index` now. The kind is the one the content marks
+    /// `admin_give`; the length is drawn as a rolled onset's would be, from
+    /// the saved stream's digest, the kind, the minute and the housemate, so
+    /// it reads the same within a minute (`Sim::flu_start_of`). Empty for
+    /// anything but a living housemate, for content with no kind to give,
+    /// and while that kind's class is switched off.
+    pub fn flu_start_of(&self, entity_index: u32) -> Vec<u32> {
+        self.sim
+            .flu_start_of(entity_index)
+            .map_or_else(Vec::new, |(kind, days)| {
+                vec![u32::from(kind), u32::from(days)]
+            })
+    }
+
+    /// What sending the worker at `entity_index` to work now would come to
+    /// while they are kept home sick (illness slice 2), as
+    /// `[arrival_tick, pay_cents, late_points, stay_home_points]`: the tick
+    /// they would clock in (while on the way, the tick they are expected
+    /// to), the shift's pay for the minutes from then to the end, the whole
+    /// points a late arrival takes off the shift's score, and the whole
+    /// points staying home takes off. Every figure comes from the rules
+    /// that settle the shift. Empty without a sick day for a shift still
+    /// open, and for anything but a living housemate. Numbers rather than
+    /// `u32`s because ticks are `u64`, as in the other tick reads. Cheap
+    /// enough for once a game minute: one route search and one replay of
+    /// the walk.
+    pub fn go_to_work_estimate_of(&self, entity_index: u32) -> Vec<f64> {
+        self.sim
+            .go_to_work_estimate_of(entity_index)
+            .map_or_else(Vec::new, |estimate| {
+                vec![
+                    estimate.arrival_tick as f64,
+                    estimate.pay_cents as f64,
+                    f64::from(estimate.late_points),
+                    f64::from(estimate.stay_home_points),
+                ]
+            })
+    }
+
+    /// The sick day of the worker at `entity_index` (illness slice 2):
+    /// `[1, start_tick, end_tick, kind]` while kept home for the open shift,
+    /// `[2, score, base, kind]` when their last settled shift was a sick day,
+    /// with the score that joined the week and the full shift's base, and
+    /// empty otherwise or for anything but a living housemate. `kind` is the
+    /// code of the illness kind that kept them home, kept after it ends.
+    pub fn sick_day_of(&self, entity_index: u32) -> Vec<f64> {
+        use terri_sim::attendance::SickDayView;
+        match self.sim.sick_day_of(entity_index) {
+            None => Vec::new(),
+            Some(SickDayView::Home {
+                start_tick,
+                end_tick,
+                kind,
+            }) => vec![1.0, start_tick as f64, end_tick as f64, f64::from(kind)],
+            Some(SickDayView::Settled { score, base, kind }) => {
+                vec![2.0, f64::from(score), f64::from(base), f64::from(kind)]
+            }
+        }
+    }
+
+    /// The share of a full shift's score a sick day adds to the week, from
+    /// the compiled illness tuning, for the sick-day wording.
+    pub fn sick_day_score_share(&self) -> f32 {
+        self.sim
+            .world()
+            .resource::<Content>()
+            .0
+            .illness
+            .sick_day_score_share
+    }
+
     /// Stages recording that the sim at entity index `who` is `relation` to
     /// the sim at index `to`, with 4 for no relation at all - [FM-tie].
     /// False when the numbers are not two indices and a relation.
@@ -2806,10 +2890,10 @@ impl SimHandle {
     /// and the shell's `saveBytes` turns it into a thrown error so no caller
     /// stores it.
     pub fn save_bytes(&self) -> Vec<u8> {
-        let Ok(snapshot) = self.sim.try_save_snapshot_v37() else {
+        let Ok(snapshot) = self.sim.try_save_snapshot_v38() else {
             return Vec::new();
         };
-        let payload = postcard::to_allocvec(&snapshot).expect("SaveSnapshotV37 serializes");
+        let payload = postcard::to_allocvec(&snapshot).expect("SaveSnapshotV38 serializes");
         let mut bytes = Vec::with_capacity(SAVE_HEADER_BYTES + payload.len());
         bytes.extend_from_slice(&SAVE_MAGIC);
         bytes.extend_from_slice(&SAVE_SCHEMA_VERSION.to_le_bytes());
@@ -2844,6 +2928,12 @@ impl SimHandle {
             return false;
         }
         if version == SAVE_SCHEMA_VERSION {
+            return match postcard::take_from_bytes::<terri_core::SaveSnapshotV38>(payload) {
+                Ok((snapshot, [])) => self.sim.load_snapshot_v38(snapshot).is_ok(),
+                _ => false,
+            };
+        }
+        if version == 37 {
             return match postcard::take_from_bytes::<terri_core::SaveSnapshotV37>(payload) {
                 Ok((snapshot, [])) => self.sim.load_snapshot_v37(snapshot).is_ok(),
                 _ => false,
@@ -3473,6 +3563,8 @@ impl SimHandle {
             WorkStatus::AtWork { end_tick } => vec![4.0, 0.0, end_tick as f64, 0.0],
             WorkStatus::Outbound => vec![5.0, 0.0, 0.0, 0.0],
             WorkStatus::Inbound => vec![6.0, 0.0, 0.0, 0.0],
+            // Illness slice 2: kept home sick for the started shift.
+            WorkStatus::SickDay(times) => shift(7, times.start_tick, times.end_tick),
         }
     }
 
@@ -5394,7 +5486,7 @@ mod boundary_tests {
         let bytes = uninterrupted.save_bytes();
         assert_eq!(
             decode_current(&bytes),
-            uninterrupted.sim.save_snapshot_v37()
+            uninterrupted.sim.save_snapshot_v38()
         );
         assert_eq!(&bytes[..SAVE_MAGIC.len()], &SAVE_MAGIC);
         assert_eq!(
@@ -11672,6 +11764,8 @@ mod presence_fade_boundary_tests;
 mod published_v21_tests;
 #[cfg(test)]
 mod published_v24_tests;
+#[cfg(test)]
+mod sick_day_boundary_tests;
 #[cfg(test)]
 mod topic_memory_boundary_tests;
 

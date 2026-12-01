@@ -70,7 +70,7 @@ These conditions also lower a new person's starting life satisfaction. Managing 
 
 Housemates can catch a cold or the flu. A cold lasts 3 to 6 game days and the flu 7 to 14. Each illness runs its course: it gets worse over its first part, holds at its worst, then eases until the housemate recovers. A housemate has one illness at a time and cannot catch another until it ends. Illness is on in new games and in older saves. [Options](ui-elements/#options) has a checkbox named Sims can catch colds and flu; unticking it ends every current illness at once and stops new ones, and it cannot be changed during [Build mode](home-and-controls/#build).
 
-Once a day, late in the evening, each well housemate has a small chance of falling ill. The chance is higher after a day when they worked a shift. Housemates do not pass an illness to each other, and nothing treats or speeds one up yet. An illness does not yet change how fast needs fall, how quickly the person walks, or whether they go to work. It lowers mood and life satisfaction and worries housemates who do not hate the ill person.
+Once a day, late in the evening, each well housemate has a small chance of falling ill. The chance is higher after a day when they worked a shift. Housemates do not pass an illness to each other, and nothing treats or speeds one up yet. An illness lowers mood and life satisfaction, worries housemates who do not hate the ill person, and changes how the ill person gets through the day. See [what illness changes day to day](#illness-effects) and [sick days](the-world/#sick-days).
 
 :::illustration household
 
@@ -80,6 +80,26 @@ An ill housemate's mood falls as the illness gets worse and recovers as it eases
 
 :::numbers How much illness lowers mood
 At its worst, a cold lowers its own housemate's mood by up to 15 points and the flu by up to 30. The penalty is smaller when the illness is milder. The Worried about reason is smaller than the penalty itself and depends on how close the two housemates are.
+:::
+
+### What illness changes day to day {#illness-effects}
+
+While a housemate has a cold or the flu, four things about their day change. Each change is strongest when the illness is at its worst and weaker when the illness is milder, so someone who has only just caught it, or is nearly better, is barely affected.
+
+- **Some needs fall faster.** Energy, Hygiene and Comfort fall faster with either illness, and the flu also makes Fun fall faster. Hunger, Bladder and Social fall at their usual rate, so an illness never makes someone hungrier. See [why a meter keeps falling](needs/#timing-and-decay).
+- **They walk more slowly.** Every tile takes longer, so trips to the fridge, the bathroom, a bed or work take longer. The pace changes in whole game minutes per tile, so a mild illness may not slow walking at all.
+- **They sleep longer.** A sleep lasts longer than it would have when the person was well.
+- **They are put off exercise and swimming.** When choosing what to do on their own, an ill housemate is less likely to pick the exercise bike or a swim in the pool. This changes what they choose for themselves, not what you can order them to do.
+
+Illness also decides whether a worker goes to work. A worker who is too ill when a shift starts stays home for a [sick day](the-world/#sick-days).
+
+:::numbers How much illness changes daily life
+These are the effects at the worst of the illness. A milder illness has a smaller effect.
+
+- Needs: with a cold, Energy falls 1.25 times as fast, Hygiene 1.15 times and Comfort 1.2 times. With the flu, Energy falls 1.6 times as fast, Hygiene 1.25 times, Comfort 1.4 times and Fun 1.15 times.
+- Sleep: a sleep lasts 1.15 times as long with a cold, about an hour more out of eight, and 1.35 times as long with the flu, nearly three hours more out of eight.
+- Walking: a tile takes 5 game minutes with a cold and 6 with the flu, instead of the usual 4.
+- Exercise and swimming: their appeal is multiplied by 0.5 with a cold and by 0.15 with the flu.
 :::
 
 ## Hobbies and skills {#hobbies-and-skills}

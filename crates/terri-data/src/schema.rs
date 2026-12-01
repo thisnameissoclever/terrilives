@@ -538,6 +538,10 @@ pub struct TuningFile {
     /// Issue 359: the least a remembered dislike leaves of a topic's weight,
     /// above 0 and at most 1.
     pub topic_memory_min_factor: f32,
+    /// Illness slice 2 ([IL-effects] item 4): the game minutes a well
+    /// housemate takes to walk one tile, from 1 to 16. An illness adds to
+    /// it.
+    pub walk_ticks_per_tile: u32,
 }
 
 /// The `[illness]` section of `tuning.toml`, as authored ([IL-save] item 10
@@ -551,6 +555,9 @@ pub struct IllnessTuningDef {
     pub roll_minute: u32,
     /// Tried in this order, which is ascending `code`.
     pub kinds: Vec<IllnessKindDef>,
+    /// Illness slice 2 ([IL-work] item 4): the share, from 0 to 1, of a
+    /// fully worked shift's score that a sick day adds to the weekly review.
+    pub sick_day_score_share: f32,
 }
 
 /// One illness kind as authored ([IL-model] item 1).
@@ -586,6 +593,23 @@ pub struct IllnessKindDef {
     pub concern_build_days: u16,
     /// Life satisfaction points lost per game day at peak severity.
     pub satisfaction_loss_per_day: f32,
+    /// Illness slice 2 ([IL-effects] item 1): each named need falls this
+    /// many times as fast at peak severity, from 1 to 3. A need not named
+    /// falls as fast as when well.
+    pub need_decay: std::collections::BTreeMap<String, f32>,
+    /// How many times as long a sleep lasts at peak severity, from 1 to 2.
+    pub sleep_length: f32,
+    /// Game minutes added to each tile walked at peak severity, from 0 to 8.
+    pub extra_walk_ticks: u32,
+    /// The multiplier, from 0 to 1, on the appeal of actions carrying each
+    /// named activity tag at peak severity.
+    pub activity_multipliers: std::collections::BTreeMap<String, f32>,
+    /// The severity, above 0 and at most 1, at which a worker stays home at
+    /// the start of a shift ([IL-work] item 1).
+    pub stay_home_severity: f32,
+    /// Whether the admin panel's Give the flu button starts this kind.
+    /// Exactly one kind carries it when the table has any kinds.
+    pub admin_give: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, Deserialize)]
@@ -1995,7 +2019,7 @@ mod tests {
         ("hobby_mood", "{ points_per_minute = 0.125 }"),
         (
             "illness",
-            "{ roll_minute = 1379, kinds = [{ code = 3, label = \"Cold\", mood_label = \"Has a cold\", class = \"common\", min_days = 2, max_days = 5, rise_share = 0.375, fall_share = 0.25, daily_chance = 0.0625, shift_multiplier = 1.5, mood_penalty = 12.5, concern_strength = 2.75, concern_build_days = 4, satisfaction_loss_per_day = 0.125 }] }",
+            "{ roll_minute = 1379, kinds = [{ code = 3, label = \"Cold\", mood_label = \"Has a cold\", class = \"common\", min_days = 2, max_days = 5, rise_share = 0.375, fall_share = 0.25, daily_chance = 0.0625, shift_multiplier = 1.5, mood_penalty = 12.5, concern_strength = 2.75, concern_build_days = 4, satisfaction_loss_per_day = 0.125, need_decay = { energy = 1.75, comfort = 1.375 }, sleep_length = 1.625, extra_walk_ticks = 3, activity_multipliers = { exercise = 0.25 }, stay_home_severity = 0.875, admin_give = true }], sick_day_score_share = 0.375 }",
         ),
         ("need_fill_max_ticks", "245"),
         ("affinity_presence_fade_points_per_hour", "6.625"),
@@ -2013,6 +2037,7 @@ mod tests {
         ("topic_memory_remember_floor", "0.375"),
         ("topic_memory_avoidance", "0.875"),
         ("topic_memory_min_factor", "0.125"),
+        ("walk_ticks_per_tile", "7"),
         ("days_per_season", "9"),
         ("first_season", "3"),
         ("season_yard_looks", SEASON_YARD_LOOKS),
@@ -2245,8 +2270,18 @@ mod tests {
                 concern_strength: 2.75,
                 concern_build_days: 4,
                 satisfaction_loss_per_day: 0.125,
+                need_decay: [("energy".into(), 1.75), ("comfort".into(), 1.375)]
+                    .into_iter()
+                    .collect(),
+                sleep_length: 1.625,
+                extra_walk_ticks: 3,
+                activity_multipliers: [("exercise".into(), 0.25)].into_iter().collect(),
+                stay_home_severity: 0.875,
+                admin_give: true,
             }]
         );
+        assert_eq!(parsed.illness.sick_day_score_share, 0.375);
+        assert_eq!(parsed.walk_ticks_per_tile, 7);
         assert_eq!(parsed.go_to_work_window_ticks, 97);
         assert_eq!(parsed.career_input_history_weeks, 321);
         assert_eq!(parsed.admin_skip_max_hours, 169);

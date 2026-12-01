@@ -38,7 +38,10 @@ pub(crate) fn predict(
     terminal: bool,
 ) -> NeedOutcome {
     use crate::need_interactions::physical;
-    let mut phases = vec![Phase::Decay(travel_ticks(distance).saturating_add(wait))];
+    let pace = pack.tuning.walk_ticks_per_tile;
+    let mut phases = vec![Phase::Decay(
+        travel_ticks(distance, pace).saturating_add(wait),
+    )];
     if terminal {
         phases.push(Phase::Active {
             ticks: duration,
@@ -58,23 +61,33 @@ pub(crate) fn predict(
             asleep,
         });
     }
-    predict_phases(pack, needs, personality, &phases)
+    predict_phases(
+        pack,
+        needs,
+        personality,
+        &crate::illness::effects::WELL,
+        &phases,
+    )
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn recipe_outcome(
     pack: &ContentPack,
     needs: &Needs,
     personality: &Personality,
+    scale: &crate::illness::effects::NeedScale,
     effects: &[(u8, f32)],
     duration: u32,
     distance: f32,
+    ticks_per_tile: u32,
 ) -> NeedOutcome {
     predict_phases(
         pack,
         needs,
         personality,
+        scale,
         &[
-            Phase::Decay(travel_ticks(distance)),
+            Phase::Decay(travel_ticks(distance, ticks_per_tile)),
             Phase::Decay(duration),
             Phase::Payment(crate::need_interactions::physical::terminal_effects(
                 effects,

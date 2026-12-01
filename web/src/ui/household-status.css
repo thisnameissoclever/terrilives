@@ -267,7 +267,7 @@
    "|" never starts a line. The statuses take the same 11-pixel text as the shipped
    "Critical: Hunger". Desktop and phone lay the line out differently, below. */
 .dock-activity-line { min-width: 0; }
-#sim-dock #dock-illness, #sim-dock #dock-danger, #sim-dock #dock-critical {
+#sim-dock #dock-illness, #sim-dock #dock-sick-day, #sim-dock #dock-danger, #sim-dock #dock-critical {
   font-size: 11px;
   white-space: normal;
   overflow: visible;
@@ -293,8 +293,8 @@
    shows. */
 #sim-dock .dock-activity-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; overflow-x: clip; overflow-clip-margin: 4px; }
 #sim-dock #dock-activity { flex: 0 1 auto; min-width: 0; max-width: 100%; }
-#sim-dock #dock-illness, #sim-dock #dock-danger, #sim-dock #dock-critical { position: relative; flex: 0 1 auto; min-width: min-content; }
-#sim-dock #dock-illness::before, #sim-dock #dock-danger::before, #sim-dock #dock-critical:not(:empty)::before {
+#sim-dock #dock-illness, #sim-dock #dock-sick-day, #sim-dock #dock-danger, #sim-dock #dock-critical { position: relative; flex: 0 1 auto; min-width: min-content; }
+#sim-dock #dock-illness::before, #sim-dock #dock-sick-day::before, #sim-dock #dock-danger::before, #sim-dock #dock-critical:not(:empty)::before {
   content: '|';
   content: '|' / '';
   position: absolute;
@@ -319,6 +319,12 @@
    follows the activity, before any critical status, in the thermometer's
    amber, with a small thermometer before the text. */
 #dock-illness { color: #f0c36b; }
+/* While the selected housemate's open shift is a sick day (kept home, or on the
+   way to work after Go to work until the first worked minute), "Sick day"
+   follows the illness status as its own status, in the same amber with no icon:
+   the thermometer belongs to the illness. It stays when the illness ends during
+   the shift, because the sick day lasts the whole shift. */
+#dock-sick-day { color: #f0c36b; }
 #dock-illness .dock-illness-mark { display: inline-block; width: 6.9px; height: 11px; margin-right: 3px; vertical-align: -1px; color: #f0c36b; }
 
 /* Household panel: while the selected housemate is in danger and the

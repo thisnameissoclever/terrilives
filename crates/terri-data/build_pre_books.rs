@@ -273,6 +273,7 @@ pub fn compile(root: &Path) -> pack::ContentPack {
             toml::Value::try_from(schema::IllnessTuningDef {
                 roll_minute: 0,
                 kinds: Vec::new(),
+                sick_day_score_share: pack::IllnessTable::HISTORICAL.sick_day_score_share,
             })
             .unwrap(),
         ),
@@ -335,6 +336,11 @@ pub fn compile(root: &Path) -> pack::ContentPack {
         (
             "topic_memory_min_factor",
             toml::Value::Float(f64::from(pack::Tuning::SHIPPED_TOPIC_MEMORY_MIN_FACTOR)),
+        ),
+        // Illness slice 2: the walking pace every published pack had.
+        (
+            "walk_ticks_per_tile",
+            toml::Value::Integer(i64::from(pack::Tuning::SHIPPED_WALK_TICKS_PER_TILE)),
         ),
         // Seasons (issue 251): the shipped values, reconstructed by the
         // published-pack conversions too.

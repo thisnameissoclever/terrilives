@@ -15,6 +15,15 @@ use std::collections::BTreeMap;
 use terri_core::{Agent, SimClock, SimId};
 use terri_data::pack::{IllnessClass, IllnessKind};
 
+#[cfg(test)]
+mod daily_life_tests;
+#[cfg(test)]
+mod decay_tests;
+pub(crate) mod effects;
+#[cfg(test)]
+mod effects_tests;
+#[cfg(test)]
+pub(crate) mod identity_tests;
 pub(crate) mod mood;
 #[cfg(test)]
 mod mood_tests;
@@ -23,6 +32,8 @@ pub(crate) mod roll;
 mod setting_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod walk_tests;
 
 /// One housemate's illness: everything stored about it in slice 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,7 +53,7 @@ impl Illness {
 
 /// The household's illnesses and the common illness setting.
 #[derive(Resource, Debug, Clone, Default, PartialEq)]
-pub(crate) struct Illnesses {
+pub struct Illnesses {
     /// True when the player has switched common illnesses off. Off is the
     /// stored value so the default is on ([IL-settings] item 2).
     pub(crate) common_off: bool,
@@ -350,6 +361,42 @@ impl crate::Sim {
             .iter(&self.world)
             .find(|(entity, _)| entity.index_u32() == index)?;
         view(&self.world, *sim)
+    }
+
+    /// The current content's label for the illness kind with code `kind`,
+    /// such as "Flu", or `None` when no kind has that code. The sick-day
+    /// lines read it to name an illness after it has ended, from the kind
+    /// the sick-day mark keeps.
+    pub fn illness_kind_label(&self, kind: u16) -> Option<&str> {
+        let pack = self.world.get_resource::<Content>()?.0;
+        pack.illness.kind(kind).map(|kind| kind.label.as_str())
+    }
+
+    /// What the admin panel's Give the flu button starts for the living
+    /// housemate at entity `index` now (illness slice 2): the code of the one
+    /// kind the content marks `admin_give`, and a length in whole days drawn
+    /// by [`roll::length_days`]. Its inputs are the saved random stream's
+    /// digest, the kind's code, the current minute and the housemate's
+    /// `SimId`, so the read draws nothing, changes nothing, answers the same
+    /// within a minute and in a replay, and gives the length a rolled onset
+    /// of that kind would have in this minute. `None` for anything but a
+    /// living housemate, for content with no such kind, and while the
+    /// kind's class is switched off, when the panel would refuse the start.
+    pub fn flu_start_of(&self, index: u32) -> Option<(u16, u16)> {
+        let mut query = self
+            .world
+            .try_query_filtered::<(Entity, &SimId), With<Agent>>()?;
+        let (_, sim) = query
+            .iter(&self.world)
+            .find(|(entity, _)| entity.index_u32() == index)?;
+        let pack = self.world.resource::<Content>().0;
+        let kind = pack.illness.kinds.iter().find(|kind| kind.admin_give)?;
+        if !self.world.resource::<Illnesses>().class_enabled(kind.class) {
+            return None;
+        }
+        let stream = crate::relationship_dynamics::stream_digest(&self.world);
+        let now = self.world.resource::<SimClock>().tick;
+        Some((kind.code, roll::length_days(stream, kind, now, *sim)))
     }
 }
 

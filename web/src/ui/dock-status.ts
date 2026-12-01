@@ -11,6 +11,7 @@ import {
   warningAnnouncement,
   warningRow,
 } from './household-words.js';
+import { SICK_DAY_STATUS } from './sick-day-words.js';
 import { chevronIcon, dangerIcon, thermometerIcon } from './status-icons.js';
 
 /** The nodes the dock's household status owns. */
@@ -25,6 +26,8 @@ export interface DockStatusElements {
   readonly announcement: HTMLElement;
   /** Illness status after the activity: a thermometer and "Ill: cold". */
   readonly illness: HTMLElement;
+  /** "Sick day" after the illness, while the housemate's open shift is a sick day (illness slice 2). */
+  readonly sickDay: HTMLElement;
   /** Danger status after the illness: a triangle and "Will die if hunger stays empty". */
   readonly danger: HTMLElement;
   /** The critical needs, which now leave out an empty need the warning names. */
@@ -152,6 +155,7 @@ export class DockStatus implements HouseholdRosterSurface {
     this.showBox(open);
     this.announce(open, key);
     this.showIllness(own?.illness ?? null);
+    this.showSickDay(own?.sickDay === true);
     const ownNeeds = own?.warning ? own.emptyNeeds ?? [] : [];
     this.showDanger(!open && ownNeeds.length > 0 ? ownNeeds : []);
     this.ownNeeds = ownNeeds;
@@ -284,6 +288,13 @@ export class DockStatus implements HouseholdRosterSurface {
       return;
     }
     illness.replaceChildren(thermometerIcon(this.doc, 'dock-illness-mark'), this.doc.createTextNode(illnessStatus(label)));
+  }
+
+  private showSickDay(on: boolean): void {
+    const { sickDay } = this.elements;
+    sickDay.hidden = !on;
+    if (on && sickDay.textContent !== SICK_DAY_STATUS) sickDay.textContent = SICK_DAY_STATUS;
+    if (!on && sickDay.textContent !== '') sickDay.textContent = '';
   }
 
   private showDanger(needs: readonly string[]): void {

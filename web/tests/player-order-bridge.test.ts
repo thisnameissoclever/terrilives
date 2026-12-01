@@ -5,7 +5,8 @@ function fixture() {
   const handle={action_queue_rows_of:vi.fn((..._args:unknown[])=>['9007199254740993','Chat','waiting','incoming','7','Busy']),
     order_events_since:vi.fn((..._args:unknown[])=>['9007199254740993','1','9007199254740993','20','7','9','18446744073709551615','Chat','failed','Target removed','']),
     work_conflicts_of:vi.fn((..._args:unknown[])=>['17','7','Terri','3','90','480']),career_attendance_of:vi.fn((..._args:unknown[])=>new Float32Array([480,300,180,72,10,62,10625,1])),
-    enqueue_confirmed_order:vi.fn((..._args:unknown[])=>true),confirm_last_order:vi.fn((..._args:unknown[])=>true),readBook:vi.fn((..._args:unknown[])=>true),clean_chore:vi.fn((..._args:unknown[])=>true),clean_dishes:vi.fn((..._args:unknown[])=>true)};
+    enqueue_confirmed_order:vi.fn((..._args:unknown[])=>true),confirm_last_order:vi.fn((..._args:unknown[])=>true),readBook:vi.fn((..._args:unknown[])=>true),clean_chore:vi.fn((..._args:unknown[])=>true),clean_dishes:vi.fn((..._args:unknown[])=>true),
+    interaction_labels:vi.fn((..._args:unknown[])=>['Grab a snack','Sit down']),social_labels:vi.fn((..._args:unknown[])=>['Chat','Joke','Argue','Comfort'])};
   const bridge=new SimBridge(handle as unknown as ConstructorParameters<typeof SimBridge>[0],new WebAssembly.Memory({initial:1}));
   return {handle,bridge};
 }
@@ -65,12 +66,16 @@ describe('player-order bridge gate',()=>{
   it('holds all eight action paths until approval and includes both social participants',()=>{
     const {bridge,handle}=fixture();
     const pending:Array<{people:number[];submit:(token?:string)=>boolean}>=[];
-    bridge.setOrderGate((people,submit)=>{pending.push({people:[...people],submit});return true;});
+    const labels:Array<string|null>=[];
+    bridge.setOrderGate((people,submit,label)=>{pending.push({people:[...people],submit});labels.push(label);return true;});
     const attempts=[()=>bridge.useObject(7,8,0),()=>bridge.useObjectFirst(7,8,1),()=>bridge.talkTo(7,9,2),()=>bridge.talkToFirst(7,9,3),
       ()=>bridge.readBook(7,8,'Read','a-title',true),()=>bridge.cleanChore(7,1,8,true),()=>bridge.cleanDishes(7,8,[3,4]),()=>bridge.cleanDishesFirst(7,8,null)];
     attempts.forEach(attempt=>expect(attempt()).toBe(true));
     expect(handle.enqueue_confirmed_order).not.toHaveBeenCalled(); expect(handle.readBook).not.toHaveBeenCalled(); expect(handle.clean_chore).not.toHaveBeenCalled(); expect(handle.clean_dishes).not.toHaveBeenCalled();
     expect(pending.map(entry=>entry.people)).toEqual([[7],[7],[7,9],[7,9],[7],[7],[7],[7]]);
+    // An object or social order carries the label its menu row draws; a book order carries only an internal action id, so it and a chore or dishes order carry no label.
+    expect(labels).toEqual(['Grab a snack','Sit down','Argue','Comfort',null,null,null,null]);
+    expect(handle.interaction_labels).toHaveBeenCalledWith(8);
     pending.forEach(entry=>expect(entry.submit('19')).toBe(true));
     expect(handle.enqueue_confirmed_order.mock.calls.map(call=>Array.from(call[0] as Uint8Array)[0])).toEqual([1,5,4,6]);
     expect(handle.confirm_last_order).toHaveBeenCalledTimes(4);

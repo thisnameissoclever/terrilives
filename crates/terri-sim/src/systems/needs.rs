@@ -84,6 +84,7 @@ type DecayRow<'a> = (
     Has<terri_core::AtWork>,
     Has<crate::world_geometry::WaitingToReturn>,
     Option<&'a terri_core::Eating>,
+    Option<&'a terri_core::SimId>,
 );
 
 /// How many points one need drains in one tick: the pack's rate for it,
@@ -105,9 +106,23 @@ pub(crate) fn drain_amount(
     rates[id.index()] * multiplier * away * asleep
 }
 
-pub fn decay_needs(content: Res<Content>, mut query: Query<DecayRow>) {
+/// An ill housemate's drain is multiplied by their illness's decay scale
+/// for this minute as the last factor (illness slice 2, [IL-effects] item
+/// 1), which is exactly 1 for a well housemate, so their bits are unchanged.
+pub fn decay_needs(
+    content: Res<Content>,
+    illnesses: Option<Res<crate::illness::Illnesses>>,
+    clock: Res<terri_core::SimClock>,
+    mut query: Query<DecayRow>,
+) {
     let rates = &content.0.decay_per_tick;
-    for (mut needs, personality, at_work, waiting_to_return, eating) in &mut query {
+    for (mut needs, personality, at_work, waiting_to_return, eating, sim) in &mut query {
+        let scale = match (illnesses.as_deref(), sim) {
+            (Some(illnesses), Some(sim)) => {
+                crate::illness::effects::effects(content.0, illnesses, *sim, clock.tick).need
+            }
+            _ => crate::illness::effects::WELL,
+        };
         let away = if at_work {
             content.0.tuning.at_work_decay_scale
         } else {
@@ -119,7 +134,10 @@ pub fn decay_needs(content: Res<Content>, mut query: Query<DecayRow>) {
             1.0
         };
         for id in NeedId::ALL {
-            needs.drain(id, drain_amount(rates, id, personality, away, asleep));
+            needs.drain(
+                id,
+                drain_amount(rates, id, personality, away, asleep) * scale[id.index()],
+            );
         }
         if at_work && !waiting_to_return {
             refill_work_needs(&mut needs, content.0.tuning.mood_critical_need_level);

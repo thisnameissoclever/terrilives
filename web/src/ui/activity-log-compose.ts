@@ -428,6 +428,11 @@ class LineText {
     return index === NONE ? words.SOMETHING : this.context.labels[index] ?? words.SOMETHING;
   }
 
+  /** The label the table holds at `index`, or null for no label or one it does not hold. */
+  private knownLabel(index: number): string | null {
+    return index === NONE ? null : this.context.labels[index] ?? null;
+  }
+
   private opinion(units: number, about: number): string | null {
     const points = rounded(units, 100);
     return points === null ? null : words.opinionOf(points, this.name(about));
@@ -474,6 +479,7 @@ class LineText {
       case KIND.illnessBegan: return words.head(actor, words.caughtIllness(this.label(store.label(index))));
       case KIND.illnessEnded:
         return words.head(actor, words.illnessEnded(this.label(store.label(index)), store.value(index, 1)));
+      case KIND.sickDay: return words.head(actor, words.tookSickDay(this.knownLabel(store.label(index))));
       default: return words.head(actor, words.SOMETHING);
     }
   }

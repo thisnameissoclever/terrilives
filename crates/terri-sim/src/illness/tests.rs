@@ -27,6 +27,14 @@ pub(crate) fn kind(code: u16, min_days: u16, max_days: u16, chance: f32) -> Illn
         concern_strength: 6.0,
         concern_build_days: 2,
         satisfaction_loss_per_day: 0.35,
+        // Illness slice 2: no effect on needs, sleep, walking or activity.
+        // The threshold cannot be switched off, so it is the highest.
+        need_decay: [1.0; terri_core::NEED_COUNT],
+        sleep_length: 1.0,
+        extra_walk_ticks: 0,
+        activity_multipliers: Vec::new(),
+        stay_home_severity: 1.0,
+        admin_give: false,
     }
 }
 
@@ -324,6 +332,7 @@ fn a_worked_shift_raises_the_real_daily_roll() {
         pack.illness = terri_data::pack::IllnessTable {
             roll_minute: ROLL as u32,
             kinds: vec![sure.clone()],
+            sick_day_score_share: 0.5,
         };
     });
     assert_eq!(

@@ -1114,10 +1114,11 @@
         "content/tuning.toml",
         "content/personalities.toml",
         "crates/terri-sim/src/systems/needs.rs",
-        "crates/terri-sim/src/attendance.rs"
+        "crates/terri-sim/src/attendance.rs",
+        "crates/terri-sim/src/illness/effects.rs"
       ],
       "review": {
-        "basis": "Every need decays during travel, waiting and activity. Personality, sleeping and working change the rate. Commuting uses ordinary decay. At work, Hunger, Bladder and Social refill to 50 on the tick that would make them Critical. Arrival also refills those needs when Low or Critical. Waiting to return home receives no refill."
+        "basis": "Every need decays during travel, waiting and activity. Personality, sleeping, working and illness change the rate. A cold or the flu speeds Energy, Hygiene and Comfort, and the flu also Fun. Commuting uses ordinary decay. At work, Hunger, Bladder and Social refill to 50 on the tick that would make them Critical. Arrival also refills those needs when Low or Critical. Waiting to return home receives no refill."
       }
     },
     {
@@ -1228,6 +1229,7 @@
       "sources": [
         "content/tuning.toml",
         "crates/terri-sim/src/illness.rs",
+        "crates/terri-sim/src/illness/effects.rs",
         "crates/terri-sim/src/illness/mood.rs",
         "crates/terri-sim/src/illness/roll.rs",
         "web/index.html",
@@ -1240,7 +1242,20 @@
         "web/src/ui/mood-panel.ts"
       ],
       "review": {
-        "basis": "A well housemate rolls once a day late in the evening, more often after a shift. A cold lasts 3 to 6 days and the flu 7 to 14. Severity rises, holds and falls. It lowers the ill housemate's mood and life satisfaction and worries housemates who do not hate them. The setting ends every current illness when switched off. Needs, walking, sleep and work are not changed yet, and housemates do not pass illness on yet. The roster thermometer, status line, Overview mood line and Log lines show it."
+        "basis": "A well housemate rolls once a day late in the evening, more often after a shift. A cold lasts 3 to 6 days and the flu 7 to 14. Severity rises, holds and falls. It lowers the ill housemate's mood and life satisfaction and worries housemates who do not hate them. The setting ends every current illness when switched off. Housemates do not pass illness on yet. Each effect scales with severity. A cold makes Energy, Hygiene and Comfort fall faster and the flu also Fun; Hunger, Bladder and Social are unchanged. Sleep lasts longer, a tile takes more game minutes to walk, in whole minutes, and the appeal of exercise and swimming falls for the ill person's own choices, not for orders. A cold peaks at 1.25, 1.15 and 1.2 times decay, 1.15 times sleep, one extra walking minute and 0.5 appeal; the flu at 1.6, 1.25, 1.4 and 1.15 times decay, 1.35 times sleep, two extra minutes and 0.15 appeal. The roster thermometer, status line, Overview mood line and Log lines show it."
+      }
+    },
+    {
+      "id": "sick-days",
+      "article": "the-world",
+      "section": "sick-days",
+      "sources": [
+        "content/tuning.toml",
+        "crates/terri-sim/src/attendance.rs",
+        "crates/terri-sim/src/attendance/sick_days.rs"
+      ],
+      "review": {
+        "basis": "When a shift starts, a worker at home who is not at work or walking to work stays home if the illness severity is at least the kind's stay-home level: a cold at its worst, the flu from half its peak. The decision is made once, in the start minute, and holds if the illness ends. A sick day pays nothing, adds no trip fare and counts half the score of the same shift fully worked, where a missed shift counts zero. Go to work still sends the worker, and a worker sent and turned back before working any minute is still on a sick day. Orders for a worker home sick raise no work-conflict confirmation and the worker is not late. Sick days have no limit."
       }
     }
   ],

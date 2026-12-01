@@ -795,6 +795,13 @@ topic_memory_avoidance = 0.9
 # most 1.
 topic_memory_min_factor = 0.1
 
+# Walking (illness slice 2, [IL-effects] item 4 in
+# docs/specs/2026-11-28-illness.md). The game minutes a well housemate takes
+# to walk one tile, from 1 to 16: 4 is a quarter of a tile a minute, the pace
+# every housemate has always walked. An illness adds extra_walk_ticks at its
+# peak. Every travel estimate reads the same pace.
+walk_ticks_per_tile = 4
+
 # ============================================================================
 # The satisfaction axis - M2e, [E1]/[E2] in
 # docs/specs/2026-08-01-m2e-satisfaction-hobbies-career-design.md.
@@ -1228,6 +1235,12 @@ balance_half_life_minutes = 720
 [illness]
 # 23:00, after day shifts have settled, so a housemate wakes up ill.
 roll_minute = 1380
+# Illness slice 2 ([IL-work] item 4): a sick day pays nothing and adds this
+# share of the score of the same shift fully worked to the weekly review,
+# from 0 to 1. 0.5 is the owner's ruling: half the penalty of a missed shift.
+# Task 10 of the slice 2 plan measured it against 0 in
+# docs/specs/2026-11-30-illness-slice-2-verification.md.
+sick_day_score_share = 0.5
 
 # Each daily_chance comes from measurement 3 and the flu's
 # satisfaction_loss_per_day from measurement 2 in
@@ -1251,6 +1264,29 @@ mood_penalty = 15.0
 concern_strength = 3.0
 concern_build_days = 1
 satisfaction_loss_per_day = 0.2
+# Illness slice 2 ([IL-effects]). Every value is the effect at severity 1
+# and scales with severity. need_decay, sleep_length, extra_walk_ticks,
+# activity_multipliers and stay_home_severity are the slice 2 plan's
+# proposals, kept after the Task 10 measurements in
+# docs/specs/2026-11-30-illness-slice-2-verification.md: a cold keeps a
+# worker home for 1 to 2 shifts and nobody died. need_decay multiplies how fast each named need falls,
+# from 1 to 3; a need not named falls as when well, so illness never makes
+# anyone hungrier. Energy carries "tires faster"; hygiene and comfort are
+# the symptoms.
+need_decay = { energy = 1.25, hygiene = 1.15, comfort = 1.2 }
+# How many times as long a sleep lasts, from 1 to 2: about an hour more of
+# an eight-hour sleep.
+sleep_length = 1.15
+# Extra game minutes per tile walked, from 0 to 8: 5 minutes a tile at the
+# peak instead of 4.
+extra_walk_ticks = 1
+# The appeal of actions with each tag, from 0 to 1. Each tag must be carried
+# by some action or chain step.
+activity_multipliers = { exercise = 0.5, pool_swimming = 0.5 }
+# A worker stays home at a shift's start from this severity, above 0 and at
+# most 1. A cold keeps them home only at its worst.
+stay_home_severity = 1.0
+admin_give = false
 
 # Measured and UNMEASURED values as marked for the cold.
 [[illness.kinds]]
@@ -1268,3 +1304,16 @@ mood_penalty = 30.0
 concern_strength = 6.0
 concern_build_days = 2
 satisfaction_loss_per_day = 0.334
+# Illness slice 2, kept after the Task 10 measurements, as for the cold: a
+# flu keeps a worker home for 4 to 7 shifts and nobody died.
+need_decay = { energy = 1.6, hygiene = 1.25, comfort = 1.4, fun = 1.15 }
+# Nearly three hours more of an eight-hour sleep at the peak.
+sleep_length = 1.35
+# 6 minutes a tile at the peak instead of 4.
+extra_walk_ticks = 2
+activity_multipliers = { exercise = 0.15, pool_swimming = 0.15 }
+# From severity 0.5 rising to 0.5 easing: 67.5% of the course.
+stay_home_severity = 0.5
+# The kind the admin panel's Give the flu button starts. Exactly one kind
+# carries admin_give = true.
+admin_give = true

@@ -478,8 +478,48 @@ pub fn pack_with_illness(kinds: Vec<terri_data::pack::IllnessKind>) -> &'static 
     pack.illness = terri_data::pack::IllnessTable {
         roll_minute: 1380,
         kinds,
+        sick_day_score_share: 0.5,
     };
     Box::leak(Box::new(pack))
+}
+
+/// Illness slice 2: the code of [`sick_day_kind`].
+pub const SICK_DAY_KIND: u16 = 9;
+
+/// Illness slice 2: a common kind that only keeps a worker home. It never
+/// begins on its own, changes no need, mood, sleep, walk or appeal, rises
+/// over the first quarter of its course, falls over the last twentieth and
+/// keeps a worker home from severity 0.5. A one-day course is at exactly
+/// 0.5 when it is 180 minutes old and at its worst from minute 360 to
+/// minute 1368.
+pub fn sick_day_kind() -> terri_data::pack::IllnessKind {
+    terri_data::pack::IllnessKind {
+        code: SICK_DAY_KIND,
+        label: "Sick day test illness".into(),
+        mood_label: "Has the sick day test illness".into(),
+        class: terri_data::pack::IllnessClass::Common,
+        min_days: 1,
+        max_days: 30,
+        rise_permille: 250,
+        fall_permille: 50,
+        daily_chance: 0.0,
+        shift_multiplier: 1.0,
+        mood_penalty: 0.0,
+        concern_strength: 0.0,
+        concern_build_days: 1,
+        satisfaction_loss_per_day: 0.0,
+        need_decay: [1.0; terri_core::NEED_COUNT],
+        sleep_length: 1.0,
+        extra_walk_ticks: 0,
+        activity_multipliers: Vec::new(),
+        stay_home_severity: 0.5,
+        admin_give: false,
+    }
+}
+
+/// Makes [`sick_day_kind`] `pack`'s only illness kind.
+pub fn with_sick_day_kind(pack: &mut ContentPack) {
+    pack.illness.kinds = vec![sick_day_kind()];
 }
 
 /// The knobs the simulation actually runs on, read from the same content
@@ -641,7 +681,7 @@ pub(crate) fn enclose(sim: &mut Sim) {
 /// Assert complete current admission without changing the live fixture.
 pub(crate) fn assert_current_admission(sim: &Sim) {
     let before = sim.current_v19_view();
-    let restored = crate::save::v37::restore(
+    let restored = crate::save::v38::restore(
         before.0.clone(),
         sim.world().resource::<Content>().0,
         crate::save::Carried::for_load(sim.world()),

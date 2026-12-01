@@ -74,6 +74,8 @@ Personality changes each need's ordinary loss and positive refill. Negative acti
 
 Sleep and work slow ordinary need loss. While someone is at work, meals, toilet breaks and company automatically restore Hunger, Bladder and Social to about halfway before those needs become Critical. Arriving at work with those needs Low or Critical also restores them. The other four needs continue falling. Commuting and waiting to return home receive no automatic refill.
 
+A cold or the flu makes Energy, Hygiene and Comfort fall faster, and the flu also makes Fun fall faster. Hunger, Bladder and Social are not affected. The effect is larger the worse the illness is. See [what illness changes day to day](mood-and-personality/#illness-effects).
+
 All meters have a floor and ceiling, so excess benefit cannot be saved for later.
 
 :::numbers Numbers and limits
