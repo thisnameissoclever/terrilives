@@ -9,7 +9,7 @@ A cold or the flu now changes how a housemate gets through the day, and a worker
 - A worker who is at home and too ill when a shift starts stays home for a sick day. A cold keeps someone home only at its worst. The flu keeps someone home from half of its worst until it eases back below half.
 - A sick day pays nothing and counts as half the score a full shift would have earned in the weekly review. A missed shift counts as zero. Several sick days in a week can cost a good week toward a promotion, and a week of only sick days is a poor week. There is no limit on sick days.
 - Go to work still sends a housemate who is home sick. They are paid for the time they work, and the shift counts as an ordinary late shift. Arriving after the shift started costs points for the minutes missed, and working while ill costs nothing extra. If you send them and then give an order that turns them back before they reach work, the shift is still a sick day.
-- The admin panel's Needs section has a button that gives the selected housemate the flu. It is off while illness is off in Options.
+- The admin panel's Needs section has a button that gives the housemate chosen in the panel the flu. It is off while illness is off in Options.
 
 ## Improved
 

@@ -319,7 +319,8 @@ describe('the sick-day box on the page', () => {
     const note = box().querySelector('.career-work-note')!;
     expect(button.disabled).toBe(true);
     expect(note.id).toBe('career-work-note');
-    expect(button.getAttribute('aria-describedby')).toBe(note.id);
+    expect(box().querySelector('.career-work-text')!.id).toBe('career-work-text');
+    expect(button.getAttribute('aria-describedby'), 'the box text first, then the note').toBe(`career-work-text ${note.id}`);
     draw(sick());
     expect(button.getAttribute('aria-describedby'), 'enabled again').toBeNull();
   });

@@ -878,6 +878,7 @@ export function createCareerPanelSurface(
   workButton.textContent = GO_TO_WORK_LABEL;
   setActionIntent(workButton, 'affirmative');
   const workText = line(doc, 'career-work-text');
+  workText.id = 'career-work-text';
   const workNote = line(doc, 'career-work-note');
   workNote.id = 'career-work-note';
   // The text comes first in the document, so assistive technology reads what the box says before the
@@ -1197,10 +1198,13 @@ export function createCareerPanelSurface(
     // settles, as the sleeping place controls do.
     if (focusedHere && disabled && doc.activeElement !== section) section.focus();
     workButton.disabled = disabled || !(view?.enabled ?? false);
-    // A Go to work that the box turns off (the shift is too far away, the worker is already at work, or a sick day's
-    // walk would end after the shift) is described by the reason beside it.
-    if (view !== null && !view.enabled && !workNote.hidden && workNote.textContent !== '') {
-      workButton.setAttribute('aria-describedby', workNote.id);
+    // A Go to work that the box turns off (the shift is too far away, the worker is already at work or on the way, or
+    // a sick day's walk would end after the shift) is described by the box's text and note together. The reason is
+    // the text in some states ("At work until 14:00.") and the note in others (too early, or the sick-day walk), so
+    // each element is named only while it is visible and has content.
+    const reasonIds = [workText, workNote].filter(node => !node.hidden && node.textContent !== '').map(node => node.id);
+    if (view !== null && !view.enabled && reasonIds.length > 0) {
+      workButton.setAttribute('aria-describedby', reasonIds.join(' '));
     } else {
       workButton.removeAttribute('aria-describedby');
     }

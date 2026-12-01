@@ -2733,7 +2733,7 @@
             "height": 844
           },
           "devicePixelRatio": 1,
-          "captureMethod": "Headless Chromium touch-device viewport screenshot of a played new game on the production build of this branch; no image edits. The admin panel was opened with ~ on the Housemate tab with Tim chosen, and Fill Tim's needs was pressed so Undo shows its label. Needs shows Give Tim the flu, available because illness is on.",
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of a played new game on the production build of this branch; no image edits. The admin panel was opened with ~ on the Housemate tab with Tim chosen. Nothing was changed before the capture, so Undo shows its plain label. Needs shows Give Tim the flu, available because illness is on.",
           "sourceImageSha256": "59495550407b9a2959167d62b71c56efe8f525ea0295040b4f8bdcb90e0651f1"
         }
       },

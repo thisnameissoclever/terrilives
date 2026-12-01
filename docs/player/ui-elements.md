@@ -144,7 +144,7 @@ The Go to work box tells you when the selected person's next shift starts or sta
 
 Arriving early is on time. The time before the shift starts is not paid, and it counts as no missed work. Arriving after the shift has started counts the minutes between the start and arrival as missed work. The same is true for a housemate who stayed home [sick](the-world/#sick-days) when the shift began: the button still sends them, and what they miss is counted from the start of the shift.
 
-The button is unavailable, with a note saying why, when the shift is further away than that, when the person is already at work, on the way to work or on the way home, and when they have no shift in the next seven days. If the person has no way out of the house to work, the command is refused with the message They cannot find a way out to work. See [work and pay](the-world/#careers).
+The button is unavailable when the shift is further away than that, when the person is already at work, on the way to work or on the way home, and when they have no shift in the next seven days. The box beside the button says why, in its first line or its note. If the person has no way out of the house to work, the command is refused with the message They cannot find a way out to work. See [work and pay](the-world/#careers).
 
 :::illustration sick-day-career
 
@@ -395,9 +395,9 @@ Review shows the assembled draft. Expand a section to inspect its settings or ch
 
 ## Work-conflict confirmation {#work-confirmation}
 
-Give a new order that conflicts with a person's work due or underway. A paused dialog names every affected person, remaining shift time, and pay/performance consequences. Proceed sends the instruction; Cancel sends nothing and preserves the queues and attendance. It can cover both participants in a conversation.
+Give a new order that conflicts with a person's work due or underway. A paused dialog names every affected person, the remaining shift time, and pay/performance consequences. The sick-day form below leaves out the remaining shift time. Proceed sends the instruction; Cancel sends nothing and preserves the queues and attendance. It can cover both participants in a conversation.
 
-For a person whose open shift is a [sick day](the-world/#sick-days), the dialog also says what Proceed costs. It names the illness and says the shift stays a sick day, with no pay and about a number of points off the shift's score. Cancel says that the person keeps going to work and when they would arrive, with the pay and score cost of arriving late. If the illness that kept them home has ended, Proceed says they were too ill with that illness when the shift started instead.
+For a person whose open shift is a [sick day](the-world/#sick-days), the dialog also says what Proceed costs. This form appears only when Go to work has already sent the sick worker, because a new order for a worker kept home does not open the dialog. It names the illness and says the shift stays a sick day, with no pay and about a number of points off the shift's score. Cancel says that the person keeps going to work and when they would arrive, with the pay and score cost of arriving late. If the illness that kept them home has ended, Proceed says they were too ill with that illness when the shift started instead.
 
 Older accepted orders can already delay work without another prompt. Your order retains priority even through critical needs. See [orders and attendance](home-and-controls/#orders).
 

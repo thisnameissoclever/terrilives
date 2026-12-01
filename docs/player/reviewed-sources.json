@@ -899,7 +899,7 @@
     "web/src/ui/career-graph-modal.ts": "428ade6d9cb943013af03ee0b8b5804182dba4fb2236b20bad8b86d4f98a336d",
     "web/src/ui/career-graph-words.ts": "d3ec82c7028345085a496017be1f5aac36dbbe8f61666d20c66594a325515b8d",
     "web/src/ui/career-graph.ts": "50873f465f2b488a8d7e64b459ca6565578837831cbc8e2e78a5f7647171cdab",
-    "web/src/ui/career-panel.ts": "87905487ac65bb161b015270093488c23c96c1e476fc712589bcb63ab64fb2ac",
+    "web/src/ui/career-panel.ts": "151d377e67dcad33a4e85efc5ea5e4f8636c595cd1fdbe3ba958aba694d4a7b8",
     "web/src/ui/catalogue-previews.ts": "e00278bfffb786113a73544cc9a0fdadc0c9897d0d7c8775ade1c654009ae45e",
     "web/src/ui/character-creator/animation-metadata.ts": "6c2fb8840f561dea740acf6c46826a5f49cede4ae914e5098f501ada836f8c0b",
     "web/src/ui/character-creator/clock.ts": "0dfae14bcceb79daedbc8b45bba97127e8c8af8d688007cae3b0418cb703c8ab",

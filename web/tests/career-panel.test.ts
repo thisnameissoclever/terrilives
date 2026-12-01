@@ -730,8 +730,15 @@ describe('career panel surface', () => {
       note: 'Go to work becomes available at 04:00, two hours before the shift.' }));
     expect(button().disabled).toBe(true);
     expect(button().textContent, 'the label does not change when disabled').toBe('Go to work');
-    expect(button().getAttribute('aria-describedby'), 'a disabled button points at its reason').toBe('career-work-note');
+    expect(button().getAttribute('aria-describedby'), 'a disabled button points at its text and its note').toBe('career-work-text career-work-note');
     expect(box().querySelector('.career-work-note')?.id).toBe('career-work-note');
+    expect(box().querySelector('.career-work-text')?.id).toBe('career-work-text');
+    // At work the reason is the box text ("At work until 14:00."); the note only repeats the schedule.
+    render(work({ state: 'atWork', enabled: false, late: false, text: 'At work until 14:00.', note: 'Office clerk, Day shift.' }));
+    expect(button().disabled).toBe(true);
+    expect(button().getAttribute('aria-describedby'), 'the reason is the box text, so it is named first').toBe('career-work-text career-work-note');
+    render(work({ state: 'atWork', enabled: false, late: false, text: 'At work until 14:00.', note: '' }));
+    expect(button().getAttribute('aria-describedby'), 'an empty note is left out').toBe('career-work-text');
     expect(box().querySelector('.career-work-text')?.classes()).not.toContain('career-work-late');
     render(work({ state: 'due', enabled: true, late: false, text: 't', note: 'n' }));
     render({ ...work({ state: 'due', enabled: true, late: false, text: 't', note: 'n' }), pending: true, status: 'Sending them to work…' });
