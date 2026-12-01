@@ -1128,6 +1128,17 @@ impl SimHandle {
             .map_or_else(String::new, |view| view.label)
     }
 
+    /// The content label of the illness kind with code `kind`, such as
+    /// "Flu", for the sick-day lines that name an illness after it has
+    /// ended; empty for a code no kind has, including one too large to be a
+    /// kind code.
+    pub fn illness_kind_label(&self, kind: u32) -> String {
+        u16::try_from(kind)
+            .ok()
+            .and_then(|kind| self.sim.illness_kind_label(kind))
+            .map_or_else(String::new, str::to_owned)
+    }
+
     /// Give the flu (illness slice 2): `[kind code, length days]`, what the
     /// admin panel's button sends as `StartIllness` for the housemate at
     /// `entity_index` now. The kind is the one the content marks

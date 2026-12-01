@@ -363,6 +363,15 @@ impl crate::Sim {
         view(&self.world, *sim)
     }
 
+    /// The current content's label for the illness kind with code `kind`,
+    /// such as "Flu", or `None` when no kind has that code. The sick-day
+    /// lines read it to name an illness after it has ended, from the kind
+    /// the sick-day mark keeps.
+    pub fn illness_kind_label(&self, kind: u16) -> Option<&str> {
+        let pack = self.world.get_resource::<Content>()?.0;
+        pack.illness.kind(kind).map(|kind| kind.label.as_str())
+    }
+
     /// What the admin panel's Give the flu button starts for the living
     /// housemate at entity `index` now (illness slice 2): the code of the one
     /// kind the content marks `admin_give`, and a length in whole days drawn

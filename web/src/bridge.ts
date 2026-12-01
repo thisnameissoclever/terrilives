@@ -2019,6 +2019,17 @@ export class SimBridge {
     return this.handle.illness_label_of(entityIndex);
   }
 
+  /**
+   * The content label of the illness kind with code `kind`, such as "Flu"
+   * (`illness_kind_label`), for the sick-day lines that name the illness
+   * after it has ended, including after a load. Null for a code no kind has.
+   */
+  illnessKindLabel(kind: number): string | null {
+    if (!isU32(kind)) return null;
+    const label = this.handle.illness_kind_label(kind);
+    return label === '' ? null : label;
+  }
+
   private readonly illnessKindLabels = new Map<number, string>();
 
   /**

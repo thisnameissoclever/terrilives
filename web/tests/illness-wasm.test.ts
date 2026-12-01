@@ -58,6 +58,18 @@ function startFlu(sim: SimBridge, person: { sim: number }, elapsed: number, dept
 }
 
 describe('illness through the released wasm', () => {
+  it("reads a kind's label by its code, and null for an unknown code", () => {
+    withGame(sim => {
+      expect(sim.illnessKindLabel(1)).toBe('Cold');
+      expect(sim.illnessKindLabel(FLU)).toBe('Flu');
+      expect(sim.illnessKindLabel(0)).toBeNull();
+      expect(sim.illnessKindLabel(99)).toBeNull();
+      expect(sim.illnessKindLabel(65_536 + FLU)).toBeNull();
+      expect(sim.illnessKindLabel(-1)).toBeNull();
+      expect(sim.illnessKindLabel(1.5)).toBeNull();
+    });
+  });
+
   it('reads nothing for a well housemate', () => {
     withGame(sim => {
       const { index } = firstHousemate(sim);

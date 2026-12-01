@@ -103,6 +103,19 @@ fn illness_label_of_is_empty_when_well() {
     assert_eq!(ill.illness_label_of(index), "Flu");
 }
 
+/// The label of a kind by its code, for the sick-day lines that name an
+/// illness after it has ended: the shipped cold and flu, and empty for a
+/// code no kind has, including one too large for a kind code.
+#[test]
+fn illness_kind_label_reads_the_content_label_by_code() {
+    let handle = SimHandle::from_lot();
+    assert_eq!(handle.illness_kind_label(1), "Cold");
+    assert_eq!(handle.illness_kind_label(FLU), "Flu");
+    assert_eq!(handle.illness_kind_label(0), "");
+    assert_eq!(handle.illness_kind_label(99), "");
+    assert_eq!(handle.illness_kind_label(u32::from(u16::MAX) + 1 + FLU), "");
+}
+
 /// True means the command was queued; nothing changes until the drain.
 #[test]
 fn set_common_illness_enabled_is_queue_acceptance_only() {
