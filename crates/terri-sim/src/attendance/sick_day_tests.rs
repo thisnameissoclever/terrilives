@@ -422,6 +422,46 @@ fn orders_for_a_worker_home_sick_raise_no_work_conflict_and_no_lateness() {
     assert_eq!(read(&mut sim), (1, true), "the same worker unmarked");
 }
 
+/// Review finding R2: a worker kept home whom the player has sent to work,
+/// but who has not left yet (one waiting to climb out of the pool, say), is
+/// no longer home sick to any reader. The lateness ramp applies again, as
+/// `home_sick` and the work-conflict check already say.
+#[test]
+fn a_worker_sent_but_not_yet_left_is_late_again() {
+    let (mut sim, worker, _) = sick_fixture();
+    ill_at(&mut sim, worker, START, AT_THRESHOLD);
+    to_the_start(&mut sim);
+    for _ in 0..10 {
+        sim.tick();
+    }
+    sim.world_mut()
+        .get_mut::<Needs>(worker)
+        .unwrap()
+        .set(NeedId::Hunger, 0.0);
+    let late = |sim: &mut Sim| {
+        let tick = now(sim);
+        let needs = *sim.world().get::<Needs>(worker).unwrap();
+        let mut state =
+            bevy_ecs::system::SystemState::<crate::shifts::ShiftRhythm>::new(sim.world_mut());
+        state
+            .get(sim.world())
+            .lateness(worker, &needs, tick)
+            .is_some()
+    };
+    assert!(super::sick_days::home_sick(sim.world(), worker));
+    assert!(!late(&mut sim), "home sick");
+    let id = sim_id(&sim, worker);
+    sim.world_mut()
+        .resource_mut::<super::Attendance>()
+        .bind_manual_trip(id, START);
+    assert!(
+        kept_home(&sim, worker),
+        "the mark stands until a worked minute"
+    );
+    assert!(!super::sick_days::home_sick(sim.world(), worker));
+    assert!(late(&mut sim), "sent, so late again");
+}
+
 /// Decided rule 6: the Go to work box reads a sick day, and the command
 /// is accepted as for a late worker.
 #[test]

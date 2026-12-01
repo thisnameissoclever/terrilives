@@ -1513,6 +1513,14 @@ fn contested_score(score: f32, multiplier: f32) -> f32 {
     score.min(score * multiplier)
 }
 
+/// The minutes a wander takes, the time its survival risk weighs: the
+/// pause, then the radius walked at `ticks_per_tile`, the housemate's own
+/// pace. A well housemate's pace is the tuned `walk_ticks_per_tile`, so
+/// their wander is the tuned one.
+pub(crate) fn wander_ticks(tuning: &terri_data::pack::Tuning, ticks_per_tile: u32) -> u32 {
+    tuning.wander_pause_ticks + tuning.wander_radius_tiles * ticks_per_tile
+}
+
 /// Idle agents scan advertisements, sample one weighted by score, reserve
 /// it, and path to it. Serialized on purpose: reservation is contended
 /// state, so it runs in deterministic entity order per [D4].
@@ -2495,8 +2503,7 @@ pub fn select_action(
             &ill.need,
             instinct,
             &[],
-            content.0.tuning.wander_pause_ticks
-                + content.0.tuning.wander_radius_tiles * content.0.tuning.walk_ticks_per_tile,
+            wander_ticks(&content.0.tuning, ill.walk_ticks_per_tile),
             0.0,
             false,
             deprivation,

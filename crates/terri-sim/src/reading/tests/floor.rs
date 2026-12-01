@@ -709,6 +709,49 @@ fn a_worker_home_sick_tidies_a_floor_book() {
     );
 }
 
+/// Review finding R2: a worker kept home sick whom the player has sent to
+/// work, but who has not left yet, is due at work again, so a floor book
+/// does not hold them.
+#[test]
+fn a_worker_home_sick_but_sent_to_work_leaves_a_floor_book() {
+    let (mut sim, person, shelf, _seat, title) = fixture("armchair");
+    purchase(&mut sim, Some(shelf), &title);
+    edit_copy(&mut sim, |book| {
+        book.location = BookLocation::Lot { x: 15.0, y: 12.0 }
+    });
+    sim.world_mut()
+        .entity_mut(person)
+        .insert(Needs::all_at(100.0));
+    let id = *sim.world().get::<SimId>(person).unwrap();
+    let tick = now(&sim);
+    let mut attendance = sim
+        .world_mut()
+        .resource_mut::<crate::attendance::Attendance>();
+    attendance.shifts.insert(
+        id,
+        terri_core::save_v17::SavedScheduledShift {
+            sim: id.0,
+            career: 0,
+            start_tick: tick,
+            end_tick: tick + 480,
+            worked_ticks: 0,
+            accounted_tick: tick,
+            pay_cents: 0,
+            settled: false,
+            legacy: false,
+        },
+    );
+    attendance.bind_manual_trip(id, tick);
+    sim.world_mut()
+        .resource_mut::<crate::attendance::SickDays>()
+        .mark_home(id, tick, 2);
+    crate::reading::floor::claim(sim.world_mut());
+    assert!(
+        sim.world().get::<Path>(person).is_none(),
+        "the worker sent to work leaves the book"
+    );
+}
+
 /// Illness slice 2, [IL-work] item 1: a reader kept home sick when the
 /// shift starts keeps reading instead of taking the book back to leave.
 #[test]

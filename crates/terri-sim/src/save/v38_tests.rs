@@ -481,3 +481,88 @@ fn admin_job_leave_and_shift_edits_clear_the_kept_home_mark() {
         sim.end_admin();
     }
 }
+
+/// Review finding R4: a sick-day row, kept home or settled, whose illness
+/// kind is not one of the content's kinds is refused as an invalid value,
+/// and the live world is unchanged.
+#[test]
+fn a_sick_day_row_with_an_unknown_illness_kind_is_refused() {
+    let (sim, _, _) = sick_world();
+    let valid = sim.save_snapshot_v38();
+    let unknown = SICK_DAY_KIND + 1;
+    assert!(sim
+        .world()
+        .resource::<Content>()
+        .0
+        .illness
+        .kind(unknown)
+        .is_none());
+    let mut kept = valid.clone();
+    kept.kept_home[0].kind = unknown;
+    let mut settled = valid.clone();
+    settled.sick_days[0].kind = unknown;
+    for (rule, snapshot) in [("kept home", kept), ("settled", settled)] {
+        let mut target = empty_like(&sim);
+        target
+            .load_snapshot_v38(valid.clone())
+            .expect("the valid snapshot loads");
+        let before = (target.save_snapshot_v38(), target.world_hash());
+        assert_eq!(
+            target.load_snapshot_v38(snapshot),
+            Err(crate::SaveError::InvalidValue),
+            "{rule}"
+        );
+        assert_eq!(
+            (target.save_snapshot_v38(), target.world_hash()),
+            before,
+            "{rule}: the live world is unchanged"
+        );
+    }
+}
+
+/// Review finding R1: the check of the sick-day rows against the outcomes
+/// is linear. The largest lists a save may hold, 100,000 outcomes and
+/// 100,000 sick days, must pass in 2 seconds. Measured in a debug build on
+/// 2026-11-30: 0.15 seconds with the index, 18.9 seconds with the search
+/// of the whole list for each row that it replaced.
+#[test]
+fn the_largest_sick_day_list_validates_quickly() {
+    let (mut sim, _, id) = sick_world();
+    let n = super::MAX_LIST_ENTRIES as u64;
+    let (outcome, score) = {
+        let attendance = sim.world().resource::<crate::attendance::Attendance>();
+        let outcome = attendance
+            .outcomes
+            .iter()
+            .find(|outcome| outcome.sim == id.0 && outcome.start_tick == START)
+            .cloned()
+            .expect("the settled outcome");
+        let score = sick_days(&sim).settled(id, START).unwrap();
+        (outcome, score)
+    };
+    // Far from every real start, so no row repeats one.
+    let first = 1_000_000_000;
+    {
+        let world = sim.world_mut();
+        let mut attendance = world.resource_mut::<crate::attendance::Attendance>();
+        attendance.outcomes.clear();
+        attendance.outcomes.extend((0..n).map(|k| {
+            let mut copy = outcome.clone();
+            copy.start_tick = first + k;
+            copy.end_tick = first + k + (outcome.end_tick - outcome.start_tick);
+            copy
+        }));
+        let mut days = world.resource_mut::<SickDays>();
+        *days = SickDays::default();
+        for k in 0..n {
+            days.record_settled(id, first + k, score, SICK_DAY_KIND);
+        }
+    }
+    let started = std::time::Instant::now();
+    super::v38::validate_live(sim.world()).expect("every row matches an outcome");
+    let took = started.elapsed();
+    assert!(
+        took < std::time::Duration::from_secs(2),
+        "validating took {took:?}"
+    );
+}

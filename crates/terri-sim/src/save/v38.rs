@@ -76,7 +76,8 @@ fn validate_shape(kept: &[SavedKeptHome], sick: &[SavedSickDay]) -> Result<(), S
 }
 
 /// The checks against the restored register, each refused as an invalid
-/// value: every row names a living housemate. A kept-home row matches that person's open shift: the same
+/// value: every row names a living housemate and an illness kind the
+/// content has. A kept-home row matches that person's open shift: the same
 /// start, not settled, their current career, started and with no minute
 /// worked. A sick-day row matches an outcome with the same start that
 /// worked no minute and paid nothing, and its score is finite and from 0 to
@@ -97,6 +98,15 @@ fn validate_rows(
         .collect();
     let now = world.resource::<SimClock>().tick;
     let attendance = world.get_resource::<Attendance>();
+    let illness = &world.resource::<crate::Content>().0.illness;
+    if kept
+        .iter()
+        .map(|row| row.kind)
+        .chain(sick.iter().map(|row| row.kind))
+        .any(|kind| illness.kind(kind).is_none())
+    {
+        return Err(SaveError::InvalidValue);
+    }
     for row in kept {
         let person = *living.get(&row.sim).ok_or(SaveError::InvalidValue)?;
         let career = world.get::<Career>(person).map(|career| career.0);
@@ -113,16 +123,24 @@ fn validate_rows(
             return Err(SaveError::InvalidValue);
         }
     }
+    // Indexed once, so each row is one lookup rather than a search of the
+    // whole list. The attendance load has already refused two outcomes
+    // with one key; the first is kept, as a search would find it.
+    let mut outcomes = BTreeMap::new();
+    for outcome in attendance
+        .iter()
+        .flat_map(|attendance| &attendance.outcomes)
+    {
+        outcomes
+            .entry((outcome.sim, outcome.start_tick))
+            .or_insert(outcome);
+    }
     for row in sick {
         if !living.contains_key(&row.sim) {
             return Err(SaveError::InvalidValue);
         }
-        let outcome = attendance
-            .and_then(|attendance| {
-                attendance.outcomes.iter().find(|outcome| {
-                    outcome.sim == row.sim.0 && outcome.start_tick == row.start_tick
-                })
-            })
+        let outcome = *outcomes
+            .get(&(row.sim.0, row.start_tick))
             .ok_or(SaveError::InvalidValue)?;
         if outcome.worked_minutes != 0.0
             || outcome.pay_cents != 0

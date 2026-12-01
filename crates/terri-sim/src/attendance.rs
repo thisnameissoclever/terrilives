@@ -29,6 +29,17 @@ pub struct Attendance {
     open_base_pay: BTreeMap<SimId, (u64, Option<u32>)>,
 }
 
+#[cfg(test)]
+impl Attendance {
+    /// Binds a Go to work trip to the shift starting at `start` for `sim`,
+    /// as `depart_manually` does before it departs: the state of a worker
+    /// sent to work who has not left yet, such as one waiting to climb out
+    /// of the pool.
+    pub(crate) fn bind_manual_trip(&mut self, sim: SimId, start: u64) {
+        self.manual_trips.insert(sim, start);
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct WorkConflict {
     pub agent: u32,

@@ -303,7 +303,8 @@ impl ShiftRhythm<'_, '_> {
     /// What a late housemate's choice is told ([WL-ramp]): `None` unless
     /// `entity`'s open shift has started, the lateness allowance has not
     /// run out and a counted need of `needs` is critical, and always `None`
-    /// for a shift they were kept home sick for.
+    /// for a shift they were kept home sick for and have not been sent to
+    /// since (`sick_days::unsent_home`).
     pub fn lateness(
         &self,
         entity: Entity,
@@ -312,17 +313,17 @@ impl ShiftRhythm<'_, '_> {
     ) -> Option<crate::lateness::Lateness> {
         let (sim, career) = self.people.get(entity).ok()?;
         let sim = *sim?;
-        let shift = self
-            .attendance
-            .as_ref()?
+        let attendance = self.attendance.as_deref()?;
+        let shift = attendance
             .shifts
             .get(&sim)
             .filter(|shift| shift.career == career.0)?;
-        if self
-            .sick_days
-            .as_ref()
-            .is_some_and(|days| days.kept_home(sim, shift.start_tick))
-        {
+        if crate::attendance::sick_days::unsent_home(
+            self.sick_days.as_deref(),
+            attendance,
+            sim,
+            shift.start_tick,
+        ) {
             return None;
         }
         crate::lateness::for_choice(shift, needs, now, &self.content.0.tuning)

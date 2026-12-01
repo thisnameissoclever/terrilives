@@ -177,3 +177,67 @@ fn travel_estimates_read_the_same_pace_as_movement() {
     assert_eq!(risk(1), 0.0);
     assert!(risk(16) > 0.0);
 }
+
+/// The risk `select_action` gives the wander candidate of a housemate with
+/// the test flu at its peak and Energy critical, alone on an empty lot, on
+/// a lot whose flu adds `extra_walk_ticks` a tile.
+fn wander_risk(extra_walk_ticks: u32) -> f32 {
+    let mut flu = ill_flu();
+    flu.extra_walk_ticks = extra_walk_ticks;
+    let code = flu.code;
+    let pack = test_content::pack_with_illness(vec![flu]);
+    let mut sim = test_content::sim_with(16, 4, pack);
+    let person = sim.spawn_agent(Position { x: 1.0, y: 1.0 }, 100.0);
+    let id = *sim.world().get::<SimId>(person).unwrap();
+    let start = 20 * DAY;
+    sim.world_mut().resource_mut::<SimClock>().tick = start;
+    super::start(sim.world_mut(), id, code, start - 5 * DAY, 10);
+    sim.world_mut()
+        .resource_mut::<terri_core::save::SavedMortality>()
+        .enabled = true;
+    let mut needs = Needs::all_at(60.0);
+    needs.set(NeedId::Energy, 4.0);
+    sim.world_mut().entity_mut(person).insert(needs);
+    sim.tick();
+    let decisions = &sim
+        .world()
+        .resource::<crate::systems::autonomy::DecisionTelemetry>()
+        .0;
+    let decision = decisions
+        .iter()
+        .find(|decision| decision.agent == person.index_u32())
+        .expect("the housemate chose this minute");
+    let wander = decision.choices.last().expect("a wander candidate");
+    assert_eq!((wander.0, wander.1), (person.index_u32(), u32::MAX));
+    wander.3
+}
+
+/// Review finding R3: the wander candidate's risk times the wander at the
+/// housemate's own pace. The two flus differ only in pace, so the risks are
+/// in the ratio of the two wanders' lengths; a well housemate's length is
+/// the tuned one, bit for bit.
+#[test]
+fn the_wander_risk_times_the_wander_at_the_ill_pace() {
+    let tuning = &test_content::pack_with_illness(vec![ill_flu()]).tuning;
+    let length = |ticks_per_tile: u32| {
+        tuning.wander_pause_ticks + tuning.wander_radius_tiles * ticks_per_tile
+    };
+    assert_eq!(
+        crate::systems::action::wander_ticks(tuning, tuning.walk_ticks_per_tile),
+        length(tuning.walk_ticks_per_tile),
+        "a well housemate's wander is the tuned one"
+    );
+    let ordinary = wander_risk(0);
+    let slow = wander_risk(2);
+    assert!(
+        ordinary > 0.0,
+        "Energy is critical, so the wander has a risk"
+    );
+    let pace = tuning.walk_ticks_per_tile;
+    let variance = 1.0 + tuning.duration_variance;
+    let expected = (length(pace + 2) as f32 * variance) / (length(pace) as f32 * variance);
+    assert!(
+        (slow / ordinary - expected).abs() < 1e-4,
+        "risk {slow} against {ordinary}, expected the ratio {expected}"
+    );
+}

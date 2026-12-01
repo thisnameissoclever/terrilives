@@ -217,9 +217,29 @@ pub(crate) fn home_sick(world: &World, actor: Entity) -> bool {
         return false;
     };
     world
-        .get_resource::<SickDays>()
-        .is_some_and(|days| days.kept_home(sim, shift.start_tick))
-        && !super::manual_work_trip(world, actor)
+        .get_resource::<Attendance>()
+        .is_some_and(|attendance| {
+            unsent_home(
+                world.get_resource::<SickDays>(),
+                attendance,
+                sim,
+                shift.start_tick,
+            )
+        })
+}
+
+/// The rule every reader of an open shift applies: `sim` was kept home
+/// for the shift starting at `start` and has not been sent to work since.
+/// A worker sent but not yet gone, such as one still climbing out of the
+/// pool, is due at work again.
+pub(crate) fn unsent_home(
+    days: Option<&SickDays>,
+    attendance: &Attendance,
+    sim: SimId,
+    start: u64,
+) -> bool {
+    days.is_some_and(|days| days.kept_home(sim, start))
+        && !attendance.manual_trips.contains_key(&sim)
 }
 
 /// Clears `sim`'s kept-home mark, if any: every path that settles, removes
