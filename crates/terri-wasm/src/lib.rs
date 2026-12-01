@@ -1144,11 +1144,37 @@ impl SimHandle {
             })
     }
 
+    /// What sending the worker at `entity_index` to work now would come to
+    /// while they are kept home sick (illness slice 2), as
+    /// `[arrival_tick, pay_cents, late_points, stay_home_points]`: the tick
+    /// they would clock in (while on the way, the tick they are expected
+    /// to), the shift's pay for the minutes from then to the end, the whole
+    /// points a late arrival takes off the shift's score, and the whole
+    /// points staying home takes off. Every figure comes from the rules
+    /// that settle the shift. Empty without a sick day for a shift still
+    /// open, and for anything but a living housemate. Numbers rather than
+    /// `u32`s because ticks are `u64`, as in the other tick reads. Cheap
+    /// enough for once a game minute: one route search and one replay of
+    /// the walk.
+    pub fn go_to_work_estimate_of(&self, entity_index: u32) -> Vec<f64> {
+        self.sim
+            .go_to_work_estimate_of(entity_index)
+            .map_or_else(Vec::new, |estimate| {
+                vec![
+                    estimate.arrival_tick as f64,
+                    estimate.pay_cents as f64,
+                    f64::from(estimate.late_points),
+                    f64::from(estimate.stay_home_points),
+                ]
+            })
+    }
+
     /// The sick day of the worker at `entity_index` (illness slice 2):
-    /// `[1, start_tick, end_tick]` while kept home for the open shift,
-    /// `[2, score, base]` when their last settled shift was a sick day, with
-    /// the score that joined the week and the full shift's base, and empty
-    /// otherwise or for anything but a living housemate.
+    /// `[1, start_tick, end_tick, kind]` while kept home for the open shift,
+    /// `[2, score, base, kind]` when their last settled shift was a sick day,
+    /// with the score that joined the week and the full shift's base, and
+    /// empty otherwise or for anything but a living housemate. `kind` is the
+    /// code of the illness kind that kept them home, kept after it ends.
     pub fn sick_day_of(&self, entity_index: u32) -> Vec<f64> {
         use terri_sim::attendance::SickDayView;
         match self.sim.sick_day_of(entity_index) {
@@ -1156,9 +1182,10 @@ impl SimHandle {
             Some(SickDayView::Home {
                 start_tick,
                 end_tick,
-            }) => vec![1.0, start_tick as f64, end_tick as f64],
-            Some(SickDayView::Settled { score, base }) => {
-                vec![2.0, f64::from(score), f64::from(base)]
+                kind,
+            }) => vec![1.0, start_tick as f64, end_tick as f64, f64::from(kind)],
+            Some(SickDayView::Settled { score, base, kind }) => {
+                vec![2.0, f64::from(score), f64::from(base), f64::from(kind)]
             }
         }
     }

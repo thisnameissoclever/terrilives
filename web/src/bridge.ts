@@ -155,11 +155,24 @@ export interface IllnessStatus {
 /**
  * A worker's sick day (illness slice 2): kept home for the open shift from
  * `startTick` to `endTick`, or a last settled shift that was a sick day, with
- * the `score` that joined the week out of the full shift's `base`.
+ * the `score` that joined the week out of the full shift's `base`. `kind` is
+ * the code of the illness kind that kept them home, kept after it ends.
  */
 export type SickDayStatus =
-  | { readonly state: 'home'; readonly startTick: number; readonly endTick: number }
-  | { readonly state: 'settled'; readonly score: number; readonly base: number };
+  | { readonly state: 'home'; readonly startTick: number; readonly endTick: number; readonly kind: number }
+  | { readonly state: 'settled'; readonly score: number; readonly base: number; readonly kind: number };
+
+/** What sending a worker kept home sick to work now would come to (`SimBridge.goToWorkEstimateOf`). */
+export interface GoToWorkEstimate {
+  /** The tick they would clock in, or while on the way the tick they are expected to. */
+  readonly arrivalTick: number;
+  /** The shift's pay in cents for the minutes from that arrival to the end. */
+  readonly payCents: number;
+  /** Whole points off the shift's score for arriving then. */
+  readonly latePoints: number;
+  /** Whole points off the shift's score for staying home: the sick day's share. */
+  readonly stayHomePoints: number;
+}
 
 /**
  * What the Go to work box shows for one person ([CT-web] item 2 of the
@@ -2010,15 +2023,16 @@ export class SimBridge {
   sickDayOf(entityIndex: number): SickDayStatus | null {
     if (!isU32(entityIndex)) return null;
     const values = Array.from(this.handle.sick_day_of(entityIndex));
-    if (values.length !== 3) return null;
-    const [code, first, second] = values;
+    if (values.length !== 4) return null;
+    const [code, first, second, kind] = values;
+    if (!isU32(kind)) return null;
     if (code === 1) {
       return isTick(first) && isTick(second) && second > first
-        ? { state: 'home', startTick: first, endTick: second } : null;
+        ? { state: 'home', startTick: first, endTick: second, kind } : null;
     }
     if (code === 2) {
       const usable = Number.isFinite(first) && Number.isFinite(second) && first >= 0 && first <= second;
-      return usable ? { state: 'settled', score: first, base: second } : null;
+      return usable ? { state: 'settled', score: first, base: second, kind } : null;
     }
     return null;
   }
@@ -2047,21 +2061,26 @@ export class SimBridge {
   }
 
   /**
-   * Whole game minutes the person would walk to the street if sent to work
-   * now: `critical_choices::travel_ticks` over the route
-   * `attendance::departure_route` finds, from where they stand (the distance
-   * left, for one already walking) and at the pace
-   * `illness::effects::of_entity(..).walk_ticks_per_tile` gives now. The Career
-   * tab's Go to work line and the work-conflict dialog's Cancel line need it.
-   *
-   * NOT YET AVAILABLE: no wasm export reads the route or the pace, so this
-   * answers null, and the sick-day box then shows what needs no walk. The read
-   * to add is a `SimHandle` export `go_to_work_walk_minutes(entity_index) ->
-   * Option<u32>`, computed at most once per game minute per person; this
-   * method then calls it and nothing else changes.
+   * What sending the worker at `entityIndex` to work now would come to while
+   * they are kept home sick (`go_to_work_estimate_of`), every figure worked
+   * out by the simulation's own rules: `arrivalTick`, the tick they would
+   * clock in (while on the way, the tick they are expected to); `payCents`,
+   * the shift's pay for the minutes from then to the end; `latePoints`, the
+   * whole points arriving then takes off the shift's score; and
+   * `stayHomePoints`, the whole points staying home takes off. The walk is the
+   * movement system's own minute by minute, at the worker's pace, so a doorway
+   * wait is the only delay it leaves out. Null without a sick day for a shift
+   * still open, for anything but a living housemate, or for an unusable
+   * answer. One call costs a route search and a replay of the walk, so read it
+   * at most once a game minute.
    */
-  goToWorkWalkMinutesOf(_entityIndex: number): number | null {
-    return null;
+  goToWorkEstimateOf(entityIndex: number): GoToWorkEstimate | null {
+    if (!isU32(entityIndex)) return null;
+    const values = Array.from(this.handle.go_to_work_estimate_of(entityIndex));
+    if (values.length !== 4) return null;
+    const [arrivalTick, payCents, latePoints, stayHomePoints] = values;
+    const usable = isTick(arrivalTick) && isTick(payCents) && isU32(latePoints) && isU32(stayHomePoints);
+    return usable ? { arrivalTick, payCents, latePoints, stayHomePoints } : null;
   }
 
   familyTies(): Uint32Array {

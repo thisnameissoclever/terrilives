@@ -9,7 +9,9 @@
 //!
 //! Two lists: the open shifts a worker was kept home for (`kept_home`), and
 //! the settled shifts that became sick days with the score that joined
-//! their week (`settled`).
+//! their week (`settled`). Each mark keeps the code of the illness kind
+//! that kept the worker home, so the shift can be named for it after the
+//! illness ends.
 use super::{identity, Attendance};
 use crate::Content;
 use bevy_ecs::prelude::*;
@@ -20,21 +22,31 @@ use terri_core::{AtWork, Commuting, SimClock, SimId};
 /// `shifts::ShiftRhythm` holds it; its methods are the crate's.
 #[derive(Resource, Clone, Debug, Default, PartialEq)]
 pub struct SickDays {
-    /// Each worker kept home, with their open shift's `start_tick`.
-    kept_home: BTreeMap<SimId, u64>,
+    /// Each worker kept home, with their open shift's `start_tick` and the
+    /// illness kind's code.
+    kept_home: BTreeMap<SimId, (u64, u16)>,
     /// Each settled sick day, by worker and `start_tick`, with the score
-    /// that joined its week.
-    settled: BTreeMap<(SimId, u64), f32>,
+    /// that joined its week and the illness kind's code.
+    settled: BTreeMap<(SimId, u64), (f32, u16)>,
 }
 
 impl SickDays {
     /// Whether `sim` was kept home for the shift starting at `start`.
     pub(crate) fn kept_home(&self, sim: SimId, start: u64) -> bool {
-        self.kept_home.get(&sim) == Some(&start)
+        self.kept_home_kind(sim, start).is_some()
     }
 
-    pub(crate) fn mark_home(&mut self, sim: SimId, start: u64) {
-        self.kept_home.insert(sim, start);
+    /// The illness kind that kept `sim` home for the shift starting at
+    /// `start`, if they were.
+    pub(crate) fn kept_home_kind(&self, sim: SimId, start: u64) -> Option<u16> {
+        self.kept_home
+            .get(&sim)
+            .filter(|(kept, _)| *kept == start)
+            .map(|(_, kind)| *kind)
+    }
+
+    pub(crate) fn mark_home(&mut self, sim: SimId, start: u64, kind: u16) {
+        self.kept_home.insert(sim, (start, kind));
     }
 
     /// Clears `sim`'s kept-home mark, if any.
@@ -42,13 +54,19 @@ impl SickDays {
         self.kept_home.remove(&sim);
     }
 
-    pub(crate) fn record_settled(&mut self, sim: SimId, start: u64, score: f32) {
-        self.settled.insert((sim, start), score);
+    pub(crate) fn record_settled(&mut self, sim: SimId, start: u64, score: f32, kind: u16) {
+        self.settled.insert((sim, start), (score, kind));
     }
 
     /// The score a settled sick day of `sim`'s, starting at `start`, added
-    /// to its week.
+    /// to its week. The game reads it with the kind, through `view`.
+    #[cfg(test)]
     pub(crate) fn settled(&self, sim: SimId, start: u64) -> Option<f32> {
+        self.settled.get(&(sim, start)).map(|(score, _)| *score)
+    }
+
+    /// That sick day's score and the illness kind that kept them home.
+    fn settled_with_kind(&self, sim: SimId, start: u64) -> Option<(f32, u16)> {
         self.settled.get(&(sim, start)).copied()
     }
 
@@ -66,25 +84,31 @@ impl SickDays {
         sick: &[terri_core::SavedSickDay],
     ) {
         let days = SickDays {
-            kept_home: kept.iter().map(|row| (row.sim, row.start_tick)).collect(),
+            kept_home: kept
+                .iter()
+                .map(|row| (row.sim, (row.start_tick, row.kind)))
+                .collect(),
             settled: sick
                 .iter()
-                .map(|row| ((row.sim, row.start_tick), row.score))
+                .map(|row| ((row.sim, row.start_tick), (row.score, row.kind)))
                 .collect(),
         };
         world.insert_resource(days);
     }
 
-    /// Every kept-home mark, in `SimId` order.
-    pub(crate) fn kept_home_rows(&self) -> impl Iterator<Item = (SimId, u64)> + '_ {
-        self.kept_home.iter().map(|(sim, start)| (*sim, *start))
+    /// Every kept-home mark as `(sim, start, kind)`, in `SimId` order.
+    pub(crate) fn kept_home_rows(&self) -> impl Iterator<Item = (SimId, u64, u16)> + '_ {
+        self.kept_home
+            .iter()
+            .map(|(sim, (start, kind))| (*sim, *start, *kind))
     }
 
-    /// Every settled mark, in `(SimId, start)` order.
-    pub(crate) fn settled_rows(&self) -> impl Iterator<Item = (SimId, u64, f32)> + '_ {
+    /// Every settled mark as `(sim, start, score, kind)`, in `(SimId, start)`
+    /// order.
+    pub(crate) fn settled_rows(&self) -> impl Iterator<Item = (SimId, u64, f32, u16)> + '_ {
         self.settled
             .iter()
-            .map(|((sim, start), score)| (*sim, *start, *score))
+            .map(|((sim, start), (score, kind))| (*sim, *start, *score, *kind))
     }
 }
 
@@ -99,15 +123,17 @@ pub(crate) fn hash(world: &World, hash: &mut terri_core::FnvHasher) {
     }
     hash.write_bytes(b"sick-days-v1");
     hash.write_u64(days.kept_home.len() as u64);
-    for (sim, start) in &days.kept_home {
+    for (sim, (start, kind)) in &days.kept_home {
         hash.write_u64(u64::from(sim.0));
         hash.write_u64(*start);
+        hash.write_u64(u64::from(*kind));
     }
     hash.write_u64(days.settled.len() as u64);
-    for ((sim, start), score) in &days.settled {
+    for ((sim, start), (score, kind)) in &days.settled {
         hash.write_u64(u64::from(sim.0));
         hash.write_u64(*start);
         hash.write_u64(u64::from(score.to_bits()));
+        hash.write_u64(u64::from(*kind));
     }
 }
 
@@ -121,11 +147,16 @@ pub struct SickDayDiagnostics {
 /// What the browser reads about a worker's sick day.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SickDayView {
-    /// Kept home for the open shift from `start_tick` to `end_tick`.
-    Home { start_tick: u64, end_tick: u64 },
-    /// The last settled shift was a sick day: `score` joined the week, from
-    /// a full shift's `base`.
-    Settled { score: f32, base: f32 },
+    /// Kept home for the open shift from `start_tick` to `end_tick` by an
+    /// illness of `kind`.
+    Home {
+        start_tick: u64,
+        end_tick: u64,
+        kind: u16,
+    },
+    /// The last settled shift was a sick day, from an illness of `kind`:
+    /// `score` joined the week, from a full shift's `base`.
+    Settled { score: f32, base: f32, kind: u16 },
 }
 
 /// Whether `actor` is at home in the sense of the decision: not at work,
@@ -168,7 +199,7 @@ pub(crate) fn decide_at_start(world: &mut World, actor: Entity, sim: SimId, now:
     }
     world
         .resource_mut::<SickDays>()
-        .mark_home(sim, shift.start_tick);
+        .mark_home(sim, shift.start_tick, kind.code);
     world.resource_mut::<SickDayDiagnostics>().decisions += 1;
     let label = crate::activity_log::labels(pack).index(&kind.label);
     if let Some(mut log) = world.get_resource_mut::<crate::activity_log::ActivityLog>() {
@@ -214,12 +245,12 @@ pub(crate) fn view(world: &World, actor: Entity) -> Option<SickDayView> {
     let sim = identity(world, actor);
     let days = world.get_resource::<SickDays>()?;
     if let Some(shift) = super::open_shift(world, actor) {
-        return (shift.end_tick > now && days.kept_home(sim, shift.start_tick)).then_some(
-            SickDayView::Home {
-                start_tick: shift.start_tick,
-                end_tick: shift.end_tick,
-            },
-        );
+        let kind = days.kept_home_kind(sim, shift.start_tick)?;
+        return (shift.end_tick > now).then_some(SickDayView::Home {
+            start_tick: shift.start_tick,
+            end_tick: shift.end_tick,
+            kind,
+        });
     }
     let career = world.get::<terri_core::Career>(actor)?.0;
     let outcome = world
@@ -229,9 +260,10 @@ pub(crate) fn view(world: &World, actor: Entity) -> Option<SickDayView> {
         .rev()
         .find(|outcome| outcome.sim == sim.0)
         .filter(|outcome| outcome.career == career)?;
-    days.settled(sim, outcome.start_tick)
-        .map(|score| SickDayView::Settled {
+    days.settled_with_kind(sim, outcome.start_tick)
+        .map(|(score, kind)| SickDayView::Settled {
             score,
             base: outcome.base_score,
+            kind,
         })
 }

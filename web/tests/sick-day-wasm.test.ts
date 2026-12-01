@@ -39,7 +39,16 @@ const WALKING_FLU: [number, number] = [518, 89];
  * `shipped_worker_sick_day_replay_matches_its_golden_vector` in
  * crates/terri-wasm/src/sick_day_boundary_tests.rs.
  */
-const SICK_DAY_REPLAY_GOLDEN = 5408427261476430280n;
+const SICK_DAY_REPLAY_GOLDEN = 10612596600839389002n;
+
+/**
+ * The Go to work estimate for the ill worker 150 minutes into the kept-home
+ * shift: the same constants as
+ * `go_to_work_estimate_matches_in_the_browser_build` in
+ * crates/terri-wasm/src/sick_day_boundary_tests.rs ([L13]).
+ */
+const ESTIMATE_SENT_AFTER = 150;
+const GO_TO_WORK_ESTIMATE = { arrivalTick: 10_671, payCents: 9_337, latePoints: 19, stayHomePoints: 17 };
 
 let memory: WebAssembly.Memory;
 beforeAll(async () => {
@@ -117,12 +126,13 @@ describe('sick days through the released wasm', () => {
     withIllWorker(0, sim => {
       expect(sim.sickDayOf(WORKER)).toBeNull();
       for (let tick = SAVED_AT; tick < START; tick += 1) sim.tick();
-      expect(sim.sickDayOf(WORKER)).toEqual({ state: 'home', startTick: START, endTick: END });
+      expect(sim.sickDayOf(WORKER)).toEqual({ state: 'home', startTick: START, endTick: END, kind: FLU });
       for (let tick = START; tick <= END; tick += 1) sim.tick();
       const settled = sim.sickDayOf(WORKER);
       expect(settled?.state).toBe('settled');
       if (settled?.state !== 'settled') return;
       expect(settled.base).toBeGreaterThan(0);
+      expect(settled.kind).toBe(FLU);
       expect(settled.score).toBe(Math.fround(Math.min(100, Math.fround(settled.base * sim.sickDayScoreShare()))));
     });
   }, 60_000);
@@ -134,6 +144,14 @@ describe('sick days through the released wasm', () => {
       expect(status?.opensTick).toBeLessThan(START);
     });
   });
+
+  it('reads the Go to work estimate the native build reads', () => {
+    withIllWorker(0, sim => expect(sim.goToWorkEstimateOf(WORKER)).toBeNull());
+    withIllWorker(START - SAVED_AT + ESTIMATE_SENT_AFTER, sim => {
+      expect(sim.goToWorkEstimateOf(WORKER)).toEqual(GO_TO_WORK_ESTIMATE);
+      expect(sim.goToWorkEstimateOf(-1)).toBeNull();
+    });
+  }, 60_000);
 
   it('reads the shipped share', () => {
     withGame(sim => expect(sim.sickDayScoreShare()).toBe(0.5));

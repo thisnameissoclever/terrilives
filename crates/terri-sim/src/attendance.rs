@@ -1,8 +1,10 @@
 //! Scheduled shifts and actual attendance for player-directed work interruptions.
+pub mod go_estimate;
 #[cfg(test)]
 mod sick_day_tests;
 pub mod sick_days;
 
+pub use go_estimate::GoToWorkEstimate;
 pub use sick_days::{SickDayDiagnostics, SickDayView, SickDays};
 
 use crate::{careers::Careers, Content};
@@ -449,10 +451,10 @@ fn settle(world: &mut World, actor: Entity, sim: SimId, scoring: Scoring) {
     };
     // Illness slice 2 ([IL-work] item 3): a shift kept home sick with no
     // minute worked is a sick day. Every settlement clears the mark.
-    let sick_day = shift.worked_ticks == 0
-        && world
-            .get_resource::<SickDays>()
-            .is_some_and(|days| days.kept_home(sim, shift.start_tick));
+    let sick_kind = world
+        .get_resource::<SickDays>()
+        .and_then(|days| days.kept_home_kind(sim, shift.start_tick))
+        .filter(|_| shift.worked_ticks == 0);
     sick_days::clear(world, sim);
     let pack = world.resource::<Content>().0;
     let job = &pack.careers[shift.career as usize];
@@ -509,12 +511,16 @@ fn settle(world: &mut World, actor: Entity, sim: SimId, scoring: Scoring) {
     // [Sick-day arithmetic]: the outcome is a missed shift's, and a sick day
     // scored into the week counts the share of the full score. A forfeited
     // shift records no sick day.
-    let counted = (sick_day && scoring == Scoring::Week)
-        .then(|| sick_days::sick_score(base, pack.illness.sick_day_score_share));
-    if let Some(counted) = counted {
+    let counted = sick_kind.filter(|_| scoring == Scoring::Week).map(|kind| {
+        (
+            sick_days::sick_score(base, pack.illness.sick_day_score_share),
+            kind,
+        )
+    });
+    if let Some((counted, kind)) = counted {
         reason.push_str(&format!("; sick day, counted score {counted:.2}"));
         if let Some(mut days) = world.get_resource_mut::<SickDays>() {
-            days.record_settled(sim, shift.start_tick, counted);
+            days.record_settled(sim, shift.start_tick, counted, kind);
         }
     }
     world.resource_mut::<Attendance>().outcomes.push(outcome);
@@ -531,7 +537,7 @@ fn settle(world: &mut World, actor: Entity, sim: SimId, scoring: Scoring) {
         source,
         pay,
         ratio,
-        (scoring == Scoring::Week).then_some((counted.unwrap_or(score), read)),
+        (scoring == Scoring::Week).then_some((counted.map_or(score, |(counted, _)| counted), read)),
         crate::careers::week_of(shift.start_tick, pack.tuning.day_ticks),
     );
     world

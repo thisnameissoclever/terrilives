@@ -141,6 +141,7 @@ fn schema_37_save_of_an_ill_worker_loads_and_decides_at_the_next_start() {
         Some(terri_sim::attendance::SickDayView::Home {
             start_tick: START,
             end_tick: END,
+            kind: 2,
         }),
         "the worker is kept home at the next start"
     );

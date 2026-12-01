@@ -136,7 +136,7 @@ fn set_common_illness_enabled_is_queue_acceptance_only() {
 /// When a later change loses the onset again, repeat that search: replay each
 /// variant from a fresh shipped household, stop at the first onset or day 28,
 /// and prefer the variant closest to this one with an onset by about day 21.
-const ILLNESS_REPLAY_GOLDEN: u64 = 10_481_151_426_694_565_816;
+const ILLNESS_REPLAY_GOLDEN: u64 = 18_127_531_274_138_109_244;
 
 #[test]
 fn shipped_household_illness_replay_matches_its_golden_vector() {

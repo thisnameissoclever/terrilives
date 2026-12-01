@@ -15,7 +15,7 @@ const FLU = 2;
  * `shipped_household_illness_replay_matches_its_golden_vector` in
  * crates/terri-wasm/src/illness_boundary_tests.rs.
  */
-const ILLNESS_REPLAY_GOLDEN = 10481151426694565816n;
+const ILLNESS_REPLAY_GOLDEN = 18127531274138109244n;
 
 let memory: WebAssembly.Memory;
 beforeAll(async () => {

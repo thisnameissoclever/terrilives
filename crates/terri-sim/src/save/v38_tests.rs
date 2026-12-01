@@ -80,7 +80,8 @@ fn a_save_on_a_sick_day_continues_identically_through_settlement() {
         snapshot.kept_home,
         vec![SavedKeptHome {
             sim: id,
-            start_tick: start
+            start_tick: start,
+            kind: SICK_DAY_KIND,
         }]
     );
     assert_eq!(snapshot.sick_days.len(), 1);
@@ -117,32 +118,40 @@ fn the_sick_day_hash_block_sees_each_field() {
             "kept-home sim",
             Box::new(move |days| {
                 days.clear_home(id);
-                days.mark_home(SimId(id.0 + 50), start);
+                days.mark_home(SimId(id.0 + 50), start, SICK_DAY_KIND);
             }),
         ),
         (
             "kept-home start",
-            Box::new(move |days| days.mark_home(id, start + 1)),
+            Box::new(move |days| days.mark_home(id, start + 1, SICK_DAY_KIND)),
+        ),
+        (
+            "kept-home kind",
+            Box::new(move |days| days.mark_home(id, start, SICK_DAY_KIND + 1)),
         ),
         (
             "sick-day sim",
             Box::new(move |days| {
                 days.forget(id);
-                days.mark_home(id, start);
-                days.record_settled(SimId(id.0 + 50), START, settled);
+                days.mark_home(id, start, SICK_DAY_KIND);
+                days.record_settled(SimId(id.0 + 50), START, settled, SICK_DAY_KIND);
             }),
         ),
         (
             "sick-day start",
             Box::new(move |days| {
                 days.forget(id);
-                days.mark_home(id, start);
-                days.record_settled(id, START + 1, settled);
+                days.mark_home(id, start, SICK_DAY_KIND);
+                days.record_settled(id, START + 1, settled, SICK_DAY_KIND);
             }),
         ),
         (
             "sick-day score",
-            Box::new(move |days| days.record_settled(id, START, settled + 1.0)),
+            Box::new(move |days| days.record_settled(id, START, settled + 1.0, SICK_DAY_KIND)),
+        ),
+        (
+            "sick-day kind",
+            Box::new(move |days| days.record_settled(id, START, settled, SICK_DAY_KIND + 1)),
         ),
     ];
     for (field, edit) in edits {
@@ -201,6 +210,7 @@ fn malformed_sick_day_rows_are_refused_without_touching_the_live_world() {
                 SavedKeptHome {
                     sim: ghost,
                     start_tick: start,
+                    kind: SICK_DAY_KIND,
                 },
             );
             s
@@ -227,6 +237,7 @@ fn malformed_sick_day_rows_are_refused_without_touching_the_live_world() {
                 .map(|n| SavedKeptHome {
                     sim: SimId(n),
                     start_tick: start,
+                    kind: SICK_DAY_KIND,
                 })
                 .collect();
             s
@@ -246,6 +257,7 @@ fn malformed_sick_day_rows_are_refused_without_touching_the_live_world() {
             s.kept_home = vec![SavedKeptHome {
                 sim: ghost,
                 start_tick: start,
+                kind: SICK_DAY_KIND,
             }];
             s
         }),

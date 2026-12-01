@@ -12,6 +12,9 @@ use serde::{Deserialize, Serialize};
 pub struct SavedKeptHome {
     pub sim: SimId,
     pub start_tick: u64,
+    /// The code of the illness kind that kept them home, kept after the
+    /// illness ends so the shift can still be named for it.
+    pub kind: u16,
 }
 
 /// A settled shift that was a sick day, by its start, with the score that
@@ -21,6 +24,8 @@ pub struct SavedSickDay {
     pub sim: SimId,
     pub start_tick: u64,
     pub score: f32,
+    /// The code of the illness kind that kept them home.
+    pub kind: u16,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -57,7 +57,7 @@ fn kept_home(sim: &Sim, person: Entity) -> bool {
     sim.world()
         .resource::<SickDays>()
         .kept_home_rows()
-        .any(|(sim, _)| sim == id)
+        .any(|(sim, _, _)| sim == id)
 }
 
 fn decisions(sim: &Sim) -> u64 {
@@ -502,7 +502,7 @@ fn sick_day_records_and_marks_follow_sim_id_order_after_archetype_churn() {
         .world()
         .resource::<SickDays>()
         .kept_home_rows()
-        .map(|(sim, _)| sim)
+        .map(|(sim, _, _)| sim)
         .collect();
     assert_eq!(marks, vec![low, high]);
     assert_eq!(decisions(&sim), 2);
@@ -873,6 +873,39 @@ fn a_worker_who_dies_on_a_sick_day_leaves_no_mark() {
     assert!(kept_home(&sim, worker), "day 1 kept home");
     crate::mortality::remove_person(sim.world_mut(), worker);
     let days = sim.world().resource::<SickDays>();
-    assert!(days.kept_home_rows().all(|(sim, _)| sim != id));
-    assert!(days.settled_rows().all(|(sim, _, _)| sim != id));
+    assert!(days.kept_home_rows().all(|(sim, _, _)| sim != id));
+    assert!(days.settled_rows().all(|(sim, _, _, _)| sim != id));
+}
+
+/// Each mark keeps the kind of the illness that kept the worker home, so
+/// the screens can name it after the illness has ended: the kept-home view
+/// while the shift is open, and the settled view after it settles.
+#[test]
+fn a_sick_day_keeps_its_illness_kind_after_recovery() {
+    let (mut sim, worker, _) = sick_fixture();
+    ill_at(&mut sim, worker, START, AT_THRESHOLD);
+    to_the_start(&mut sim);
+    let id = sim_id(&sim, worker);
+    crate::illness::end(sim.world_mut(), id, crate::illness::EndReason::Admin);
+    assert_eq!(sim.illness_of(worker.index_u32()), None, "recovered");
+    assert_eq!(
+        sim.sick_day_of(worker.index_u32()),
+        Some(super::SickDayView::Home {
+            start_tick: START,
+            end_tick: end(),
+            kind: SICK_DAY_KIND,
+        })
+    );
+    run_to(&mut sim, end() + 1);
+    assert!(matches!(
+        sim.sick_day_of(worker.index_u32()),
+        Some(super::SickDayView::Settled {
+            kind: SICK_DAY_KIND,
+            ..
+        })
+    ));
+    let days = sim.world().resource::<SickDays>();
+    assert!(days
+        .settled_rows()
+        .any(|(sim, start, _, kind)| sim == id && start == START && kind == SICK_DAY_KIND));
 }

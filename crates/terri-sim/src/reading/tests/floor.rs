@@ -699,7 +699,7 @@ fn a_worker_home_sick_tidies_a_floor_book() {
         );
     sim.world_mut()
         .resource_mut::<crate::attendance::SickDays>()
-        .mark_home(id, tick);
+        .mark_home(id, tick, 2);
     crate::reading::floor::claim(sim.world_mut());
     assert!(
         sim.world()
@@ -746,7 +746,7 @@ fn a_reader_kept_home_sick_keeps_reading() {
         .world()
         .resource::<crate::attendance::SickDays>()
         .kept_home_rows()
-        .any(|(sim, start)| sim == id && start == START));
+        .any(|(sim, start, _)| sim == id && start == START));
 }
 
 /// [LB-cap] item 1: a journey cut off at the limit ends through the same

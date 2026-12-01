@@ -327,3 +327,20 @@ The native test, failing on its old constant, gave `10481151426694565816`, which
 | `shipped_worker_sick_day_replay_matches_its_golden_vector` (new, Step 4), and its twin in `web/tests/sick-day-wasm.test.ts` | `5408427261476430280` | The shipped household with a 10-day flu for the shipped worker from tick 0, then 14 game days; the test first checks that at least two sick days settled. |
 
 With the values pinned, `cargo test -j 2 --release -p terri-wasm --lib` over the two tests passed, exit 0, in 18.9 seconds; the debug run with placeholders took 359 seconds. The release wasm, rebuilt with `wasm-pack`, passed `npx vitest run --maxWorkers=1 tests/sick-day-wasm.test.ts`, 6 tests, exit 0, with the same three walking counts and the same replay hash.
+
+## Reads for the sick-day screens
+
+**The illness kind in the sick-day marks.** Each schema 38 row, kept home and settled, now keeps the code of the illness kind that kept the worker home, so the screens can name it after the illness ends. Schema 38 had not been released, so the rows changed in place. The world hash writes the code after each row's other fields, inside the block a world without sick days never writes, so every no-illness hash is unchanged: `cargo test -j 2 -p terri-sim --lib` over the sick-day, schema 38, floor-book, Build transaction, attendance, determinism and movement filters passed 200 tests, exit 0, on the final tree. Two replay goldens hold sick days and moved, each read from its native failure and held in both files ([L13]):
+
+| Test | Old | New |
+| --- | --- | --- |
+| `shipped_worker_sick_day_replay_matches_its_golden_vector`, and its twin in `web/tests/sick-day-wasm.test.ts` | `5408427261476430280` | `10612596600839389002` |
+| `shipped_household_illness_replay_matches_its_golden_vector`, and its twin in `web/tests/illness-wasm.test.ts` | `10481151426694565816` | `18127531274138109244` |
+
+Mutation checks, each restored with a matching SHA-256: writing 0 for the kept-home kind in the hash, and for the settled kind, each failed `the_sick_day_hash_block_sees_each_field`; recording 0 as the settled kind failed that test and `a_sick_day_keeps_its_illness_kind_after_recovery`.
+
+**The Go to work estimate.** `attendance::go_estimate` gives the arrival tick, the pay and the points for arriving late and for staying home, by the settlement's own rules. The walk replays the movement system's arithmetic minute by minute (`systems::movement::walk_minutes`), with the pace read for each future minute, over the remaining route while the worker is on the way and over the departure route otherwise; arrival is the minute after the last step. On the schema 37 ill-worker fixture the estimate matched the real walk to the minute in all four cases: sent at the start at the flu's peak, 47 minutes; with the flu ended through the admin panel, 31; and sent 150 minutes in, 81 and 34. Every later minute of each walk read an arrival within 5% of the real one. Pay and the points for arriving late (0, 0, 19 and 11) matched the settled late shift exactly. The points for staying home read in the shift's last minute matched the settled sick day; read at the start they were 17 against a settled 16 for the flu, because the score they come off reads the mood when the shift settles.
+
+Mutation checks, each restored with a matching SHA-256: tiles times pace, which on the first walk gave 49 minutes for 47 and is inside 5% there, failed the to-the-minute check; dropping the minute after the last step failed the same check; a fresh route while on the way failed the 5% check four minutes into the first walk, reading 46 minutes left for 43; counting pay from now rather than the arrival failed the pay checks; and dropping the sick-day branch for a worker who would arrive after the end failed `go_to_work_estimate_after_the_end_is_a_sick_day`.
+
+**Cost.** In the release wasm under Node, `go_to_work_estimate_of` took 36.2 microseconds a call over 2,000 calls, against 1,353.5 microseconds a tick, so one read a game minute adds under 3% to a minute.

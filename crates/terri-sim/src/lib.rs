@@ -4915,6 +4915,26 @@ impl Sim {
         attendance::sick_days::view(&self.world, entity)
     }
 
+    /// The minutes until the person carrying `index` would be at work:
+    /// the rest of their walk while on the way there, or the whole walk to
+    /// the street if sent now, at the pace the movement system would walk
+    /// it (`attendance::go_estimate::walk_ticks`). `None` at work, with no
+    /// way out, and for anything but a living person.
+    pub fn walk_to_street_of(&self, index: u32) -> Option<u64> {
+        let entity = self.person_at(index)?;
+        attendance::go_estimate::walk_ticks(&self.world, entity)
+    }
+
+    /// What sending the person carrying `index` to work now would come to
+    /// while they are kept home sick (illness slice 2): the arrival, the
+    /// pay and the points a late shift and a sick day cost, by the
+    /// settlement's own rules. `None` without a sick day for a shift still
+    /// open, and for anything but a living person.
+    pub fn go_to_work_estimate_of(&self, index: u32) -> Option<attendance::GoToWorkEstimate> {
+        let entity = self.person_at(index)?;
+        attendance::go_estimate::estimate(&self.world, entity)
+    }
+
     /// The ticks before a shift's start from which Go to work applies: the
     /// pack's knob, `go_to_work_window_ticks`.
     pub fn go_to_work_window_ticks(&self) -> u32 {

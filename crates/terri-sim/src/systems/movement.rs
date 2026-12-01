@@ -631,6 +631,46 @@ pub fn follow_path(
     }
 }
 
+/// The minutes [`follow_path`] takes to walk `steps` from `from`, the
+/// last minute being the one that reaches the final step. `pace(k)` is the
+/// walking pace, in ticks per tile, of the walk's minute `k`, counted from
+/// 0.
+///
+/// This replays the mover's own arithmetic, in the same `f32` operations:
+/// a minute moves one tile per pace toward the next step, and a minute that
+/// reaches the step stops on it, so the rest of that minute is lost. That
+/// loss is why a route with turns and diagonal steps takes longer than its
+/// length times the pace. Keep the two in step: a change to how
+/// `follow_path` moves must change this too. A wait for a doorway or a pool
+/// ladder another housemate holds is not foreseen.
+pub(crate) fn walk_minutes(
+    from: Position,
+    steps: &[(i32, i32)],
+    mut pace: impl FnMut(u64) -> u32,
+) -> u64 {
+    let mut pos = from;
+    let mut minutes = 0u64;
+    for &(tx, ty) in steps {
+        loop {
+            let speed = 1.0 / pace(minutes).max(1) as f32;
+            minutes += 1;
+            let dx = tx as f32 - pos.x;
+            let dy = ty as f32 - pos.y;
+            let dist = (dx * dx + dy * dy).sqrt();
+            if dist <= speed {
+                pos = Position {
+                    x: tx as f32,
+                    y: ty as f32,
+                };
+                break;
+            }
+            pos.x += dx / dist * speed;
+            pos.y += dy / dist * speed;
+        }
+    }
+    minutes
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

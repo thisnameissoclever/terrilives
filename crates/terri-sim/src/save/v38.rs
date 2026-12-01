@@ -25,13 +25,18 @@ fn rows(world: &World) -> (Vec<SavedKeptHome>, Vec<SavedSickDay>) {
     };
     (
         days.kept_home_rows()
-            .map(|(sim, start_tick)| SavedKeptHome { sim, start_tick })
+            .map(|(sim, start_tick, kind)| SavedKeptHome {
+                sim,
+                start_tick,
+                kind,
+            })
             .collect(),
         days.settled_rows()
-            .map(|(sim, start_tick, score)| SavedSickDay {
+            .map(|(sim, start_tick, score, kind)| SavedSickDay {
                 sim,
                 start_tick,
                 score,
+                kind,
             })
             .collect(),
     )
