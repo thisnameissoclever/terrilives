@@ -59,6 +59,8 @@ export interface CareerPanelSource {
   sickDayOf?(entity: number): SickDayStatus | null;
   /** The kind label of the person's illness, such as "Flu", or '' when they are well. */
   illnessLabelOf?(entity: number): string;
+  /** The person's illness now, or null when they are well. */
+  illnessOf?(entity: number): { readonly kind: number } | null;
   /** The label of the illness kind with this code, such as "Flu", or null for a code no kind has. */
   illnessKindLabel?(kind: number): string | null;
   /** The person's display name. */
@@ -622,13 +624,13 @@ export class CareerPanel {
     });
     // The sick-day box says what the attendance line would, so the line is hidden while the box shows.
     const attendance = work?.sick !== undefined ? null
-      : sickDay?.state === 'settled' ? this.settledSickDayLine(this.agent, sickDay)
+      : sickDay?.state === 'settled' ? this.settledSickDayLine(sickDay)
         : careerAttendanceLine(this.source.careerAttendanceOf?.(this.agent) ?? []);
     this.job = {...this.job, work, attendance};
   }
 
-  /** `Last shift: sick day with the flu. ...`, with the kind only while the person is still ill with it. */
-  private settledSickDayLine(agent: number, sickDay: Extract<SickDayStatus, { state: 'settled' }>): string {
+  /** `Last shift: sick day with the flu. ...`, with the kind kept after the illness ends (left out only for a kind no one names). */
+  private settledSickDayLine(sickDay: Extract<SickDayStatus, { state: 'settled' }>): string {
     const label = sickDayIllnessLabel(this.source, sickDay.kind);
     return settledSickDayLine(label === '' ? null : illnessNoun(label), sickDay.base, sickDay.score);
   }
@@ -877,7 +879,10 @@ export function createCareerPanelSurface(
   setActionIntent(workButton, 'affirmative');
   const workText = line(doc, 'career-work-text');
   const workNote = line(doc, 'career-work-note');
-  work.append(workButton, workText, workNote);
+  workNote.id = 'career-work-note';
+  // The text comes first in the document, so assistive technology reads what the box says before the
+  // button; the grid in index.html keeps the button on the left (and below the text on a phone).
+  work.append(workText, workNote, workButton);
   const facts = doc.createElement('div');
   facts.className = 'career-facts';
   const nightNote = line(doc, 'career-night');
@@ -1192,6 +1197,9 @@ export function createCareerPanelSurface(
     // settles, as the sleeping place controls do.
     if (focusedHere && disabled && doc.activeElement !== section) section.focus();
     workButton.disabled = disabled || !(view?.enabled ?? false);
+    // A sick day's Go to work that is off because the walk ends after the shift is described by the reason beside it.
+    if (view?.sick?.choice != null && !view.enabled) workButton.setAttribute('aria-describedby', workNote.id);
+    else workButton.removeAttribute('aria-describedby');
     // A button disabled by a state change, not by a pending command, hands
     // its focus to the box that still says what is happening.
     if (workWasFocused && workButton.disabled && !state.pending && doc.activeElement === workButton) work.focus();

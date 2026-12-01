@@ -209,6 +209,7 @@ describe('Needs and life satisfaction', () => {
     expect(labelOf(b)).toBe('Give Tim the flu');
     expect(b.h.sent).toHaveLength(1);
     expect(b.f.text(), 'no note while illness is on').not.toContain('Illness is off in Options.');
+    expect((button as unknown as { getAttribute(name: string): string | null }).getAttribute('aria-describedby')).toBeNull();
   });
 
   it('names the chosen housemate on the Give the flu button, beside Fill', () => {
@@ -227,6 +228,10 @@ describe('Needs and life satisfaction', () => {
     expect(button.disabled).toBe(true);
     expect(b.f.section('Needs').textContent).toContain('Illness is off in Options.');
     expect(b.f.section('Needs').querySelector('.admin-section-note')!.hidden).toBe(false);
+    // W4: the disabled button points to the note that says why.
+    const note = b.f.section('Needs').querySelector('.admin-section-note')!;
+    expect(note.id).toBe('admin-give-flu-note');
+    expect((button as unknown as { getAttribute(name: string): string | null }).getAttribute('aria-describedby')).toBe(note.id);
     button.click();
     expect(b.h.sent).toEqual([]);
   });

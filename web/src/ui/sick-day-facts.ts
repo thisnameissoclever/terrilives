@@ -11,6 +11,8 @@ export interface SickDayReadSource {
   simName?(entity: number): string;
   /** The kind label of the person's illness now, such as "Flu", or '' when they are well. */
   illnessLabelOf?(entity: number): string;
+  /** The person's illness now, or null when they are well. Its kind says whether it is the one that kept them home. */
+  illnessOf?(entity: number): { readonly kind: number } | null;
   /** The label of the illness kind with this code, such as "Flu", or null for a code no kind has. */
   illnessKindLabel?(kind: number): string | null;
 }
@@ -18,7 +20,7 @@ export interface SickDayReadSource {
 /** The reads behind one sick day's lines. */
 export interface SickDayFacts {
   readonly name: string;
-  /** True once the person is well again, with the shift still a sick day. */
+  /** True once the illness that kept the person home is over, whether they are well or have a different one now. */
   readonly recovered: boolean;
   /** The label of the illness that kept the person home, such as "Flu", or '' when it cannot be named. */
   readonly illness: string;
@@ -38,10 +40,14 @@ export function sickDayFacts(
   source: SickDayReadSource, entity: number, sickDay: SickDayStatus | null, estimate: GoToWorkEstimate | null,
 ): SickDayFacts {
   const current = source.illnessLabelOf?.(entity) ?? '';
+  const now = source.illnessOf?.(entity) ?? null;
+  // The shift is a sick day for the kind that kept the person home. A different illness now, or none, is not it.
+  const stillIll = sickDay === null || source.illnessOf === undefined
+    ? current !== '' : now !== null && now.kind === sickDay.kind;
   return {
     name: source.simName?.(entity) ?? '',
-    recovered: current === '',
-    illness: (sickDay === null ? '' : sickDayIllnessLabel(source, sickDay.kind)) || current,
+    recovered: !stillIll,
+    illness: (sickDay === null ? '' : sickDayIllnessLabel(source, sickDay.kind)) || (stillIll ? current : ''),
     estimate,
     shift: sickDay?.state === 'home' ? { startTick: sickDay.startTick, endTick: sickDay.endTick } : null,
   };

@@ -627,12 +627,13 @@
         background: #1b1d24;
       }
       .career-work[hidden] { display: none; }
-      .career-work-button { grid-row: span 2; min-height: 40px; padding: 0 16px; border: 1px solid var(--hud-edge);
+      .career-work-button { grid-column: 1; grid-row: 1 / span 2; min-height: 40px; padding: 0 16px; border: 1px solid var(--hud-edge);
         border-radius: 4px; font: inherit; font-weight: 600; cursor: pointer; }
       .career-work-button:disabled { cursor: default; }
       .career-work-button:focus-visible, .career-work:focus-visible { outline: 2px solid var(--need-fill); outline-offset: 2px; }
       #sim-career .career-work p { margin: 0; }
-      .career-work-note { color: var(--hud-muted); font-size: 12px; }
+      .career-work-text { grid-column: 2; grid-row: 1; }
+      .career-work-note { grid-column: 2; grid-row: 2; color: var(--hud-muted); font-size: 12px; }
       .career-work-late { color: #f0c36b; font-weight: 600; }
       /* Go to work box while a worker is on a sick day (illness slice 2): the amber
          headline carries the cost of staying home, and the note holds one line, the
@@ -650,7 +651,8 @@
         #sim-career .career-work-choice-narrow { display: inline; }
         /* The box stacks: the text across the full width, then Go to work at the 44-pixel touch height. */
         #sim-career .career-work.career-work-sick-day { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-        #sim-career .career-work-sick-day .career-work-button { grid-row: auto; order: 1; width: 100%; min-height: 44px; margin-top: 2px; }
+        #sim-career .career-work-sick-day > * { grid-column: 1; grid-row: auto; }
+        #sim-career .career-work-sick-day .career-work-button { width: 100%; min-height: 44px; margin-top: 2px; }
       }
       .career-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 18px; margin: 10px 0 4px; }
       .career-facts[hidden] { display: none; }

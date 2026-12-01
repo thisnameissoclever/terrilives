@@ -156,7 +156,3 @@ export function sickDayOrderLines(
   const proceed: Runs = [strong('Proceed:'), ` ${order} ${causeClause(cause)}${stays}`, ...offScore(stayPoints), '.'];
   return { cancel: cancelLine, proceed };
 }
-
-/** The admin panel's Give flu button and its note while illness is off. */
-export const adminGiveFlu = (name: string): string => `Give ${name} the flu`;
-export const ADMIN_ILLNESS_OFF = 'Illness is off in Options.';

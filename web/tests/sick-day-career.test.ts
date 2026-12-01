@@ -126,12 +126,12 @@ describe('the Career panel with a worker on a sick day', () => {
   const HOME: SickDayStatus = { state: 'home', startTick: at(38, 6, 0), endTick: at(38, 14, 0), kind: 1 };
 
   function setup(overrides: Partial<{
-    status: GoToWorkStatus; sickDay: SickDayStatus | null; now: number; illness: string; kindLabel: string;
+    status: GoToWorkStatus; sickDay: SickDayStatus | null; now: number; illness: string; kindLabel: string; currentKind: number;
     estimate: ((entity: number) => GoToWorkEstimate | null) | undefined; attendance: number[];
   }> = {}) {
     const state = {
       status: sickStatus(38), sickDay: HOME as SickDayStatus | null,
-      now: at(38, 8, 20), illness: 'Flu', kindLabel: 'Flu', attendance: [480, 300, 180, 72, 10, 62, 10625, 1],
+      now: at(38, 8, 20), illness: 'Flu', kindLabel: 'Flu', currentKind: 1, attendance: [480, 300, 180, 72, 10, 62, 10625, 1],
       estimate: ((): GoToWorkEstimate | null => PAGE_01) as ((entity: number) => GoToWorkEstimate | null) | undefined,
       estimateCalls: 0, ...overrides,
     };
@@ -145,6 +145,7 @@ describe('the Career panel with a worker on a sick day', () => {
       quitCareer: () => true, careerPathShifts: () => [], careerShiftsOf: () => [], assignCareerShift: () => true,
       changeShift: () => true, lastCareerResult: () => null, jobSearchOf: () => true, setJobSearch: () => true,
       sickDayOf: () => state.sickDay, illnessLabelOf: () => state.illness, simName: () => 'Tim',
+      illnessOf: () => (state.illness === '' ? null : { kind: state.currentKind }),
       illnessKindLabel: (kind: number) => (kind === 1 && state.kindLabel !== '' ? state.kindLabel : null),
       ...(state.estimate === undefined ? {} : {
         goToWorkEstimateOf: (entity: number) => { state.estimateCalls += 1; return state.estimate!(entity); },
@@ -163,6 +164,16 @@ describe('the Career panel with a worker on a sick day', () => {
     const job = read(0).job!;
     expect(plain(job.work!.text)).toContain('Sick day until 14:00, with the flu');
     expect(job.attendance, 'the box says what the line would').toBeNull();
+  });
+
+  it('W1: when the flu ends and a cold starts during the shift, the cause is still the flu, in the recovered form', () => {
+    const { read } = setup({ illness: 'Cold', currentKind: 2 });
+    expect(plain(read(0).job!.work!.text)).toBe(
+      "Sick day until 14:00: Tim was too ill with the flu when the shift started. No pay and about 32 off the shift's score.");
+    const walking = setup({ status: outbound, illness: 'Cold', currentKind: 2, now: at(38, 9, 5),
+      estimate: () => estimate(at(38, 14, 24), 0, 31, 31) });
+    expect(plain(walking.read(0).job!.work!.text)).toBe(
+      'On the way to work: arrives about 14:24, after the shift ends. Tim was too ill with the flu when the shift started, so the shift stays a sick day.');
   });
 
   it('shows the simulation figures as given', () => {
@@ -298,6 +309,21 @@ describe('the sick-day box on the page', () => {
     expect((box().querySelector('button') as unknown as { disabled: boolean }).disabled).toBe(true);
   });
 
+  it('W4: puts the box text before its button in the document, and points a disabled Go to work at its reason', () => {
+    const { draw, box } = surface();
+    draw(sick());
+    expect(box().nodes.map(node => node.classes()[0])).toEqual(['career-work-text', 'career-work-note', 'career-work-button']);
+    const button = box().querySelector('button') as unknown as { disabled: boolean; getAttribute(name: string): string | null };
+    expect(button.getAttribute('aria-describedby'), 'enabled: nothing to explain').toBeNull();
+    draw(careerWorkView(sickStatus(38), context(at(38, 12, 0), facts({ estimate: estimate(at(38, 14, 24), 0, 31, 31) })))!);
+    const note = box().querySelector('.career-work-note')!;
+    expect(button.disabled).toBe(true);
+    expect(note.id).toBe('career-work-note');
+    expect(button.getAttribute('aria-describedby')).toBe(note.id);
+    draw(sick());
+    expect(button.getAttribute('aria-describedby'), 'enabled again').toBeNull();
+  });
+
   it('keeps the same nodes on a refresh with nothing changed, so a screen reader hears no repeat', () => {
     const { draw, box } = surface();
     draw(sick());
@@ -348,6 +374,13 @@ describe('the sick-day styles', () => {
   it('draws the Sick day status like the illness status, with its own bar and no icon', () => {
     expect(dockCss).toContain('#sim-dock #dock-sick-day::before');
     expect(dockCss).toContain('#dock-sick-day { color: #f0c36b; }');
+  });
+
+  it('W4: keeps the button on the left of the box, and below the text on a phone, whatever the document order', () => {
+    expect(html).toContain('.career-work-button { grid-column: 1; grid-row: 1 / span 2;');
+    expect(html).toContain('.career-work-text { grid-column: 2; grid-row: 1; }');
+    expect(html).toContain('.career-work-note { grid-column: 2; grid-row: 2;');
+    expect(html).toContain('#sim-career .career-work-sick-day > * { grid-column: 1; grid-row: auto; }');
   });
 
   it('puts the admin note on its own line under the heading buttons, left-aligned on a phone', () => {

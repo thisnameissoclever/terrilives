@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import type { GoToWorkEstimate, SickDayStatus } from '../src/bridge.js';
 import { sickDayLinesFor, type SickDayOrderSource } from '../src/ui/sick-day-orders.js';
 import { runsText, sickDayOrderLines, type Runs } from '../src/ui/sick-day-words.js';
+import { FakeDocument, type FakeNode } from './helpers/fake-dom.js';
 import {
-  WorkOrderConfirmation, formatWorkConflict, formatWorkConflictRuns,
+  WorkOrderConfirmation, formatWorkConflict, formatWorkConflictRuns, showWorkConflictDialog,
   type WorkConflict, type WorkConflictPerson, type WorkConflictSource, type WorkConflictView,
 } from '../src/ui/work-order-confirmation.js';
 
@@ -135,6 +136,14 @@ describe('sickDayLinesFor', () => {
     expect(plain(lines.cancel!)).toContain('arrives about 10:10;');
   });
 
+  it('W1: when the flu ends and a cold starts during the shift, Proceed says Tim was too ill with the flu', () => {
+    const labels = (kind: number) => (kind === 1 ? 'Flu' : kind === 2 ? 'Cold' : null);
+    const lines = sickDayLinesFor(source({ illnessOf: () => ({ kind: 2 }), illnessLabelOf: () => 'Cold', illnessKindLabel: labels }), 7, 'Grab a snack')!;
+    expect(plain(lines.proceed)).toContain('Tim was too ill with the flu when the shift started, so the shift stays a sick day');
+    const same = sickDayLinesFor(source({ illnessOf: () => ({ kind: 1 }), illnessLabelOf: () => 'Flu', illnessKindLabel: labels }), 7, 'Grab a snack')!;
+    expect(plain(same.proceed)).toContain('Tim has the flu, so the shift stays a sick day');
+  });
+
   it('words a Cancel whose walk would end after the shift, and a Proceed with no order label', () => {
     const lines = sickDayLinesFor(source({ goToWorkEstimateOf: () => ({ arrivalTick: at(39, 14, 24), payCents: 0, latePoints: 31, stayHomePoints: 31 }) }), 7, null)!;
     expect(plain(lines.cancel!)).toContain('keeps going to work but would arrive about 14:24, after the shift ends.');
@@ -167,11 +176,49 @@ describe('the shell wiring', () => {
   it('hands the dialog the order label and the sick-day lines, and draws the message with its semibold parts', () => {
     expect(main).toContain('sim.setOrderGate((participants, submit, label) => workConfirmation.request(participants, submit, label));');
     expect(main).toContain('sickDayLines: (entity, label) => sickDayLinesFor(sim, entity, label)');
-    expect(main).toContain('workMessage.replaceChildren(...runNodes(document, formatWorkConflictRuns(conflict)))');
+    expect(main).toContain('showWorkConflictDialog(document, { dialog: workDialog, message: workMessage }, conflict)');
   });
 
   it('gives the dock its Sick day status node', () => {
     expect(main).toContain("document.getElementById('dock-sick-day')");
     expect(main).toContain('sickDay: dockSickDay');
+  });
+});
+
+describe('the work-conflict dialog on a page', () => {
+  function page() {
+    const fake = new FakeDocument();
+    const dialog = fake.createElement('dialog');
+    const heading = fake.createElement('h2');
+    const message = fake.createElement('p');
+    dialog.append(heading, message);
+    fake.body.append(dialog);
+    const show = (conflict: WorkConflict) => showWorkConflictDialog(
+      fake as unknown as Document, { dialog: dialog as unknown as HTMLDialogElement, message: message as unknown as HTMLElement }, conflict);
+    return { fake, dialog, heading, message, show };
+  }
+  const text = (node: FakeNode) => node.textContent.replace(/ /g, ' ');
+
+  it('opens modally with the message drawn from its runs and focus on the heading', () => {
+    const { fake, dialog, heading, message, show } = page();
+    show(conflict({ ...person(7, 'Tim'), sickDay: timLines() }));
+    expect(dialog.open).toBe(true);
+    expect(fake.activeElement).toBe(heading);
+    expect(text(message)).toContain('Proceed: Tim does "Grab a snack" instead.');
+    expect(message.querySelectorAll('strong').map(node => node.textContent)).toEqual(['Cancel:', '11:24', '$59', '34', 'Proceed:', '31']);
+  });
+
+  it('sets bold only from marked runs: a name with markup or asterisks becomes plain text', () => {
+    const { message, show } = page();
+    show(conflict({ ...person(7, '<b>**Tim**</b>'), sickDay: timLines() }));
+    expect(message.querySelectorAll('strong').map(node => node.textContent)).toEqual(['Cancel:', '11:24', '$59', '34', 'Proceed:', '31']);
+    expect(message.querySelector('b')).toBeNull();
+  });
+
+  it('draws the shipped message as one plain text node when nobody is on a sick day', () => {
+    const { message, show } = page();
+    show(conflict(person(7, 'Terri', 90, 480)));
+    expect(message.querySelectorAll('strong')).toEqual([]);
+    expect(text(message)).toContain('Terri: 1.5 of 8 shift hours remaining.');
   });
 });

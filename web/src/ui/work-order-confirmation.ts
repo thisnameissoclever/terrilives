@@ -1,3 +1,4 @@
+import { runNodes } from './sick-day-nodes.js';
 import { runsText, type Runs, type SickDayOrderLines } from './sick-day-words.js';
 export interface WorkConflictPerson {
   entity: number; name: string; phase: string; remainingMinutes: number; totalMinutes: number;
@@ -46,6 +47,19 @@ export function formatWorkConflictRuns(conflict: WorkConflict): Runs {
   }
   return paragraphs.flatMap((paragraph, index) => (index === 0 ? paragraph : ['\n\n', ...paragraph]));
 }
+/** The dialog's parts the game draws a conflict into. */
+export interface WorkConflictDialogElements { readonly dialog: HTMLDialogElement; readonly message: HTMLElement }
+
+/**
+ * Draws the conflict into the dialog: the message's parts as text and semibold figures (a figure is
+ * set by its run, never by markup in a name), then opens it modally with focus on its heading.
+ */
+export function showWorkConflictDialog(doc: Document, elements: WorkConflictDialogElements, conflict: WorkConflict): void {
+  elements.message.replaceChildren(...runNodes(doc, formatWorkConflictRuns(conflict)));
+  elements.dialog.showModal();
+  elements.dialog.querySelector<HTMLElement>('h2')?.focus();
+}
+
 export function formatWorkConflict(conflict: WorkConflict): string {
   return runsText(formatWorkConflictRuns(conflict));
 }

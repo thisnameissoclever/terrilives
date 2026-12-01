@@ -73,8 +73,8 @@ describe('player-order bridge gate',()=>{
     attempts.forEach(attempt=>expect(attempt()).toBe(true));
     expect(handle.enqueue_confirmed_order).not.toHaveBeenCalled(); expect(handle.readBook).not.toHaveBeenCalled(); expect(handle.clean_chore).not.toHaveBeenCalled(); expect(handle.clean_dishes).not.toHaveBeenCalled();
     expect(pending.map(entry=>entry.people)).toEqual([[7],[7],[7,9],[7,9],[7],[7],[7],[7]]);
-    // An object or social order carries the label its menu row draws; a book order carries its action label, and a chore or dishes order carries none.
-    expect(labels).toEqual(['Grab a snack','Sit down','Argue','Comfort','Read',null,null,null]);
+    // An object or social order carries the label its menu row draws; a book order carries only an internal action id, so it and a chore or dishes order carry no label.
+    expect(labels).toEqual(['Grab a snack','Sit down','Argue','Comfort',null,null,null,null]);
     expect(handle.interaction_labels).toHaveBeenCalledWith(8);
     pending.forEach(entry=>expect(entry.submit('19')).toBe(true));
     expect(handle.enqueue_confirmed_order.mock.calls.map(call=>Array.from(call[0] as Uint8Array)[0])).toEqual([1,5,4,6]);

@@ -324,8 +324,9 @@ const VARIANT_TALK_TO_FIRST = 6;
 /**
  * Every new browser order crosses this gate before anything is staged.
  * `label` is the order's own label as the menu draws it, such as "Grab a
- * snack", or null for an order whose label the bridge cannot name (a book,
- * a chore or the dishes, which carry no label to this point).
+ * snack", or null for an order whose drawn label the bridge cannot reach: a
+ * book order carries only the action id (`readBook`'s `action`, an internal
+ * name, not the menu's text), and a chore or the dishes carry none.
  */
 export type OrderGate = (
   participants: readonly number[], submit: (approval?: string) => boolean, label: string | null,
@@ -928,7 +929,7 @@ export class SimBridge {
   }
   readBook(agent: number, object: number, action: string, title: string, front: boolean): boolean {
     return isBookIndex(agent) && isBookIndex(object) && action.trim() !== '' && title.trim() !== ''
-      && this.stageTypedPlayerOrder([agent], () => this.handle.readBook(agent, object, action, title, front), action);
+      && this.stageTypedPlayerOrder([agent], () => this.handle.readBook(agent, object, action, title, front));
   }
   pendingBookCommands(): number { return this.handle.pendingBookCommands(); }
   bookPurchaseQuote() { return decodePurchaseQuote(this.handle.bookPurchaseQuote()); }

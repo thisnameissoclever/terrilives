@@ -149,8 +149,7 @@ import { OrderHistoryPanel } from './ui/order-history.js';
 import { failureBubbleAnchor, OrderFailureBubbles } from './ui/order-failure-bubbles.js';
 import { BubbleControls } from './ui/bubble-controls.js';
 import { AnnotationSpread } from './render/annotation-spread.js';
-import { WorkOrderConfirmation, formatWorkConflictRuns } from './ui/work-order-confirmation.js';
-import { runNodes } from './ui/sick-day-nodes.js';
+import { WorkOrderConfirmation, showWorkConflictDialog } from './ui/work-order-confirmation.js';
 import { sickDayLinesFor } from './ui/sick-day-orders.js';
 import { observeHudScrollbar } from './ui/hud-scrollbar.js';
 import { GameHud } from './ui/game-hud.js';
@@ -753,9 +752,7 @@ async function main(): Promise<void> {
   }, overlayPause, {
     show(conflict) {
       workReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      workMessage.replaceChildren(...runNodes(document, formatWorkConflictRuns(conflict)));
-      workDialog.showModal();
-      workDialog.querySelector<HTMLElement>('h2')?.focus();
+      showWorkConflictDialog(document, { dialog: workDialog, message: workMessage }, conflict);
     },
     close() { workDialog.close(); },
     rejected() {

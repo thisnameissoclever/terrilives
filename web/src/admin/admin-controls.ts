@@ -303,12 +303,15 @@ export function checkRow(doc: Document, options: {
 export function actionButton(doc: Document, options: {
   readonly text: string; readonly key: string; readonly onClick: () => void;
   readonly intent?: ActionIntent; readonly disabled?: boolean; readonly name?: string;
+  /** The id of the element that says why the button is off, for assistive technology. */
+  readonly describedBy?: string;
 }): HTMLButtonElement {
   const button = make(doc, 'button', 'hud-button admin-action');
   button.type = 'button';
   button.textContent = options.text;
   button.setAttribute('data-key', options.key);
   if (options.name !== undefined) button.setAttribute('aria-label', options.name);
+  if (options.describedBy !== undefined) button.setAttribute('aria-describedby', options.describedBy);
   if (options.intent !== undefined) setActionIntent(button, options.intent);
   button.disabled = options.disabled === true;
   button.addEventListener('click', () => { if (!button.disabled) options.onClick(); });

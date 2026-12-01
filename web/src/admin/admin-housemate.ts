@@ -7,6 +7,9 @@ import { COMPACT_HUD_MEDIA_QUERY } from '../ui/compact-hud.js';
 import type { AdminEdit, AdminJobOption, AdminLimits, AdminMoodlet, AdminPerson, AdminRepetition, AdminTimer } from './codec.js';
 import type { AdminTab, AdminTabContext, AdminTabFactory } from './admin-panel.js';
 import { HOUSEMATE_WORDS as W, undoLabels } from './admin-words.js';
+
+/** The id of the note saying why Give the flu is off, which the button points to. */
+const GIVE_FLU_NOTE_ID = 'admin-give-flu-note';
 import {
   actionButton, checkRow, createSection, labelled, make, numberRow, rebuild, selectControl, sliderRow, textNode,
   type Section, type SelectOption,
@@ -222,6 +225,7 @@ class HousemateTab implements AdminTab {
       onClick: () => this.send(section, person.needs.map((_, need) => ({ edit: 'SetNeed', sim, need, value: max })), undoLabels.fillNeeds),
     }), actionButton(doc, {
       text: W.giveFlu(name), key: 'give-flu', disabled: flu === null,
+      ...(illnessOn ? {} : { describedBy: GIVE_FLU_NOTE_ID }),
       onClick: () => {
         const start = this.source.fluStartFor(sim);
         if (start === null) return;
@@ -229,6 +233,7 @@ class HousemateTab implements AdminTab {
           undoLabels.giveFlu(name));
       },
     })]);
+    section.note.id = GIVE_FLU_NOTE_ID;
     section.note.textContent = illnessOn ? '' : W.illnessOff;
     section.note.hidden = illnessOn;
     rebuild(doc, section.body, section.heading, () => {
