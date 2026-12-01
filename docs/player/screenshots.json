@@ -3300,6 +3300,123 @@
       },
       "htmlSha256": "edc0743e929d0431b68998aaa70d2671c6614cd728679bee228f0949f47505c8",
       "bundleSha256": "647aced29434ebf91c2da5ac4e67b35304452b7214e01c843bc48c14fe079441"
+    },
+    {
+      "id": "sick-day-career",
+      "section": "career",
+      "description": "The Career tab's Go to work box while the open shift is a sick day, with its headline and the Go to work line.",
+      "access": "Open Sim details, then Career.",
+      "sourceSnapshot": "2026-11-30-sick-day-screens",
+      "desktop": "images/guide/sick-day-career-desktop.png",
+      "mobile": "images/guide/sick-day-career-mobile.png",
+      "imageSha256": {
+        "desktop": "eef4b08bd63b381d18e5e73a71620861fd6d6ed8b899c68b07dee1aeafd3c797",
+        "mobile": "d936115ebab352a90f256eaa0bd30bc9b70c1a7e0952253717ba2107beaff7e4"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 564,
+          "height": 218,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of a played new game on the production build of this branch, cropped to the relevant controls. Tim has the flu and was kept home when his Day shift started at 06:00. The game was played to Wednesday 08:07.",
+          "sourceImageSha256": "46b938e0ec2b4f7788e185e798c1eec2831007dc80942a92c58778ea671cf20b"
+        },
+        "mobile": {
+          "width": 377,
+          "height": 278,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of a played new game on the production build of this branch, cropped to the relevant controls. Tim has the flu and was kept home when his Day shift started at 06:00. The game was played to Wednesday 08:07.",
+          "sourceImageSha256": "321427c9831b252e3269c4b6efb0d014453c6449a0f1f2fc604990ea9084598e"
+        }
+      },
+      "htmlSha256": "755a187bf04fe514d072d8bafff8cab59837f49df8f5e0d2eb63ea4a1ea7668a",
+      "bundleSha256": "5d2c2c418e1821b6695a414cf120749a0175ea9a8e8d3df5a6ca587eb62c05ea"
+    },
+    {
+      "id": "sick-day-log",
+      "section": "log",
+      "description": "The Log with a worker's sick day line, Tim: Took a sick day with the flu.",
+      "access": "Choose Log at the top right of the screen.",
+      "sourceSnapshot": "2026-11-30-sick-day-screens",
+      "desktop": "images/guide/sick-day-log-desktop.png",
+      "mobile": "images/guide/sick-day-log-mobile.png",
+      "imageSha256": {
+        "desktop": "8992616b9e3fbb7ec581681c7c51241a3a11b73303046b29996858e1ca0b42a4",
+        "mobile": "a79daded8f4adba82f8aa5e5e18e72286d99b40e61731ba16a6629ffb6232c64"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 360,
+          "height": 706,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of a played new game on the production build of this branch, cropped to the relevant controls. Tim was kept home from his Day shift with the flu. Social filter on.",
+          "sourceImageSha256": "f199dec51789ae3c204bb84d908d3aa25063a7891d25649f29e3d2b0fe51edbb"
+        },
+        "mobile": {
+          "width": 375,
+          "height": 666,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of a played new game on the production build of this branch, cropped to the relevant controls. Tim was kept home from his Day shift with the flu. Social filter on.",
+          "sourceImageSha256": "ce23c25119c4c72e9e1005e64575ee94847cb5f8c92b33a5240fcc5f440ec70c"
+        }
+      },
+      "htmlSha256": "755a187bf04fe514d072d8bafff8cab59837f49df8f5e0d2eb63ea4a1ea7668a",
+      "bundleSha256": "5d2c2c418e1821b6695a414cf120749a0175ea9a8e8d3df5a6ca587eb62c05ea"
+    },
+    {
+      "id": "sick-day-dock",
+      "section": "household",
+      "description": "The dock for a selected housemate on a sick day: Ill: flu followed by Sick day in the status line.",
+      "access": "Select a housemate, then read the bottom dock.",
+      "sourceSnapshot": "2026-11-30-sick-day-screens",
+      "desktop": "images/guide/sick-day-dock-desktop.png",
+      "mobile": "images/guide/sick-day-dock-mobile.png",
+      "imageSha256": {
+        "desktop": "75ee90b59340205a3b8b0194d6fdc838d729ce9882585a5864ebbf0ce362ad0d",
+        "mobile": "ce4c8046dcb5fc1a643485b934baea636bf85a69e75f841e866733eee47b9c91"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 1082,
+          "height": 156,
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of a played new game on the production build of this branch, cropped to the relevant controls. Tim is selected, ill with the flu, and his open shift is a sick day.",
+          "sourceImageSha256": "46b938e0ec2b4f7788e185e798c1eec2831007dc80942a92c58778ea671cf20b"
+        },
+        "mobile": {
+          "width": 375,
+          "height": 164,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of a played new game on the production build of this branch, cropped to the relevant controls. Tim is selected, ill with the flu, and his open shift is a sick day.",
+          "sourceImageSha256": "321427c9831b252e3269c4b6efb0d014453c6449a0f1f2fc604990ea9084598e"
+        }
+      },
+      "htmlSha256": "755a187bf04fe514d072d8bafff8cab59837f49df8f5e0d2eb63ea4a1ea7668a",
+      "bundleSha256": "5d2c2c418e1821b6695a414cf120749a0175ea9a8e8d3df5a6ca587eb62c05ea"
     }
   ],
   "uiSections": {

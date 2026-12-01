@@ -12,7 +12,7 @@ The paths below use the actual button and panel names. Desktop uses clicks and r
 
 Desktop: choose a name under Household in the bottom dock. Phone: use the Household name buttons along the bottom; expand the dock with the up-chevron if needed. Selecting a person changes the name, current activity, mood, satisfaction and all Sim details to that person's information.
 
-Edit sits beside the selected name and opens that person's character draft. It is hidden without a selected person. Critical needs appear after the current activity and remain visible when the dock is collapsed. When the selected person is ill, Ill: cold or Ill: flu appears between the activity and the critical needs.
+Edit sits beside the selected name and opens that person's character draft. It is hidden without a selected person. Critical needs appear after the current activity and remain visible when the dock is collapsed. When the selected person is ill, Ill: cold or Ill: flu appears between the activity and the critical needs. While their open shift is a [sick day](the-world/#sick-days), Sick day follows it, whether or not they are still ill, and it goes when the shift ends.
 
 Household buttons show only names, plus marks that help you spot someone who needs attention. A thermometer after a name means that person is ill. Hovering over the name reads, for example, Bill has a cold, and selecting the person adds Ill: cold to the status line under their name. A red outline and a warning triangle mean that person will die if a need stays empty. A person who is ill and in danger shows both marks, and hovering reads, for example, Bill is in danger and has a cold. The marks are not buttons of their own: choose the name to select the person.
 
@@ -21,6 +21,8 @@ Click or tap empty floor to clear the selection. Hollow mood, life-satisfaction 
 If the activity beside the selected name is clipped, hover over it, focus it with the keyboard, or click or tap it to read the full text. Escape or a press outside closes the popup. Reading it does not issue an order.
 
 :::illustration household
+
+:::illustration sick-day-dock
 
 :::illustration dock-no-selection
 
@@ -52,13 +54,15 @@ Choose Player guide directly below Build and Options. The link remains available
 
 ## Log {#log}
 
-Choose Log at the top right to see what the household has done recently. Each line starts with the person it is about, such as Tim: Read a book or Bill: Annoyed by Tim's dishes. Illness lines read, for example, Casey: Caught the flu, Bill: Recovered from a cold, or Bill: No longer has a cold when an illness is ended by turning the setting off. The oldest line is at the top and the newest at the bottom; the list follows new lines while you are scrolled to the bottom. The Log does not pause the game and stays open while you play. Close or Escape closes it, and so does the Log button, except on a phone, where that button hides while the Log is open. Opening Options or Sim details closes the Log, and opening the Log closes them. On a phone, the open Log covers the screen down to the dock. The Log button is hidden in Build mode.
+Choose Log at the top right to see what the household has done recently. Each line starts with the person it is about, such as Tim: Read a book or Bill: Annoyed by Tim's dishes. Illness lines read, for example, Casey: Caught the flu, Bill: Recovered from a cold, or Bill: No longer has a cold when an illness is ended by turning the setting off. A worker kept home from a shift gets a line such as Tim: Took a sick day with the flu, or Tim: Took a sick day when no illness is named. The oldest line is at the top and the newest at the bottom; the list follows new lines while you are scrolled to the bottom. The Log does not pause the game and stays open while you play. Close or Escape closes it, and so does the Log button, except on a phone, where that button hides while the Log is open. Opening Options or Sim details closes the Log, and opening the Log closes them. On a phone, the open Log covers the screen down to the dock. The Log button is hidden in Build mode.
 
 The filter buttons choose what the Log shows. Actions, Social and Career are on at first. Actions shows finished activities, chats and fights. Social shows chats, fights, activities shared with company, annoyances, deaths, colds and flu starting and ending, and how people felt about each other's chores and meals, so a missed chore that someone resents shows with the filters that start on. Chores adds the week's duties and the result of every chore, including chores done for someone else. Skills adds skill levels, and Career adds hiring, quitting and weekly reviews. **Details + mood** adds numbers to activity entries and shows meaningful mood rises and falls. A mood entry gives the person, how many mood points changed, their resulting mood, and the main reason. A continuous change, such as a nearby companion walking away, can update one entry as it happens. **Timestamps** puts the day and time first, such as D2, T08:15. Your filter choices last until the page reloads.
 
 :::illustration log
 
 :::illustration log-illness
+
+:::illustration sick-day-log
 
 The Log shows the whole household. To follow one person, select them in the [Household](#household) row, then tick Only with their name, such as Only Tim, at the end of the filter row. The Log then shows only the lines that involve that person, either as the one who acted or as someone named in a shown part of the line. The checkbox follows the selected person and stays ticked until you untick it. With nobody selected, it is hidden and the Log shows everyone.
 
@@ -138,7 +142,11 @@ The Go to work box tells you when the selected person's next shift starts or sta
 
 Arriving early is on time. The time before the shift starts is not paid, and it counts as no missed work. Arriving after the shift has started counts the minutes between the start and arrival as missed work. The same is true for a housemate who stayed home [sick](the-world/#sick-days) when the shift began: the button still sends them, and what they miss is counted from the start of the shift.
 
-The button is unavailable, with a note saying why, when the shift is further away than that, when the person is already at work, on the way to work or on the way home, and when they have no shift in the next seven days. If the person has no way out of the house to work, the command is refused with a message. See [work and pay](the-world/#careers).
+The button is unavailable, with a note saying why, when the shift is further away than that, when the person is already at work, on the way to work or on the way home, and when they have no shift in the next seven days. If the person has no way out of the house to work, the command is refused with the message They cannot find a way out to work. See [work and pay](the-world/#careers).
+
+:::illustration sick-day-career
+
+While the person's open shift is a [sick day](the-world/#sick-days), the box turns amber and its headline reads, for example, Sick day until 14:00, with the flu: no pay and about 17 off the shift's score. If they have recovered by the time you look, it says they were too ill when the shift started instead. Under the headline, a Go to work line says when they would arrive if sent now and what that would pay and cost, for example arrives about 09:26, about $103 pay and about 14 off the shift's score for arriving late. These figures come from the game's own estimate for the route as it stands, and they leave out anything that might change on the way, such as a new order or a need running out. If they could not arrive before the shift ends, the box says so and the button is unavailable, with that sentence as its reason. After the sick day the box reads Last shift: sick day, with the base performance and how much the weekly review takes off. Sending the person turns the headline into an On the way to work line, and the shift stays a sick day if they would arrive after it ends.
 
 ### Score inputs {#score-inputs}
 
