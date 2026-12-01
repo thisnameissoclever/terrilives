@@ -14,7 +14,7 @@ const strongs = (runs: Runs): string[] => runs.flatMap(run => (typeof run === 's
 const ILL: SickDayCause = { name: 'Tim', recovered: false, illness: 'the flu' };
 const RECOVERED: SickDayCause = { name: 'Tim', recovered: true, illness: 'the flu' };
 const RECOVERED_UNKNOWN: SickDayCause = { name: 'Tim', recovered: true, illness: null };
-const go = (points: number, dollars: number) => ({ arrivalMinutes: 0, arrivesInTime: true, points, dollars });
+const go = (points: number, dollars: number) => ({ arrivesInTime: true, points, dollars });
 
 describe('the box headline', () => {
   it('names the end, the illness and the cost of staying home while the Sim is ill (page 01)', () => {
@@ -73,7 +73,7 @@ describe('on the way to work', () => {
   });
 
   it('names the cause when the walk would end after the shift, ill or recovered', () => {
-    const late = { arrivalMinutes: 504, arrivesInTime: false, points: 0, dollars: 0 };
+    const late = { arrivesInTime: false, points: 0, dollars: 0 };
     expect(plain(onTheWayLine(late, '14:24', ILL))).toBe(
       'On the way to work: arrives about 14:24, after the shift ends. Tim has the flu, so the shift stays a sick day.');
     expect(plain(onTheWayLine(late, '14:24', RECOVERED))).toBe(
@@ -117,7 +117,7 @@ describe('the work-conflict dialog lines', () => {
   });
 
   it('words a Cancel that would arrive after the shift ends, ill and recovered', () => {
-    const late = { go: { arrivalMinutes: 504, arrivesInTime: false, points: 0, dollars: 0 }, arrival: '14:24' };
+    const late = { go: { arrivesInTime: false, points: 0, dollars: 0 }, arrival: '14:24' };
     expect(plain(sickDayOrderLines(ILL, late, 'Grab a snack', 31).cancel!)).toBe(
       "Cancel: Tim keeps going to work but would arrive about 14:24, after the shift ends. Tim has the flu, so the shift stays a sick day: no pay and about 31 off the shift's score.");
     expect(plain(sickDayOrderLines(RECOVERED, late, 'Grab a snack', 33).cancel!)).toBe(

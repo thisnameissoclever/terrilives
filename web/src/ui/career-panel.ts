@@ -1,7 +1,7 @@
 import { setActionIntent } from './action-intent.js';
 import type {
-  CareerFactors, CareerInputWeek, CareerReport, CareerResult, CareerShift, CareerShiftInputs, CareerWeek, GoToWorkState,
-  GoToWorkStatus, SickDayStatus,
+  CareerFactors, CareerInputWeek, CareerReport, CareerResult, CareerShift, CareerShiftInputs, CareerWeek, GoToWorkEstimate,
+  GoToWorkState, GoToWorkStatus, SickDayStatus,
 } from '../bridge.js';
 import { CareerGraph } from './career-graph.js';
 import {
@@ -12,9 +12,9 @@ import {
 } from './game-hud.js';
 import { illnessNoun } from './household-words.js';
 import { setTextIfChanged } from './set-text-if-changed.js';
-import { stayHomePoints } from './sick-day-estimates.js';
+import { sickDayGo } from './sick-day-estimates.js';
 import { runNodes } from './sick-day-nodes.js';
-import { sickDayCause, sickDayFacts, sickDayGo, type SickDayFacts } from './sick-day-facts.js';
+import { sickDayCause, sickDayFacts, sickDayIllnessLabel, type SickDayFacts } from './sick-day-facts.js';
 import {
   goLine, onTheWayLine, runsText, settledSickDayLine, sickDayEnd, sickDayHeadline, tooLateLine,
   type ChoiceLine, type Runs,
@@ -57,19 +57,19 @@ export interface CareerPanelSource {
   careerAttendanceOf?(entity: number): readonly number[];
   /** The worker's sick day, or null with none (illness slice 2). */
   sickDayOf?(entity: number): SickDayStatus | null;
-  /** The share of a full shift's score a sick day adds to the week, from the tuning. */
-  sickDayScoreShare?(): number;
   /** The kind label of the person's illness, such as "Flu", or '' when they are well. */
   illnessLabelOf?(entity: number): string;
+  /** The label of the illness kind with this code, or '' while it has not been seen named. */
+  illnessKindLabelOf?(entity: number, kind: number): string;
   /** The person's display name. */
   simName?(entity: number): string;
   /**
-   * Whole game minutes the person would walk to the street if sent to work
-   * now, from where they stand and at their pace now, or null when the
-   * simulation cannot say. `SimBridge.goToWorkWalkMinutesOf` is the named
-   * place for this read, which the simulation does not yet offer.
+   * What sending the person to work now would come to while they are kept home
+   * sick (`SimBridge.goToWorkEstimateOf`): the arrival, the pay, and the points
+   * off the shift's score for arriving then and for staying home. Null with no
+   * sick day. The simulation works it out; one call costs a route search.
    */
-  goToWorkWalkMinutesOf?(entity: number): number | null;
+  goToWorkEstimateOf?(entity: number): GoToWorkEstimate | null;
   careerPathLabels(): readonly string[];
   assignCareer(entity: number, path: number): boolean;
   quitCareer(entity: number): boolean;
@@ -393,13 +393,12 @@ function sickDayWorkView(
   const clock = (tick: number) => formatTimeOfDay(tick % dayTicks, dayTicks);
   const box = (enabled: boolean, text: Runs, choice: ChoiceLine | null, late: boolean): CareerWorkView =>
     ({ state, enabled, late, text: runsText(text), note: choice === null ? '' : runsText(choice.wide), sick: { text, choice } });
-  if (sick.score === null || sick.share === null) {
+  if (sick.estimate === null) {
     return state === 'sick' ? box(true, [sickDayEnd(clock(shift.endTick))], null, true) : null;
   }
   const cause = sickDayCause(sick);
-  const headline = sickDayHeadline(clock(shift.endTick), cause, stayHomePoints(sick.score, sick.share));
-  const estimate = sickDayGo(sick, shift, now, dayTicks);
-  if (estimate === null) return state === 'sick' ? box(true, [headline], null, true) : null;
+  const estimate = sickDayGo(sick.estimate, shift.endTick, dayTicks);
+  const headline = sickDayHeadline(clock(shift.endTick), cause, estimate.stayPoints);
   if (state === 'outbound') return box(false, onTheWayLine(estimate.go, estimate.arrival, cause), null, false);
   return estimate.go.arrivesInTime
     ? box(true, [headline], goLine(estimate.go, estimate.arrival), true)
@@ -503,8 +502,8 @@ export class CareerPanel {
   private jobSearch: boolean | null = null;
   /** A setting sent and not yet applied: reads keep the sent value. */
   private searchSent = false;
-  /** The last walk-to-work read, kept for the game minute it answers. */
-  private walk: { agent: number; state: GoToWorkState; minute: number; minutes: number | null } | null = null;
+  /** The last Go to work estimate, kept for the game minute it answers. */
+  private walk: { agent: number; state: GoToWorkState; minute: number; estimate: GoToWorkEstimate | null } | null = null;
 
   constructor(
     private readonly source: CareerPanelSource,
@@ -616,7 +615,7 @@ export class CareerPanel {
     const now = this.source.clockTick();
     const dayTicks = this.source.dayTicks();
     const sickDay = this.source.sickDayOf?.(this.agent) ?? null;
-    const sick = this.readSickDayFacts(status, sickDay, report, now, dayTicks);
+    const sick = this.readSickDayFacts(status, sickDay, now, dayTicks);
     const work = careerWorkView(status, {
       now, dayTicks, weekday: this.source.weekdayIndex(), shiftKind: held?.kind, schedule,
       ...(sick === undefined ? {} : { sick }),
@@ -630,7 +629,7 @@ export class CareerPanel {
 
   /** `Last shift: sick day with the flu. ...`, with the kind only while the person is still ill with it. */
   private settledSickDayLine(agent: number, sickDay: Extract<SickDayStatus, { state: 'settled' }>): string {
-    const label = this.source.illnessLabelOf?.(agent) ?? '';
+    const label = sickDayIllnessLabel(this.source, agent, sickDay.kind);
     return settledSickDayLine(label === '' ? null : illnessNoun(label), sickDay.base, sickDay.score);
   }
 
@@ -642,21 +641,21 @@ export class CareerPanel {
    * on them change only as the clock moves.
    */
   private readSickDayFacts(
-    status: GoToWorkStatus | null, sickDay: SickDayStatus | null, report: CareerReport, now: number, dayTicks: number,
+    status: GoToWorkStatus | null, sickDay: SickDayStatus | null, now: number, dayTicks: number,
   ): SickDayFacts | undefined {
     const onSickDay = (status?.state === 'sick') || (status?.state === 'outbound' && sickDay?.state === 'home');
     if (!onSickDay || status === null) return undefined;
     const agent = this.agent!;
-    const travel = this.walkMinutes(agent, status.state, Math.floor((now * 1440) / dayTicks));
-    return sickDayFacts(this.source, agent, report, sickDay, travel);
+    const estimate = this.estimateNow(agent, status.state, Math.floor((now * 1440) / dayTicks));
+    return sickDayFacts(this.source, agent, sickDay, estimate);
   }
 
-  private walkMinutes(agent: number, state: GoToWorkState, minute: number): number | null {
+  private estimateNow(agent: number, state: GoToWorkState, minute: number): GoToWorkEstimate | null {
     const cached = this.walk;
-    if (cached !== null && cached.agent === agent && cached.state === state && cached.minute === minute) return cached.minutes;
-    const minutes = this.source.goToWorkWalkMinutesOf?.(agent) ?? null;
-    this.walk = { agent, state, minute, minutes };
-    return minutes;
+    if (cached !== null && cached.agent === agent && cached.state === state && cached.minute === minute) return cached.estimate;
+    const estimate = this.source.goToWorkEstimateOf?.(agent) ?? null;
+    this.walk = { agent, state, minute, estimate };
+    return estimate;
   }
 
   /** The reviewed weeks, each event carrying the title it led to when that can be told. */

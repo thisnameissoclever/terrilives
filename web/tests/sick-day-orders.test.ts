@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import type { CareerFactors, CareerReport, SickDayStatus } from '../src/bridge.js';
+import { describe, expect, it, vi } from 'vitest';
+import { SimBridge, type GoToWorkEstimate, type SickDayStatus } from '../src/bridge.js';
 import { sickDayLinesFor, type SickDayOrderSource } from '../src/ui/sick-day-orders.js';
 import { runsText, sickDayOrderLines, type Runs } from '../src/ui/sick-day-words.js';
 import {
@@ -23,7 +23,7 @@ const person = (entity: number, name: string, remaining = 290, total = 480): Wor
 const conflict = (...people: WorkConflictPerson[]): WorkConflict => ({ token: '17', people });
 const TIM_CAUSE = { name: 'Tim', recovered: false, illness: 'the flu' } as const;
 const timLines = (stay = 31) => sickDayOrderLines(
-  TIM_CAUSE, { go: { arrivalMinutes: 324, arrivesInTime: true, points: 34, dollars: 59 }, arrival: '11:24' }, 'Grab a snack', stay);
+  TIM_CAUSE, { go: { arrivesInTime: true, points: 34, dollars: 59 }, arrival: '11:24' }, 'Grab a snack', stay);
 
 describe('formatWorkConflict', () => {
   it('is the shipped message, unchanged, when nobody is on a sick day', () => {
@@ -111,20 +111,16 @@ describe('WorkOrderConfirmation', () => {
 });
 
 describe('sickDayLinesFor', () => {
-  const REPORT: CareerReport = {
-    path: 0, level: 0, levels: 4, pay: 180, payMin: 180, payMax: 225, shifts: 2, mean: 68.7, last: 64,
-    poor: 0, good: 0, advanceWeeks: 2, jobSatisfaction: 0.55, warned: false, trend: 0, poorThreshold: 40, goodThreshold: 65,
-  };
-  const FACTORS: CareerFactors = { fit: 0.5, traitFit: 0.32, socialCapacity: 0.8, socialDemand: 0.3, mastery: 0.6, mood: -0.0236 };
-  const HOME: SickDayStatus = { state: 'home', startTick: at(39, 6, 0), endTick: at(39, 14, 0) };
+  const HOME: SickDayStatus = { state: 'home', startTick: at(39, 6, 0), endTick: at(39, 14, 0), kind: 1 };
+  /** Page 06: expected at 11:24, $59 and 34 off, 31 off for staying home. */
+  const PAGE_06: GoToWorkEstimate = { arrivalTick: at(39, 11, 24), payCents: 5925, latePoints: 34, stayHomePoints: 31 };
 
   const source = (overrides: Partial<SickDayOrderSource> = {}): SickDayOrderSource => ({
-    sickDayOf: () => HOME, careerReport: () => REPORT, careerFactors: () => FACTORS, sickDayScoreShare: () => 0.5,
-    illnessLabelOf: () => 'Flu', simName: () => 'Tim', goToWorkWalkMinutesOf: () => 134, clockTick: () => at(39, 9, 10),
-    dayTicks: () => DAY, ...overrides,
+    sickDayOf: () => HOME, goToWorkEstimateOf: () => PAGE_06, illnessLabelOf: () => 'Flu',
+    illnessKindLabelOf: () => 'Flu', simName: () => 'Tim', dayTicks: () => DAY, ...overrides,
   });
 
-  it('page 06: the walk left at 09:10 gives Cancel 11:24, $59 and 34, and Proceed 31', () => {
+  it('page 06: the estimate gives Cancel 11:24, $59 and 34, and Proceed 31', () => {
     const lines = sickDayLinesFor(source(), 7, 'Grab a snack')!;
     expect(plain(lines.cancel!)).toBe(
       "Cancel: Tim keeps going to work and arrives about 11:24; about $59 pay and about 34 off the shift's score for arriving late.");
@@ -132,17 +128,17 @@ describe('sickDayLinesFor', () => {
       "Proceed: Tim does \"Grab a snack\" instead. Tim has the flu, so the shift stays a sick day: no pay and about 31 off the shift's score.");
   });
 
-  it('page 17: once the illness has ended, Proceed says Tim was too ill when the shift started', () => {
-    const lines = sickDayLinesFor(source({ illnessLabelOf: () => '', goToWorkWalkMinutesOf: () => 30,
-      careerFactors: () => ({ ...FACTORS, mood: 0.348 }), clockTick: () => at(39, 9, 40) }), 7, 'Grab a snack')!;
-    expect(plain(lines.proceed)).toContain('Tim was too ill when the shift started, so the shift stays a sick day');
+  it('page 17: once the illness has ended, Proceed says Tim was too ill with the flu when the shift started', () => {
+    const lines = sickDayLinesFor(source({ illnessLabelOf: () => '',
+      goToWorkEstimateOf: () => ({ arrivalTick: at(39, 10, 10), payCents: 8625, latePoints: 22, stayHomePoints: 33 }) }), 7, 'Grab a snack')!;
+    expect(plain(lines.proceed)).toContain('Tim was too ill with the flu when the shift started, so the shift stays a sick day');
     expect(plain(lines.cancel!)).toContain('arrives about 10:10;');
   });
 
-  it('gives Proceed alone while the simulation offers no walk read', () => {
-    const lines = sickDayLinesFor(source({ goToWorkWalkMinutesOf: undefined }), 7, 'Grab a snack')!;
-    expect(lines.cancel).toBeNull();
-    expect(plain(lines.proceed)).toContain('about 31 off the shift');
+  it('words a Cancel whose walk would end after the shift, and a Proceed with no order label', () => {
+    const lines = sickDayLinesFor(source({ goToWorkEstimateOf: () => ({ arrivalTick: at(39, 14, 24), payCents: 0, latePoints: 31, stayHomePoints: 31 }) }), 7, null)!;
+    expect(plain(lines.cancel!)).toContain('keeps going to work but would arrive about 14:24, after the shift ends.');
+    expect(plain(lines.proceed)).toMatch(/^Proceed: Tim stays home instead\. Tim has the flu,/);
   });
 
   it('still gives the lines for a sick worker the player has sent: the mark stands on the way, and the dialog fires for that trip', () => {
@@ -156,13 +152,12 @@ describe('sickDayLinesFor', () => {
 
   it('is null for a worker not on a sick day, so the shipped sentences stay', () => {
     expect(sickDayLinesFor(source({ sickDayOf: () => null }), 7, 'Grab a snack')).toBeNull();
-    expect(sickDayLinesFor(source({ sickDayOf: () => ({ state: 'settled', score: 32, base: 64 }) }), 7, 'Grab a snack')).toBeNull();
+    expect(sickDayLinesFor(source({ sickDayOf: () => ({ state: 'settled', score: 32, base: 64, kind: 1 }) }), 7, 'Grab a snack')).toBeNull();
   });
 
-  it('is null when the score or the share cannot be read', () => {
-    expect(sickDayLinesFor(source({ careerFactors: () => null }), 7, 'Grab a snack')).toBeNull();
-    expect(sickDayLinesFor(source({ sickDayScoreShare: undefined }), 7, 'Grab a snack')).toBeNull();
-    expect(sickDayLinesFor(source({ careerReport: () => null }), 7, 'Grab a snack')).toBeNull();
+  it('is null when the simulation gives no estimate, so the shipped sentences stay', () => {
+    expect(sickDayLinesFor(source({ goToWorkEstimateOf: () => null }), 7, 'Grab a snack')).toBeNull();
+    expect(sickDayLinesFor(source({ goToWorkEstimateOf: undefined }), 7, 'Grab a snack')).toBeNull();
   });
 });
 
@@ -178,5 +173,19 @@ describe('the shell wiring', () => {
   it('gives the dock its Sick day status node', () => {
     expect(main).toContain("document.getElementById('dock-sick-day')");
     expect(main).toContain('sickDay: dockSickDay');
+  });
+});
+
+describe('SimBridge.illnessKindLabelOf', () => {
+  it('learns a kind label while someone has the kind, and keeps it after they are well', () => {
+    let current = [1, 2, 0];
+    let label = 'Flu';
+    const handle = { illness_of: vi.fn(() => Float64Array.from(current)), illness_label_of: vi.fn(() => label) };
+    const bridge = new SimBridge(handle as unknown as ConstructorParameters<typeof SimBridge>[0], new WebAssembly.Memory({ initial: 1 }));
+    expect(bridge.illnessKindLabelOf(7, 0), 'a kind not seen yet').toBe('');
+    expect(bridge.illnessKindLabelOf(7, 1)).toBe('Flu');
+    current = [];
+    label = '';
+    expect(bridge.illnessKindLabelOf(7, 1), 'after recovery').toBe('Flu');
   });
 });

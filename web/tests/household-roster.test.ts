@@ -182,8 +182,8 @@ describe('householdMembers', () => {
     const source = new MutableSource();
     const marked = Object.assign(source, {
       sickDayOf: (entity: number) => entity === 3
-        ? { state: 'home' as const, startTick: 360, endTick: 840 }
-        : entity === 2 ? { state: 'settled' as const, score: 30, base: 60 } : null,
+        ? { state: 'home' as const, startTick: 360, endTick: 840, kind: 1 }
+        : entity === 2 ? { state: 'settled' as const, score: 30, base: 60, kind: 1 } : null,
     });
     expect(householdMembers(marked)).toEqual([
       { simId: 0, entity: 3, name: 'Terri', sickDay: true },
