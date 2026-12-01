@@ -542,7 +542,9 @@ fn assert_log_never_changes_the_world(days: usize) -> (Vec<u64>, Vec<LogRecord>)
 /// The study desk chair's new side and back seat approaches then moved it from
 /// 0x3d5e_8842_c5c1_4ae3, because Sit there can start and the household's
 /// choices change; measured in a debug build from the failing assertion.
-const TWO_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0xb9e7_db98_51c9_82f6;
+/// Reconsidering chores and changing their assignment weights changes this run.
+/// Per-tick hashes and the final random state agree in both logging modes.
+const TWO_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x4bef_a6e9_8508_23b9;
 
 /// The same fold over twenty game days, measured the same way. Main at
 /// 6d92fc561 measured 0x8381_918c_1bdb_58be; issue 296 moved it for the
@@ -602,7 +604,8 @@ const TWO_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0xb9e7_db98_51c9_82f6;
 /// The study desk chair's new side and back seat approaches then moved it from
 /// 0x011b_f1a7_91d5_79f3, for the reason given for the two-day fold; measured
 /// in a release build from the failing assertion.
-const TWENTY_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0xcd63_3ce7_556f_e66e;
+/// The chore changes also move the twenty-day run.
+const TWENTY_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0xf67f_0622_f15a_930c;
 
 /// Issue 309: the two-day fold with the log off, the work lateness limit at
 /// 0 and the work Bladder relief at 0 is the shipped two-day value above
@@ -646,7 +649,7 @@ fn the_twenty_day_fold_without_the_work_knobs_is_unchanged() {
     // The study desk chair's new side and back seat approaches then moved it
     // from 0x9a0a_3c9b_8e8d_3a26; measured in a release build from the
     // failing assertion.
-    assert_eq!(fold_without_the_work_knobs(20), 0xb140_dec7_fc68_93bf);
+    assert_eq!(fold_without_the_work_knobs(20), 0x28b8_f572_d561_522f);
 }
 
 /// The fold of the shipped household's per-tick hashes over `days` game

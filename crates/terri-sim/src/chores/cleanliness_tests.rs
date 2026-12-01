@@ -104,7 +104,7 @@ fn cleanliness_room_mood_thresholds_each_source_before_averaging() {
 }
 
 #[test]
-fn cleanliness_daily_floor_and_surface_work_waits_for_owner_threshold_without_a_draw() {
+fn daily_floor_and_surface_work_waits_for_the_owners_cleanliness_threshold() {
     for (clean, threshold) in [(0.0, 400), (0.5, 225), (1.0, 50)] {
         for kind in [ChoreKind::Floors, ChoreKind::CounterSurfaces] {
             let (mut sim, person, surfaces) = room(4, clean);
@@ -142,15 +142,13 @@ fn cleanliness_daily_floor_and_surface_work_waits_for_owner_threshold_without_a_
             sim.world_mut()
                 .entity_mut(person)
                 .remove::<terri_core::AtWork>();
-            let seed = (0..1000)
-                .find(|seed| SimRng::from_seed(*seed).next_f32() > 0.99)
-                .unwrap();
-            let mut expected = SimRng::from_seed(seed);
-            expected.next_f32();
-            state.rng = Some(SimRng::from_seed(seed));
+            let seed = policy::seed_for_daily_threshold(episode, 0.99..1.0);
+            let expected = SimRng::from_seed(seed);
+            state.rng = Some(expected.clone());
             board::tick(sim.world_mut(), &mut state);
             let episode = state.episodes.iter().find(|e| e.key == key).unwrap();
-            assert_eq!(episode.decision, Some(false));
+            assert_eq!(episode.decision, None);
+            assert!(!episode.unavailable);
             assert_eq!(state.rng, Some(expected.clone()));
             sim.world_mut().resource_mut::<SavedDomestic>().cleanliness[0].1 = 0.0;
             board::tick(sim.world_mut(), &mut state);
@@ -163,7 +161,7 @@ fn cleanliness_daily_floor_and_surface_work_waits_for_owner_threshold_without_a_
                     .find(|e| e.key == key)
                     .unwrap()
                     .decision,
-                Some(false)
+                None
             );
             assert_eq!(state.rng, Some(expected));
         }
@@ -171,7 +169,7 @@ fn cleanliness_daily_floor_and_surface_work_waits_for_owner_threshold_without_a_
 }
 
 #[test]
-fn cleanliness_daily_dishes_wait_for_the_same_load_and_urgent_needs_preserve_the_draw() {
+fn daily_dishes_wait_for_the_same_load_and_stay_pending_during_urgent_needs() {
     for (clean, quiet, active) in [(0.0, 2, 3), (0.5, 1, 2), (1.0, 0, 1)] {
         let (mut sim, person, surfaces) = room(4, clean);
         let key = ChoreKey {

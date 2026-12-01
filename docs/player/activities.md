@@ -170,7 +170,7 @@ Clean dishes collects actual piles and washes them. The chore board calls its di
 
 Completed physical cleaning improves every other living housemate's opinion of the actual cleaner, even without an assignment or with the chore board off. Housemates with a higher cleanliness preference appreciate it more. Each completed dish-washing batch earns appreciation once. Starting, carrying, partially cleaning or canceling before completion earns none; dirt already removed stays removed. Cleaning can also improve mood by removing a dirty environment, while doing a liked or disliked chore can add its own mood effect.
 
-Open [Chores](ui-elements/#chores) to see assignments, actual dirt, outcomes and Do now. The person selected performs Do now. Responsibilities and preferences affect future autonomous decisions; they do not guarantee every duty will be done.
+Open [Chores](ui-elements/#chores) to see assignments, actual dirt, outcomes, and Do now. The person selected performs Do now. Sims are more likely to start a pending duty as midnight approaches. A Sim can reconsider after tending to their needs, and their personality and chore preferences still affect whether they take it on.
 
 Housemates without jobs are more likely to do an assigned duty or wash dishes on their own. The boost is stronger when they can't reach another awake housemate who's home. Their usual willingness still matters. The boost pauses while any need is critical.
 

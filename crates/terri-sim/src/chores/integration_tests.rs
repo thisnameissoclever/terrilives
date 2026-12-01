@@ -81,12 +81,20 @@ fn daily_fixture() -> (Sim, Entity, ChoreKey, u32) {
 fn chance(sim: &Sim, person: Entity, key: ChoreKey) -> f32 {
     let state = sim.world().resource::<SavedChores>();
     let id = sim.world().get::<SimId>(person).unwrap().0;
-    policy::willingness(
+    let baseline = policy::willingness(
         state.profiles.iter().find(|p| p.sim_id == id).unwrap(),
         key.kind,
         crate::domestic::cleanliness(sim.world(), person),
         board::readiness(sim.world(), person),
         sim.mood_of(person.index_u32()).unwrap().overall_score / 8.0,
+    );
+    let now = sim.world().resource::<terri_core::SimClock>().tick;
+    let day_ticks = u64::from(sim.world().resource::<crate::Content>().0.tuning.day_ticks);
+    let progress = (now % day_ticks) as f32 / day_ticks as f32;
+    policy::autonomous_chance(
+        sim.world(),
+        person,
+        policy::scale_odds(baseline, 1.0 + progress),
     )
 }
 
@@ -100,17 +108,19 @@ fn decide(sim: &mut Sim, key: ChoreKey, seed: u64) -> bool {
         .find(|e| e.key == key && e.day == 0)
         .unwrap()
         .decision
-        .expect("the idle owner gets one daily decision")
+        == Some(true)
 }
 
-fn draw_between(a: f32, b: f32) -> u64 {
+fn draw_between(sim: &Sim, key: ChoreKey, a: f32, b: f32) -> u64 {
     assert!(a != b, "the isolated mood change must affect willingness");
-    (0..100_000)
-        .find(|seed| {
-            let draw = terri_core::SimRng::from_seed(*seed).next_f32();
-            draw > a.min(b) && draw < a.max(b)
-        })
-        .expect("a seeded draw falls between the two chances")
+    let episode = sim
+        .world()
+        .resource::<SavedChores>()
+        .episodes
+        .iter()
+        .find(|e| e.key == key && e.day == 0)
+        .unwrap();
+    policy::seed_for_daily_threshold(episode, a.min(b)..a.max(b))
 }
 
 #[test]
@@ -173,7 +183,7 @@ fn daily_decisions_include_floor_and_surface_grime_mood() {
         let clean_chance = chance(&clean, person, key);
         let dirty_chance = chance(&dirty, person, key);
         assert!(clean_chance > dirty_chance);
-        let seed = draw_between(clean_chance, dirty_chance);
+        let seed = draw_between(&clean, key, clean_chance, dirty_chance);
         assert!(
             decide(&mut clean, key, seed),
             "the clean-room owner accepts"
@@ -203,7 +213,7 @@ fn daily_decisions_include_recent_chore_feelings() {
         let neutral_chance = chance(&neutral, person, key);
         let affected_chance = chance(&affected, person, key);
         assert_eq!(affected_chance > neutral_chance, feeling > 0);
-        let seed = draw_between(neutral_chance, affected_chance);
+        let seed = draw_between(&neutral, key, neutral_chance, affected_chance);
         assert_eq!(decide(&mut neutral, key, seed), feeling < 0);
         assert_eq!(decide(&mut affected, key, seed), feeling > 0);
     }

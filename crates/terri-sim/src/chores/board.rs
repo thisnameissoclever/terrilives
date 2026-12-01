@@ -223,7 +223,14 @@ pub(crate) fn reconcile(world: &World, state: &mut SavedChores) -> Option<WeekCh
             previous: state.assignments.clone(),
         });
         let rng = state.rng.as_mut().expect("chore stream is initialized");
-        state.assignments = policy::assign(&weighted, &candidates, week, rng, keep);
+        state.assignments = policy::assign(
+            &weighted,
+            &candidates,
+            week,
+            policy::DEFAULT_UNEMPLOYED_ASSIGNMENT_HUNDREDTHS,
+            rng,
+            keep,
+        );
         state.week = Some(week);
         state.roster = roster;
     }
@@ -297,6 +304,7 @@ pub(super) fn assign_new_duties(world: &World, state: &mut SavedChores, new: &[C
         &weighted,
         &candidates,
         assignment_week,
+        policy::DEFAULT_UNEMPLOYED_ASSIGNMENT_HUNDREDTHS,
         state.rng.as_mut().expect("chore stream is initialized"),
         &state.assignments,
     );
@@ -457,8 +465,12 @@ pub(crate) fn tick(world: &mut World, state: &mut SavedChores) {
         return;
     }
     let now = world.resource::<SimClock>().tick;
-    let day = now / u64::from(world.resource::<crate::Content>().0.tuning.day_ticks);
+    let day_ticks = u64::from(world.resource::<crate::Content>().0.tuning.day_ticks);
+    let day = now / day_ticks;
+    let day_progress = (now % day_ticks) as f32 / day_ticks as f32;
     let live = people(world);
+    let mut decision_inputs =
+        std::collections::HashMap::<Entity, policy::DailyDecisionInputs>::new();
     for i in 0..state.episodes.len() {
         if state.episodes[i].settled {
             continue;
@@ -504,6 +516,7 @@ pub(crate) fn tick(world: &mut World, state: &mut SavedChores) {
             };
             state.episodes[i].settled = true;
             if missed {
+                decision_inputs.clear();
                 history(state, owner, 0);
                 log_outcome(
                     world,
@@ -542,9 +555,13 @@ pub(crate) fn tick(world: &mut World, state: &mut SavedChores) {
             }
             continue;
         }
-        if !work_needed(world, state, key, owner) && !state.episodes[i].needed {
+        let actionable = work_needed(world, state, key, owner);
+        if !actionable && !state.episodes[i].needed {
             state.episodes[i].outcome = DutyOutcome::NoWork;
             continue;
+        }
+        if !state.episodes[i].needed && state.episodes[i].decision.is_none() {
+            state.episodes[i].unavailable = true;
         }
         state.episodes[i].needed = true;
         if state.episodes[i].outcome == DutyOutcome::NoWork {
@@ -560,46 +577,46 @@ pub(crate) fn tick(world: &mut World, state: &mut SavedChores) {
         };
         let readiness = readiness(world, person);
         if readiness == 0.0 || !idle(world, state, person) {
-            if state.episodes[i].decision.is_none() {
-                state.episodes[i].unavailable = true;
-            }
             continue;
         }
         if state.episodes[i].decision.is_none() {
+            if !actionable {
+                continue;
+            }
+            // Later busy ticks cannot erase this opportunity when settling the day.
+            state.episodes[i].unavailable = false;
+            let threshold = policy::daily_threshold(
+                state.rng.as_ref().expect("chore stream is initialized"),
+                &state.episodes[i],
+            );
             let profile = state
                 .profiles
                 .iter()
                 .find(|p| p.sim_id == owner)
                 .cloned()
                 .unwrap_or_else(|| ChoreProfile::neutral(owner));
-            let mood = crate::mood::score(world, person.index_u32(), state).unwrap_or(0.0) / 8.0;
-            let usual_chance = policy::willingness(
-                &profile,
-                key.kind,
-                crate::domestic::cleanliness(world, person),
-                readiness,
-                mood,
-            );
-            let chance = policy::autonomous_chance(world, person, usual_chance);
-            let decision = state.rng.as_mut().unwrap().next_f32() < chance;
-            state.episodes[i].decision = Some(decision);
-            state.episodes[i].unavailable = false;
-            state.episodes[i].outcome = if decision {
-                DutyOutcome::WillDo
-            } else {
-                DutyOutcome::Skipped
-            };
-            if !decision {
-                log_outcome(
-                    world,
-                    (owner, owner),
-                    key.kind,
-                    crate::activity_log::OUTCOME_SKIPPED,
-                );
+            let cleanliness = crate::domestic::cleanliness(world, person);
+            let willingness_at_mood =
+                |mood| policy::willingness(&profile, key.kind, cleanliness, readiness, mood);
+            let read_mood =
+                || crate::mood::score(world, person.index_u32(), state).unwrap_or(0.0) / 8.0;
+            if policy::daily_chance_reaches(
+                world,
+                person,
+                willingness_at_mood,
+                read_mood,
+                day_progress,
+                threshold,
+                decision_inputs.entry(person).or_default(),
+            ) {
+                state.episodes[i].decision = Some(true);
+                state.episodes[i].outcome = DutyOutcome::WillDo;
             }
         }
         if state.episodes[i].decision == Some(true) {
             state.episodes[i].unavailable = !work::start(world, state, person, key, false);
+            // Starting work can change activity and domestic claims even on failure.
+            decision_inputs.clear();
         }
     }
 }
