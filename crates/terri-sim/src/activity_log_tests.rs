@@ -605,7 +605,8 @@ const TWO_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x4bef_a6e9_8508_23b9;
 /// 0x011b_f1a7_91d5_79f3, for the reason given for the two-day fold; measured
 /// in a release build from the failing assertion.
 /// The chore changes also move the twenty-day run.
-const TWENTY_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0xf67f_0622_f15a_930c;
+/// The higher empty-need mood penalty moves the twenty-day fold.
+const TWENTY_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x3284_ea88_570f_a0f3;
 
 /// Issue 309: the two-day fold with the log off, the work lateness limit at
 /// 0 and the work Bladder relief at 0 is the shipped two-day value above
@@ -649,7 +650,8 @@ fn the_twenty_day_fold_without_the_work_knobs_is_unchanged() {
     // The study desk chair's new side and back seat approaches then moved it
     // from 0x9a0a_3c9b_8e8d_3a26; measured in a release build from the
     // failing assertion.
-    assert_eq!(fold_without_the_work_knobs(20), 0x28b8_f572_d561_522f);
+    // The higher empty-need mood penalty moves this fold too.
+    assert_eq!(fold_without_the_work_knobs(20), 0x9b34_4a29_9860_08d7);
 }
 
 /// The fold of the shipped household's per-tick hashes over `days` game

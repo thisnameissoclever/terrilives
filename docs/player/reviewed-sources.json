@@ -3,7 +3,7 @@
   "policy": "Review every changed gameplay or interface source and its guide coverage before refreshing this record. Hashes normalize CRLF to LF.",
   "snapshot": {
     "path": "docs/player/generated/reference.json",
-    "sha256": "aa1b4e44c4ee99c3484a912e348aea3aac35e00e729709dae9ef94a5ac136e50"
+    "sha256": "ebc0ece1c9bc900a7c064663c2e60eb15f1506f014bc6e03e9baba6276e94a65"
   },
   "sources": {
     "Cargo.lock": "a1eca3f0daa79c3beefb3cece2f07f495bccebbae3913a194b4dd38cec975b16",
@@ -20,7 +20,7 @@
     "content/social.toml": "6ee8431b86479f7346f77d6a6b07c2a61bd68ca5df4c9f6e0549af8f8f63228b",
     "content/topics.toml": "ce9028241b22747c76a06774ce338077a72d0df1ea72eb1ecdb3c3d809295121",
     "content/traits.toml": "c32e5eae66a6c88ef61a016c5a4c4514cd1d86c0a071703fddc3fd9e77057bd0",
-    "content/tuning.toml": "7575c0abe0326f7b716e3bfa6d018f1cb2eed9ff7801b2e7accf0a5659775893",
+    "content/tuning.toml": "a44e6faca92067bed16e64b2f11cf610096af113ea3d0ea0d078686aa8caa06a",
     "content/voice.toml": "6c7d0c9c9813c76b80eea32bcf59aa64eb2c215f38c5b5a0bbd05147d841e3f5",
     "crates/terri-core/Cargo.toml": "6fd270d9ee0eb66d5075a521fc1c96253b2c65629036897efce3e69557d5a21d",
     "crates/terri-core/examples/find_fscore_counterexample.rs": "fa6ca474dd5e7ef3d4ac8b8dfbe0e936eb4857cde26378a5290d9a6d4a2124cd",
@@ -128,7 +128,7 @@
     "crates/terri-sim/src/action_rows.rs": "80cadae2bf9ee792561fd0b2874edf0ff1bd0807e141f578f65f625518cf0186",
     "crates/terri-sim/src/activity_log.rs": "d3562b5a10dfd067ed8983bc24e9f2582b9a459a77cd9ade324775fa46a19e90",
     "crates/terri-sim/src/activity_log/mood.rs": "9a277f00600233e5fc304b4a45d1251f742a3a94f20d0e1aec3e4fe717c8335e",
-    "crates/terri-sim/src/activity_log_tests.rs": "7dc8c6ece724e33eb0c8d24c4975be42c74ef101f30e5c0179793867032c7003",
+    "crates/terri-sim/src/activity_log_tests.rs": "3109b8cf071508cb2e5dad0d1a7f2e223a5abcd6c094c93032867e1ab194d48c",
     "crates/terri-sim/src/activity_status.rs": "204a6709e38905e09863e22a11dee670bf37c363c6e410ee50ac1cdd429ff60d",
     "crates/terri-sim/src/activity_tests.rs": "5452fd1a403b005a26f38bebd1cddda4c65f35f8c689f3306c3e7ff370f4368a",
     "crates/terri-sim/src/admin.rs": "eb82ca3e15e814bf904588f6ed6a4702e69e5e7fcf75b8402c1370e91f3b3977",
@@ -254,7 +254,7 @@
     "crates/terri-sim/src/lib.rs": "5569887cbb2b356561ba01fb5a77977e32ced2b15d665a2b7e230f91ae9a626a",
     "crates/terri-sim/src/lot_frame.rs": "331d04cf34911ce59f0d179f698f69095a30f1b2dbb2527bdf3d7aefec3a5200",
     "crates/terri-sim/src/media.rs": "4de0a0bb0f4e648f78b804c3444641de3bf8d20330720373f888fb4a788759cc",
-    "crates/terri-sim/src/mood.rs": "ba0a54c09ad9269335c89329d4ed0a49885da7b784b2704dea65dc5c6bece6a5",
+    "crates/terri-sim/src/mood.rs": "b96cbe1147cb348127da6d3487024213bae6e2d809263bff459965b42446ba86",
     "crates/terri-sim/src/moodlet_timers.rs": "6d6e340cd551d70d1c8be5623328330cacd01e85f715c8d1effd8ad62a22579e",
     "crates/terri-sim/src/mortality.rs": "ccc6a8efb5087dee1c924dbd41786eb9b6d83095a4696b1a34f663f368fcc2f4",
     "crates/terri-sim/src/need_interactions.rs": "653fca9092e0654ca653f9c201d6e112d61caed4a73516d0bf3cc74d896f48a4",

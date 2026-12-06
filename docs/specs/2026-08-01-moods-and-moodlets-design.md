@@ -19,7 +19,7 @@ need points. The HUD refreshes immediately after a successful load.
 
 ## [M2] Need rules
 
-Each game minute after needs settle, each empty need subtracts 0.25 mood points per game hour. Each need from 80% through 90% adds 0.03 points per game hour, and each need above 90% adds 0.04 points per game hour in total. A need between empty and 80% contributes zero. The existing accumulated contribution independently loses about half its strength over 12 game hours, while current needs continue to add their effects. Sum the contributions before clamping the accumulated total to the mood range. Overview shows a nonzero balance as Mood from needs. Pausing holds the balance. Need warnings and urgent actions use their own thresholds. Saves preserve the accumulated balance, including balances already present in older saves.
+Each game minute after needs settle, each empty need subtracts 0.30 mood points per game hour. Each need from 80% through 90% adds 0.03 points per game hour, and each need above 90% adds 0.04 points per game hour in total. A need between empty and 80% contributes zero. The existing accumulated contribution independently loses about half its strength over 12 game hours, while current needs continue to add their effects. Sum the contributions before clamping the accumulated total to the mood range. Overview shows a nonzero balance as Mood from needs. Pausing holds the balance. Need warnings and urgent actions use their own thresholds. Saves preserve the accumulated balance, including balances already present in older saves.
 
 ### Hobby mood
 

@@ -1286,14 +1286,14 @@ mod tests {
         let pack = Box::leak(Box::new(pack));
         let mut sim = test_content::sim_with(8, 8, pack);
         let cases = [
-            (0.0, 50.0, -0.25),
+            (0.0, 50.0, -0.30),
             (0.01, 50.0, 0.0),
             (79.99, 50.0, 0.0),
             (80.0, 50.0, 0.03),
             (90.0, 50.0, 0.03),
             (90.01, 50.0, 0.04),
-            (0.0, 90.0, -0.07),
-            (0.0, 100.0, -0.01),
+            (0.0, 90.0, -0.12),
+            (0.0, 100.0, -0.06),
         ]
         .map(|(hunger, other_needs, expected)| {
             let mut needs = Needs::all_at(other_needs);
@@ -1427,7 +1427,7 @@ mod tests {
                 .get(NeedId::Energy)
                 < 80.0
         );
-        assert_eq!(mood(&sim, person).overall_score, -25.0 / 6000.0);
+        assert_eq!(mood(&sim, person).overall_score, -30.0 / 6000.0);
     }
 
     #[test]
@@ -1463,7 +1463,7 @@ mod tests {
                 .get(NeedId::Hunger),
             1.0
         );
-        assert_eq!(mood(&sim, person).overall_score, -25.0 / 6000.0);
+        assert_eq!(mood(&sim, person).overall_score, -30.0 / 6000.0);
     }
 
     #[test]
@@ -1514,7 +1514,7 @@ mod tests {
             .unwrap()
             .set(NeedId::Comfort, 100.0);
         sim.tick();
-        assert_eq!(units(&sim, high), 599_999);
+        assert_eq!(units(&sim, high), 599_994);
         assert_eq!(units(&sim, low), -600_000);
     }
 

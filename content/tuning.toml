@@ -1220,7 +1220,7 @@ points_per_minute = 0.10
 # Values in hundredths keep fractional progress exact across saves.
 high_level = 80.0
 gain_hundredths_per_hour = 3
-loss_hundredths_per_hour = 25
+loss_hundredths_per_hour = 30
 # Above this level, use the higher rate for the full contribution.
 very_high_level = 90.0
 very_high_gain_hundredths_per_hour = 4
