@@ -128,7 +128,7 @@
     "crates/terri-sim/src/action_rows.rs": "80cadae2bf9ee792561fd0b2874edf0ff1bd0807e141f578f65f625518cf0186",
     "crates/terri-sim/src/activity_log.rs": "d3562b5a10dfd067ed8983bc24e9f2582b9a459a77cd9ade324775fa46a19e90",
     "crates/terri-sim/src/activity_log/mood.rs": "9a277f00600233e5fc304b4a45d1251f742a3a94f20d0e1aec3e4fe717c8335e",
-    "crates/terri-sim/src/activity_log_tests.rs": "7dc8c6ece724e33eb0c8d24c4975be42c74ef101f30e5c0179793867032c7003",
+    "crates/terri-sim/src/activity_log_tests.rs": "3109b8cf071508cb2e5dad0d1a7f2e223a5abcd6c094c93032867e1ab194d48c",
     "crates/terri-sim/src/activity_status.rs": "204a6709e38905e09863e22a11dee670bf37c363c6e410ee50ac1cdd429ff60d",
     "crates/terri-sim/src/activity_tests.rs": "5452fd1a403b005a26f38bebd1cddda4c65f35f8c689f3306c3e7ff370f4368a",
     "crates/terri-sim/src/admin.rs": "eb82ca3e15e814bf904588f6ed6a4702e69e5e7fcf75b8402c1370e91f3b3977",
