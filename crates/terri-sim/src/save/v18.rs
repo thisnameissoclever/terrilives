@@ -52,7 +52,7 @@ pub(crate) fn is_card_game_command(command: &SimCommand) -> bool {
 
 /// Whether the schema-seventeen envelope leaves `command` out of its
 /// command records: a queued setting, which schema eighteen places by
-/// position, a shift command, Go to work, an illness setting or a card-game command.
+/// position, a shift command, Go to work, an illness setting, or a card-game command.
 pub(crate) fn left_out_of_records(command: &SimCommand) -> bool {
     is_queued_setting(command)
         || is_shift_command(command)

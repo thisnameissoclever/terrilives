@@ -1291,3 +1291,209 @@ fn player_invite_declines_busy_commitments() {
         .take_card_game_feedback()
         .is_some_and(|msg| msg.contains("is busy right now")));
 }
+
+#[test]
+fn family_witness_with_opinion_above_recovery_threshold_does_not_record_refusal() {
+    let mut sim = Sim::new_from_shipped_lot();
+    free_from_work_and_illness(&mut sim);
+    let people = people_sorted(&mut sim);
+    let table = dining_table(&mut sim);
+    add_dining_chairs(&mut sim, table);
+    let (cheater_id, cheater) = people[0];
+    let (witness_id, witness) = people[1];
+    let (missed_id, missed) = people[2];
+
+    let seed = find_seed_with(1, |cheat| {
+        cheat.cheater_sim_id == cheater_id.0
+            && cheat.witnesses.len() == 1
+            && cheat.witnesses[0].sim_id == witness_id.0
+            && cheat.missed.iter().any(|(id, _)| *id == missed_id.0)
+    });
+
+    sim.world_mut()
+        .entity_mut(cheater)
+        .insert(Honesty::new(1).unwrap());
+    sim.world_mut()
+        .get_resource_or_insert_with(terri_core::layout::FamilyTies::default)
+        .set(
+            cheater_id.0,
+            witness_id.0,
+            Some(terri_core::layout::Relation::Sibling),
+        );
+    for (self_id, e) in &people {
+        let mut rel = sim
+            .world()
+            .get::<Relationships>(*e)
+            .cloned()
+            .unwrap_or_default();
+        for (other_id, _) in &people {
+            if other_id != self_id {
+                rel.set(*other_id, 0.65);
+            }
+        }
+        sim.world_mut().entity_mut(*e).insert(rel);
+    }
+    sim.world_mut().insert_resource(CardGames {
+        state: SavedCardGames {
+            rng: SimRng::from_seed(seed),
+            ..Default::default()
+        },
+        feedback: None,
+    });
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::StartCardGame {
+            host: cheater.index_u32(),
+            table: table.index_u32(),
+            guests: vec![witness.index_u32(), missed.index_u32()],
+            duration_ticks: 120,
+        });
+    sim.flush_commands();
+
+    let mut caught_after = None;
+    for _ in 0..125 {
+        sim.tick();
+        if let Some(view) = sim.active_card_games().first() {
+            if let Some(cheat) = &view.resolved_cheat {
+                caught_after = Some(cheat.witnesses[0].after_feeling);
+                break;
+            }
+        }
+    }
+    let after = caught_after.expect("family witness caught cheat");
+    assert!(
+        after >= TRUST_RECOVERY_FEELING,
+        "family-softened drop kept feeling >= {TRUST_RECOVERY_FEELING}, got {after}"
+    );
+    assert!(
+        has_cheat_distrust(sim.world(), witness_id, cheater_id).is_none(),
+        "no distrust record should be stored when after_feeling >= {TRUST_RECOVERY_FEELING}"
+    );
+
+    for _ in 0..120 {
+        if sim.active_card_games().is_empty() {
+            break;
+        }
+        sim.tick();
+    }
+    let setup = sim
+        .card_game_setup(cheater.index_u32(), table.index_u32())
+        .unwrap();
+    let witness_opt = setup
+        .companions
+        .iter()
+        .find(|c| c.sim_id == witness_id.0)
+        .unwrap();
+    assert!(
+        witness_opt.available,
+        "witness remains eligible without a lingering refusal: {witness_opt:?}"
+    );
+}
+
+#[test]
+fn seated_players_receive_chair_comfort_scaled_by_personality() {
+    let mut sim = Sim::new_from_shipped_lot();
+    free_from_work_and_illness(&mut sim);
+    let people = people_sorted(&mut sim);
+    let table = dining_table(&mut sim);
+    add_dining_chairs(&mut sim, table);
+
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::StartCardGame {
+            host: people[0].1.index_u32(),
+            table: table.index_u32(),
+            guests: vec![people[1].1.index_u32()],
+            duration_ticks: 60,
+        });
+    sim.flush_commands();
+    for _ in 0..100 {
+        if sim
+            .active_card_games()
+            .first()
+            .is_some_and(|g| g.phase == SavedCardPhase::Playing)
+        {
+            break;
+        }
+        sim.tick();
+    }
+    let game = sim.active_card_games().into_iter().next().unwrap();
+    assert_eq!(game.phase, SavedCardPhase::Playing);
+
+    let pack = sim.world().resource::<Content>().0;
+    let mut chair_rates = Vec::new();
+    for (idx, p) in game.participants.iter().enumerate() {
+        let person = dining::entity(sim.world(), p.entity).unwrap();
+        let chair = dining::entity(sim.world(), p.chair).unwrap();
+        let obj = sim.world().get::<SmartObject>(chair).unwrap().0;
+        let rate = pack.object(obj).seat_comfort_rate();
+        assert!(rate > 0.0, "chair has positive authored comfort rate");
+        let comfort_scale = if idx == 0 { 1.5_f32 } else { 0.8_f32 };
+        let social_scale = 1.0_f32;
+        let fun_scale = 1.0_f32;
+        let mut pers = sim
+            .world_mut()
+            .get_mut::<Personality>(person)
+            .expect("person has Personality");
+        pers.satisfaction[NeedId::Comfort.index()] = comfort_scale;
+        pers.satisfaction[NeedId::Social.index()] = social_scale;
+        pers.satisfaction[NeedId::Fun.index()] = fun_scale;
+        sim.world_mut()
+            .entity_mut(person)
+            .insert(Needs::all_at(30.0));
+        chair_rates.push((person, rate * comfort_scale));
+    }
+
+    super::tick(sim.world_mut());
+
+    for (person, expected_comfort_gain) in chair_rates {
+        let needs = sim.world().get::<Needs>(person).unwrap();
+        let comfort = needs.get(NeedId::Comfort);
+        assert!(
+            (comfort - (30.0 + expected_comfort_gain)).abs() < 1e-4,
+            "expected comfort {}, got {comfort}",
+            30.0 + expected_comfort_gain
+        );
+        assert!((needs.get(NeedId::Social) - 30.16).abs() < 1e-4);
+        assert!((needs.get(NeedId::Fun) - 30.14).abs() < 1e-4);
+    }
+}
+
+#[test]
+fn player_invite_declines_pre_arrival_walks_to_non_interruptible_objects() {
+    let mut sim = Sim::new_from_shipped_lot();
+    free_from_work_and_illness(&mut sim);
+    let people = people_sorted(&mut sim);
+    let table = dining_table(&mut sim);
+    add_dining_chairs(&mut sim, table);
+    let guest = people[1].1;
+    let peers = [people[0].0, people[1].0];
+
+    for activity in [
+        terri_data::CompiledActivity::UsingToilet,
+        terri_data::CompiledActivity::Sleeping,
+    ] {
+        let (target_obj, _, act) = find_object_action(&mut sim, activity);
+        sim.world_mut().entity_mut(guest).insert(Target {
+            object: target_obj,
+            interaction: act,
+        });
+        assert_eq!(
+            person_decline_reason_for(sim.world(), guest, Some(60), 0.0, &peers, false),
+            Some(CardDeclineReason::Busy),
+            "walk toward {activity:?} must decline player invite"
+        );
+        sim.world_mut().entity_mut(guest).remove::<Target>();
+    }
+
+    let (tv, _, tv_act) = find_object_action(&mut sim, terri_data::CompiledActivity::WatchingTv);
+    sim.world_mut().entity_mut(guest).insert(Target {
+        object: tv,
+        interaction: tv_act,
+    });
+    assert_eq!(
+        person_decline_reason_for(sim.world(), guest, Some(60), 0.0, &peers, false),
+        None,
+        "walk toward TV leisure stays interruptible for player invite"
+    );
+}

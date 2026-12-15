@@ -522,4 +522,15 @@ it('offers Play cards when a dining table is idle and View card game when active
     enabled: true,
     action: { kind: 'view-card-game', entity: 5 },
   });
+
+  const dirtyWithGame = surfaceMenuEntries({
+    selectedIndex: () => null,
+    entityName: () => 'Dining table',
+    interactionLabels: () => ['Sit'],
+    tableActions: () => new Uint32Array([1, 0]),
+    activeCardGames: () => [{ table: 12 }],
+    dishPiles: () => new Uint32Array([12, 1, 0]),
+  }, 12);
+  expect(dirtyWithGame.entries.map(e => e.label)).toEqual(['Clean up', 'View card game', 'Enter build mode']);
+  expect(dirtyWithGame.entries[1]).toMatchObject({ enabled: true, action: { kind: 'view-card-game', table: 12 } });
 });

@@ -3419,6 +3419,45 @@
       },
       "htmlSha256": "755a187bf04fe514d072d8bafff8cab59837f49df8f5e0d2eb63ea4a1ea7668a",
       "bundleSha256": "5d2c2c418e1821b6695a414cf120749a0175ea9a8e8d3df5a6ca587eb62c05ea"
+    },
+    {
+      "id": "card-game",
+      "section": "card-game-panel",
+      "description": "Live household card game at the dining table showing the Card game panel (desktop and phone) and active View game dock control (phone).",
+      "access": "Select Play cards on an idle dining table, View card game on an active dining table or participating housemate, or View game in the bottom dock.",
+      "sourceSnapshot": "2026-12-15-card-games",
+      "desktop": "images/guide/card-game-desktop.png",
+      "mobile": "images/guide/card-game-mobile.png",
+      "imageSha256": {
+        "desktop": "076114d0916599781db3d94db26da1e0643089e99d20a6d0c0112a5200d0e9f6",
+        "mobile": "02109a68bfd614276e15ba55e1a7c250e021d6af4494224d51bd0ba533cbf6c7"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 840,
+          "height": 333,
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of a played household card game on the production build of this branch, cropped 1:1 around the seated dining table and Card game panel.",
+          "sourceImageSha256": "60b4a5ed739cf15c6e97647c4dfbbe7b3b7e28d56bbdac9de1ef1f3a91d3a823"
+        },
+        "mobile": {
+          "width": 780,
+          "height": 1128,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 2,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of a played household card game on the production build of this branch, cropped 1:1 around the seated dining table, Card game panel, and View game dock button.",
+          "sourceImageSha256": "02a966e5e5abeae24bdf6dcc491e4469241bdb9d7f00b76b67183e9fe48337e1"
+        }
+      },
+      "htmlSha256": "5ec1207eb6e9919d8df00ae1fb96f1d485313fe93991eb7fd55a2bb1cca5bf30",
+      "bundleSha256": "9ecce6630ad2bf48f07124968eb433e232ac84864840ab5f0b591c1696f3fb5e"
     }
   ],
   "uiSections": {

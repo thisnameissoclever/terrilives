@@ -31,7 +31,7 @@ use terri_core::{
     Agent, AtWork, Blocked, ChainState, Commuting, Eating, FnvHasher, Hobbies, IntentQueue, NeedId,
     Needs, ObjectFacing, Path, Personality, Position, Relationships, Reserved, Restless, SimClock,
     SimId, SimIdAllocator, SimName, SmartObject, Socialising, StepWork, Target, TileGrid, Traits,
-    Wander, NEED_MAX,
+    Wander,
 };
 
 pub const MIN_PLAYERS: usize = 2;
@@ -509,15 +509,16 @@ fn has_cheat_distrust(world: &World, a: SimId, b: SimId) -> Option<&SavedCheatDi
     })
 }
 
-fn eating_is_non_interruptible(
+fn interaction_is_non_interruptible(
     pack: &terri_data::ContentPack,
-    eating: &Eating,
+    object_def: terri_data::ObjectDefId,
+    interaction: u32,
     has_journey: bool,
 ) -> bool {
-    let Some(definition) = pack.objects.get(eating.object.0 as usize) else {
+    let Some(definition) = pack.objects.get(object_def.0 as usize) else {
         return true;
     };
-    let Some(action) = definition.interactions.get(eating.interaction as usize) else {
+    let Some(action) = definition.interactions.get(interaction as usize) else {
         return true;
     };
     if (action.book_reading && !has_journey) || crate::pool::is_swimming(action) {
@@ -538,6 +539,14 @@ fn eating_is_non_interruptible(
                 | terri_data::CompiledActivity::Cooking
         )
     )
+}
+
+fn eating_is_non_interruptible(
+    pack: &terri_data::ContentPack,
+    eating: &Eating,
+    has_journey: bool,
+) -> bool {
+    interaction_is_non_interruptible(pack, eating.object, eating.interaction, has_journey)
 }
 
 fn social_is_non_interruptible(world: &World, initiator: Entity, interaction: u32) -> bool {
@@ -655,6 +664,14 @@ fn person_busy_for_cards(world: &World, person: Entity, autonomous: bool) -> boo
     if let Some(eating) = world.get::<Eating>(person) {
         if eating_is_non_interruptible(pack, eating, journey.is_some()) {
             return true;
+        }
+    }
+    if let Some(target) = world.get::<Target>(person) {
+        if let Some(obj) = world.get::<SmartObject>(target.object) {
+            if interaction_is_non_interruptible(pack, obj.0, target.interaction, journey.is_some())
+            {
+                return true;
+            }
         }
     }
     social_busy_for_invite(world, person)
@@ -943,9 +960,45 @@ fn start_session(
         }
         let _ = id;
     }
+    struct PlannedSeat {
+        person: Entity,
+        chair: Entity,
+        setting: u8,
+        endpoint: (i32, i32),
+        at_seat: bool,
+        steps: Option<Vec<(i32, i32)>>,
+    }
+
     let releasable = if autonomous { &[][..] } else { &people[..] };
     let seats = assign_seats_releasing(world, table, &people, releasable)
         .ok_or(CardDeclineReason::NoSeat)?;
+    let planned: Vec<PlannedSeat> = {
+        let grid = world.resource::<TileGrid>();
+        let mut out = Vec::with_capacity(seats.len());
+        for (person, chair, setting, ep) in seats {
+            let pos = world.get::<Position>(person).copied().expect("agent pos");
+            let from = (pos.x.round() as i32, pos.y.round() as i32);
+            let at_seat = from == ep;
+            let steps = if at_seat {
+                None
+            } else {
+                Some(
+                    grid.find_path(from, ep)
+                        .and_then(|s| grid.anchor_path((pos.x, pos.y), s))
+                        .ok_or(CardDeclineReason::NoSeat)?,
+                )
+            };
+            out.push(PlannedSeat {
+                person,
+                chair,
+                setting,
+                endpoint: ep,
+                at_seat,
+                steps,
+            });
+        }
+        out
+    };
     if !autonomous {
         for &person in &people {
             release_interruptible_for_cards(world, person);
@@ -958,27 +1011,19 @@ fn start_session(
         cg.state.next_session_id = cg.state.next_session_id.saturating_add(1);
         id
     };
-    let grid = world.resource::<TileGrid>().clone();
-    let mut saved_players = Vec::with_capacity(seats.len());
-    for (person, chair, setting, ep) in &seats {
-        let sim = world.get::<SimId>(*person).copied().expect("validated");
-        let pos = world.get::<Position>(*person).copied().expect("agent pos");
-        let from = (pos.x.round() as i32, pos.y.round() as i32);
-        let at_seat = from == *ep;
-        if !at_seat {
-            let steps = grid
-                .find_path(from, *ep)
-                .and_then(|s| grid.anchor_path((pos.x, pos.y), s))
-                .ok_or(CardDeclineReason::NoSeat)?;
+    let mut saved_players = Vec::with_capacity(planned.len());
+    for seat in planned {
+        let sim = world.get::<SimId>(seat.person).copied().expect("validated");
+        if let Some(steps) = seat.steps {
             world
-                .entity_mut(*person)
+                .entity_mut(seat.person)
                 .remove::<Restless>()
                 .remove::<Wander>()
                 .remove::<Blocked>()
                 .insert(Path { steps, cursor: 0 });
         } else {
             world
-                .entity_mut(*person)
+                .entity_mut(seat.person)
                 .remove::<Restless>()
                 .remove::<Wander>()
                 .remove::<Blocked>()
@@ -986,10 +1031,10 @@ fn start_session(
         }
         saved_players.push(SavedCardPlayer {
             sim,
-            chair: chair.index_u32(),
-            setting: *setting,
-            endpoint: *ep,
-            seated: at_seat,
+            chair: seat.chair.index_u32(),
+            setting: seat.setting,
+            endpoint: seat.endpoint,
+            seated: seat.at_seat,
             hands_won: 0,
             friendship_gained_milli: 0,
         });
@@ -1606,27 +1651,29 @@ fn resolve_cheat(
             before_feeling: before,
             after_feeling: after,
         });
-        let mut cg = world.resource_mut::<CardGames>();
-        if let Some(existing) = cg
-            .state
-            .distrust
-            .iter_mut()
-            .find(|row| row.witness == *witness_id && row.cheater == cheater)
-        {
-            existing.incident_tick = now;
-            existing.session_id = session.session_id;
-            existing.method = method;
-        } else {
-            cg.state.distrust.push(SavedCheatDistrust {
-                witness: *witness_id,
-                cheater,
-                incident_tick: now,
-                session_id: session.session_id,
-                method,
-            });
-            cg.state
+        if after < TRUST_RECOVERY_FEELING {
+            let mut cg = world.resource_mut::<CardGames>();
+            if let Some(existing) = cg
+                .state
                 .distrust
-                .sort_by_key(|row| (row.witness, row.cheater));
+                .iter_mut()
+                .find(|row| row.witness == *witness_id && row.cheater == cheater)
+            {
+                existing.incident_tick = now;
+                existing.session_id = session.session_id;
+                existing.method = method;
+            } else {
+                cg.state.distrust.push(SavedCheatDistrust {
+                    witness: *witness_id,
+                    cheater,
+                    incident_tick: now,
+                    session_id: session.session_id,
+                    method,
+                });
+                cg.state
+                    .distrust
+                    .sort_by_key(|row| (row.witness, row.cheater));
+            }
         }
     }
 
@@ -1767,9 +1814,9 @@ pub(crate) fn tick(world: &mut World) {
     if !world.contains_resource::<CardGames>() {
         return;
     }
+    let pack = world.resource::<Content>().0;
     let now = world.resource::<SimClock>().tick;
     let hand_len = hand_ticks(world);
-    let max_need = NEED_MAX;
     let sessions = world.resource::<CardGames>().state.sessions.clone();
     let mut kept = Vec::with_capacity(sessions.len());
     let mut auto_ended = false;
@@ -1782,14 +1829,23 @@ pub(crate) fn tick(world: &mut World) {
                     continue;
                 }
                 if let Some(person) = living_entity(world, p.sim.0) {
+                    let chair_comfort = dining::entity(world, p.chair)
+                        .and_then(|c| world.get::<SmartObject>(c))
+                        .map_or(0.0, |o| pack.object(o.0).seat_comfort_rate());
+                    let personality = world.get::<Personality>(person);
+                    let social_scale =
+                        personality.map_or(1.0, |pers| pers.satisfaction[NeedId::Social.index()]);
+                    let fun_scale =
+                        personality.map_or(1.0, |pers| pers.satisfaction[NeedId::Fun.index()]);
+                    let comfort_scale =
+                        personality.map_or(1.0, |pers| pers.satisfaction[NeedId::Comfort.index()]);
                     if let Some(mut needs) = world.get_mut::<Needs>(person) {
                         for (id, delta) in [
-                            (NeedId::Social, 0.16_f32),
-                            (NeedId::Fun, 0.14_f32),
-                            (NeedId::Comfort, 0.06_f32),
+                            (NeedId::Social, 0.16_f32 * social_scale),
+                            (NeedId::Fun, 0.14_f32 * fun_scale),
+                            (NeedId::Comfort, chair_comfort * comfort_scale),
                         ] {
-                            let next = (needs.get(id) + delta).min(max_need);
-                            needs.set(id, next);
+                            needs.fill(id, delta);
                         }
                     }
                 }

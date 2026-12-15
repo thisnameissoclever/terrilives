@@ -151,11 +151,15 @@ An incident can prompt a new autonomous argument for {{number:tuning.fight_griev
 
 ## Card games and cheating {#card-games}
 
-Two to four awake housemates can sit around a dining table for a [card game](activities/#card-games), either on their own during free hours or when you choose Play cards. Each completed hand gives a small mutual lift in feelings across seated players (0.025 baseline points, scaled by compatibility and family), even for players who lose that hand. A witness who caught someone cheating stops receiving warmth from hands with that cheater for the rest of that session.
+Two to four awake housemates can sit around a dining table for a [card game](activities/#card-games), either on their own during free hours or when you choose Play cards. Each completed hand gives a small mutual lift in feelings across seated players, scaled by compatibility and family, even for players who lose that hand. A witness who caught someone cheating stops receiving warmth from hands with that cheater for the rest of that session.
 
-At most once per game, a seated participant may try to cheat (by slipping an extra card from a sleeve, marking a card, or palming a card). [Honesty](mood-and-personality/#personality) sets how rare that attempt is, from a 0.5% chance per game at 100 to roughly 25% at 1.
+At most once per game, a seated participant may try to cheat by slipping an extra card from a sleeve, marking a card, or palming a card. [Honesty](mood-and-personality/#personality) sets how rare that attempt is, from tiny odds at the top of the scale to much higher risk near the bottom.
 
-Each other seated player checks independently (28% chance per hand) to spot a cheat when it happens. Any witness who catches the cheater loses substantial opinion toward them (from 0.55 to 0.85 points before family scaling) and refuses to join another card game with them until their feeling toward the cheater climbs back to at least 0.10. Housemates who missed the cheat keep their current feeling and still share normal hand warmth. If nobody spots it, play continues without anyone knowing.
+Each other seated player checks independently to spot a cheat when it happens. Any witness who catches the cheater loses substantial opinion toward them (softened by family ties) and, if their resulting feeling drops below the trust recovery threshold, refuses to join another card game with them until that opinion recovers. Housemates who missed the cheat keep their current feeling and still share normal hand warmth. If nobody spots it, play continues without anyone knowing.
+
+:::numbers Numbers and limits
+Each completed hand adds a 0.025 baseline opinion lift before compatibility and family multipliers. Honesty runs from 1 to 100, scaling the once-per-game cheat attempt chance from 0.5% at 100 to roughly 25% at 1. Each other seated player rolls an independent 28% chance to spot that cheat when it occurs. Catching a cheat subtracts from 0.55 to 0.85 opinion points before family scaling, and distrust clears once feeling reaches at least 0.10.
+:::
 
 ## Family, fading feelings and loss {#family-and-decay}
 

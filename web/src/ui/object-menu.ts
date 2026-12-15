@@ -174,8 +174,13 @@ export function surfaceMenuEntries(source: SurfaceMenuSource, entity: number): M
   const model = source.objectModel?.(entity);
   let menu = menuEntries(source.entityName(entity), source.interactionLabels(entity), entity, source.objectDetails?.(entity));
   if (source.dishPiles?.().some((value, i) => i % 3 === 0 && value === entity)) {
-    return { ...menu, object: entity, ...(person === null ? { needsPerson: true } : {}), entries: [{ label: 'Clean up', enabled: person !== null, action: { kind: 'clean', surface: entity, dishes: null } },
-      { label: 'Enter build mode', enabled: true, action: { kind: 'build', object: entity } }, ...(person === null ? [] : [NOTHING])] };
+    const activeGame = source.activeCardGames?.().some(game => game.table === entity) ?? false;
+    return { ...menu, object: entity, ...(person === null ? { needsPerson: true } : {}), entries: [
+      { label: 'Clean up', enabled: person !== null, action: { kind: 'clean', surface: entity, dishes: null } },
+      ...(activeGame ? [{ label: 'View card game', enabled: true, action: { kind: 'view-card-game' as const, table: entity } }] : []),
+      { label: 'Enter build mode', enabled: true, action: { kind: 'build', object: entity } },
+      ...(person === null ? [] : [NOTHING]),
+    ] };
   }
   const table = source.tableActions?.(entity);
   if (table?.length === 2) menu = { ...menu, entries: [

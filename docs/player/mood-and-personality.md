@@ -28,13 +28,13 @@ A momentary good mood and a lasting improvement are different outcomes. Repeated
 
 ## Personality changes choice and need rates {#personality}
 
-Open Overview, then Personality, habits, and bed to read the selected person's pattern. Edit opens the [character creator](ui-elements/#creator) for changes. People can differ in how quickly each need falls, how strongly positive activities refill it, what they choose, sleep timing, cleanliness, shyness and honesty.
+Open Overview, then Personality, habits, and bed to read the selected person's pattern. Edit opens the [character creator](ui-elements/#creator) for changes to supported traits, while honesty stays fixed per housemate. People can differ in how quickly each need falls, how strongly positive activities refill it, what they choose, sleep timing, cleanliness, shyness, and honesty.
 
 Activity preference affects how attractive an action is. A person avoiding television is not proof that television has no Fun benefit. Preferences, travel, repetition and urgent needs all influence the next autonomous choice. Your orders can direct an activity the person would rarely choose alone. Reading also applies reading preferences and disposition traits to its Fun reward; see [books and reading](activities/#reading).
 
 Positive refill multipliers apply to the relevant need; negative costs are not discounted by them. Need-loss multipliers affect the ongoing loss of that meter. A high refill does not imply slow loss, and a favored activity does not manufacture a new benefit.
 
-Shyness affects privacy respect and unwanted interruptions. Cleanliness affects tolerance for mess and cleanup decisions. Honesty runs from 1 to 100 and affects how rarely a housemate attempts to cheat at [household card games](relationships/#card-games), from a 0.5% chance per game at 100 to about 25% at 1. None of these is a current need meter, and shyness alone does not determine compatibility with another person.
+Shyness affects privacy respect and unwanted interruptions. Cleanliness affects tolerance for mess and cleanup decisions. Honesty runs on a 1 to 100 scale and sets how rarely a housemate attempts to cheat at [household card games](relationships/#card-games). None of these is a current need meter, and shyness alone does not determine compatibility with another person.
 
 ## Traits and conditions {#traits}
 

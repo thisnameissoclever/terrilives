@@ -1704,6 +1704,34 @@
       "method": "Pillow crop at 1:1 size without scaling",
       "sourceSha256": "e2dc3d928ea91bd2887e8d19076bac111eb38ad0aae99e293e87c4c9738c459e",
       "outputSha256": "a764ad43dd12e95780e3691f185b8c6656be86a5d4d876f522f56554fb6b0754"
+    },
+    {
+      "output": "images/guide/card-game-desktop.png",
+      "source": "images/ui-card-game-desktop.png",
+      "rect": {
+        "x": 440,
+        "y": 41,
+        "width": 840,
+        "height": 333
+      },
+      "sourceSnapshot": "2026-12-15-card-games",
+      "method": "Pillow crop at 1:1 size without scaling",
+      "sourceSha256": "60b4a5ed739cf15c6e97647c4dfbbe7b3b7e28d56bbdac9de1ef1f3a91d3a823",
+      "outputSha256": "076114d0916599781db3d94db26da1e0643089e99d20a6d0c0112a5200d0e9f6"
+    },
+    {
+      "output": "images/guide/card-game-mobile.png",
+      "source": "images/ui-card-game-mobile.png",
+      "rect": {
+        "x": 0,
+        "y": 560,
+        "width": 780,
+        "height": 1128
+      },
+      "sourceSnapshot": "2026-12-15-card-games",
+      "method": "Pillow crop at 1:1 size without scaling",
+      "sourceSha256": "02a966e5e5abeae24bdf6dcc491e4469241bdb9d7f00b76b67183e9fe48337e1",
+      "outputSha256": "02109a68bfd614276e15ba55e1a7c250e021d6af4494224d51bd0ba533cbf6c7"
     }
   ]
 }

@@ -217,7 +217,9 @@ export function buildSessionModel(
         afterLabel: after.label,
         beforeTone: before.tone,
         afterTone: after.tone,
-        refusalNote: `Refuses another game with ${cheat.cheaterName} for now.`,
+        refusalNote: witness.afterFeeling < 0.1
+          ? `Refuses another game with ${cheat.cheaterName} for now.`
+          : 'Lost trust, though still willing to play again.',
       };
     });
     const missed: CardGameMissedCard[] = cheat.missed.map((person) => {

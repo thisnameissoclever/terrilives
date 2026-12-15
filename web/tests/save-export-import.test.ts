@@ -445,7 +445,7 @@ describe('Import save', () => {
 
   it.each([38, 37, 36, 35])('makes version 39 current and still imports a version %i save', async (version) => {
     // Card games (#394): version 39 adds honesty and card games. Illness slice 2:
-    // version 38 adds sick days. A version 38, 37, 36 or 35 save still loads;
+    // version 38 adds sick days. A version 38, 37, 36, or 35 save still loads;
     // the slot then receives the current version.
     expect(CURRENT_SAVE_VERSION).toBe(39);
     const backend = store(null);

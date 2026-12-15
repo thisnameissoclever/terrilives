@@ -31,7 +31,7 @@ export interface CardGamePanelCallbacks {
 type TargetState =
   | { readonly kind: 'closed' }
   | { readonly kind: 'setup'; readonly hostEntity: number; readonly tableEntity: number }
-  | { readonly kind: 'starting'; readonly tableEntity: number; readonly queuedAtTick: number }
+  | { readonly kind: 'starting'; readonly hostEntity: number; readonly tableEntity: number; readonly queuedAtTick: number }
   | { readonly kind: 'session'; readonly sessionId: bigint }
   | { readonly kind: 'table'; readonly tableEntity: number }
   | { readonly kind: 'entity'; readonly entityIndex: number };
@@ -161,6 +161,15 @@ export class CardGamePanel {
     const feedback = this.source.takeCardGameFeedback();
     if (feedback) {
       this.callbacks.onFeedback?.(feedback);
+      if (this.target.kind === 'starting' && this.sessionForTable(this.target.tableEntity) === null) {
+        this.target = {
+          kind: 'setup',
+          hostEntity: this.target.hostEntity,
+          tableEntity: this.target.tableEntity,
+        };
+        this.lastSignature = '';
+        return this.renderNow(false);
+      }
     }
     if (this.target.kind === 'closed') return false;
     return this.renderNow(false);
@@ -447,7 +456,12 @@ export class CardGamePanel {
       const guests = model.companions.filter((c) => c.checked).map((c) => c.entity);
       const started = this.source.startCardGame(model.host, model.table, guests, this.selectedDuration);
       if (started) {
-        this.target = { kind: 'starting', tableEntity: model.table, queuedAtTick: this.source.clockTick() };
+        this.target = {
+          kind: 'starting',
+          hostEntity: model.host,
+          tableEntity: model.table,
+          queuedAtTick: this.source.clockTick(),
+        };
         this.lastSignature = '';
         this.renderNow(false);
       }

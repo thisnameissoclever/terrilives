@@ -32,6 +32,7 @@ On a narrow screen, scroll a table sideways to read its remaining columns. With 
 | Desk chair: Sit | Comfort | No correspondence benefit | No Social |
 | Pool lounger: Sit | Comfort | Sitting provides no swimming or sun-related need reward | No Social |
 | Dining table: Sit | Comfort through a real chair | No Hunger; requires a usable chair | No Social |
+| Dining table: Play cards | Fun, Social, and occupied chair's Comfort | Requires at least two free, reachable chairs and no conflicting shift or commitment | Playing together warms friendships; catching a cheat harms feelings |
 | Bookcase: Read book | Fun, with actual reading-seat effects | Requires an available reachable copy; taste and familiarity matter | Conditional shared reading |
 | Ottoman, sofa, armchair, dining chair or desk chair: Read a book | Fun and the reading action's Comfort | Real book and usable seat required; models differ | Conditional shared reading |
 | Reading armchair: Sit and read | Fun and Comfort | Real book required; differs from its plain Sit action | Conditional shared reading |
@@ -156,9 +157,9 @@ Exercise supplies Fun and practice in Fitness while costing Energy and Hygiene. 
 
 ## Household card games {#card-games}
 
-Select a living housemate, open an idle dining table's menu and choose **Play cards** to invite one to three companions for 1, 2 or 3 game hours, or let housemates sit down for a game on their own during free daytime hours. A dining table needs at least two free, reachable chairs. Inviting someone pulls them away from ordinary leisure or casual chat, while nobody joins if they have player orders, are eating, cooking, bathing, swimming, carrying a book, doing a chore, sleeping, urgently needing care, refusing a known cheater or due for a work shift before the planned game and travel buffer finish.
+Select a living housemate, open an idle dining table's menu, and choose **Play cards** to invite one to three companions for 1, 2, or 3 game hours, or let housemates sit down for a game on their own during free daytime hours. A dining table needs at least two free, reachable chairs. Inviting someone pulls them away from ordinary leisure or casual chat, while nobody joins if they have player orders, are eating, cooking, bathing, swimming, carrying a book, doing a chore, sleeping, urgently needing care, refusing a known cheater, or due for a work shift before the planned game and travel buffer finish.
 
-Playing cards refills Fun and Social alongside each chair's Comfort without pausing household time. Select **View card game** on an active table or any player, or **View game** in the bottom dock, to inspect the live table, hands won, friendship progress or any caught cheat, or press **End game** to stop it early. Closing the panel leaves the game running. See [card games and cheating](relationships/#card-games).
+Playing cards refills Fun and Social alongside each chair's Comfort without pausing household time. Select **View card game** on an active table or any player, or **View game** in the bottom dock, to inspect the live table, hands won, friendship progress, or any caught cheat, or press **End game** to stop it early. Closing the panel leaves the game running. See [card games and cheating](relationships/#card-games).
 
 ## Chat and Fight {#talk-and-fight}
 

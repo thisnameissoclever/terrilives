@@ -149,8 +149,8 @@ fn set_common_illness_enabled_is_queue_acceptance_only() {
 /// When a later change loses the onset again, repeat that search: replay each
 /// variant from a fresh shipped household, stop at the first onset or day 28,
 /// and prefer the variant closest to this one with an onset by about day 21.
-// Updated for PR #382 + PR #392 + #394 autonomous card game (fires once around Day 26); onsets >= 1 still holds.
-const ILLNESS_REPLAY_GOLDEN: u64 = 12_816_897_928_253_711_569;
+// Updated for PR #382 + PR #392 + #394 autonomous card game (fires once around Day 26; chair comfort and personality scaling); onsets >= 1 still holds.
+const ILLNESS_REPLAY_GOLDEN: u64 = 6_577_587_813_647_234_720;
 
 #[test]
 fn shipped_household_illness_replay_matches_its_golden_vector() {

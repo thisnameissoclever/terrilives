@@ -82,7 +82,7 @@ Overview also shows mood reasons, Career, and Orders waiting. While the person i
 
 ## Mood, habits and bed {#schedule}
 
-Open Sim details, Overview, then Personality, habits, and bed. This disclosure gives personality and habit information, honesty, sleep timing and the assigned sleeping place. The mood reasons are higher in Overview.
+Open Sim details, Overview, then Personality, habits, and bed. This disclosure gives personality and habit information, honesty, sleep timing, and the assigned sleeping place. The mood reasons are higher in Overview.
 
 The dock's mood meter describes the present. Its Life satisfaction meter describes longer-term wellbeing; hover or keyboard-focus it for the exact score. A No assigned bed condition means missing permanent ownership rather than merely an occupied mattress. See [Energy](needs/#energy) and [mood](mood-and-personality/#mood).
 

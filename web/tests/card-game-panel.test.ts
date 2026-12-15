@@ -294,4 +294,64 @@ describe('card game panel', () => {
     expect(ended).toEqual([7n]);
     expect(panel.isOpen()).toBe(false);
   });
+
+  it('returns from starting to setup immediately on feedback while paused and shows non-refusal note at >= 0.10', () => {
+    let sessions: CardGameSessionView[] = [];
+    let pendingFeedback: string | null = null;
+    const feedbackMessages: string[] = [];
+    const root = new FakeNode('section');
+    const source: CardGamePanelSource = {
+      clockTick: () => 600,
+      dayTicks: () => 1440,
+      simName: (e) => (e === 2 ? 'Tim' : ''),
+      cardGameSetup: () => sampleSetup(),
+      activeCardGames: () => sessions,
+      entityCardGame: (entity) => sessions.find((s) => s.participants.some((p) => p.entity === entity)) ?? null,
+      startCardGame: () => {
+        pendingFeedback = 'Bill refused a card game because Bill caught Casey cheating earlier.';
+        return true;
+      },
+      endCardGame: () => true,
+      takeCardGameFeedback: () => {
+        const msg = pendingFeedback;
+        pendingFeedback = null;
+        return msg;
+      },
+    };
+
+    const panel = new CardGamePanel(fakeDocument(), root as unknown as HTMLElement, source, {
+      onInspectRelationships: () => {},
+      onFeedback: (msg) => feedbackMessages.push(msg),
+    });
+
+    panel.openSetup(2, 12);
+    root.findAll((n) => n.tag === 'button' && n.className.includes('card-game-primary'))[0].dispatch('click');
+    expect(panel.currentMode()).toBe('starting');
+
+    // Same paused tick (`clockTick === queuedAtTick`), feedback recovers straight back to setup.
+    panel.update();
+    expect(feedbackMessages).toEqual(['Bill refused a card game because Bill caught Casey cheating earlier.']);
+    expect(panel.currentMode()).toBe('setup');
+    expect(root.allText()).toContain('Invite to play');
+
+    const recoveredSession: CardGameSessionView = {
+      ...sampleSession(true),
+      resolvedCheat: {
+        handNumber: 2,
+        tick: 740,
+        cheaterSimId: 0,
+        cheaterName: 'Tim',
+        method: 'marked-card',
+        witnesses: [
+          { simId: 1, entity: 5, name: 'Bill', beforeFeeling: 0.72, afterFeeling: 0.22 },
+        ],
+        missed: [],
+      },
+    };
+    sessions = [recoveredSession];
+    expect(panel.openForTable(12)).toBe(true);
+    expect(panel.currentMode()).toBe('caught');
+    expect(root.allText()).toContain('Lost trust, though still willing to play again.');
+    expect(root.allText()).not.toContain('Refuses another game with Tim for now.');
+  });
 });
