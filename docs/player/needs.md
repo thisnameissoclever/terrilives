@@ -51,18 +51,19 @@ Other activities require actual shared participation:
 | TV or radio | Another person actively using the same device | A nearby person, another device, or someone still travelling |
 | Meal | Two people actively eating real food in separate chairs facing the same table | Standing eating, carrying a plate, empty-table sitting or different tables |
 | Reading, exercise or fish watching | Two people actively using separate matching activity objects, close together in the same room, with both accepting the pastime | One person watching, failed use, travel, or an activity one person rejects |
+| Card game | Two to four awake players seated around the same dining table | Walking over before sitting, dirty or blocked tables, or an empty table |
 
 More participants do not multiply the Social rate. Shared minutes count while the eligibility holds; the bonus ends when the other person stops. Passive proximity can affect feelings and mood but supplies no Social. Fights supply none either. See [company](activities/#company) and [relationships](relationships/#shared-time).
 
 ## Fun {#fun}
 
-TV, radio, reading, exercise, correspondence, fish watching, swimming and Chat provide Fun. Hobbies and personal preferences help determine what someone chooses and enjoys. Books also have personal taste and familiarity effects.
+TV, radio, reading, exercise, correspondence, fish watching, swimming, Chat, and household card games provide Fun. Hobbies and personal preferences help determine what someone chooses and enjoys. Books also have personal taste and familiarity effects.
 
 Plain sitting or lying down supplies rest rather than entertainment. A chair's own reading Fun is not added again when someone watches TV from it. Repetition makes an activity less appealing and excessive repetition can harm mood, without reducing ordinary need-delivery rates. See [repetition](mood-and-personality/#repetition).
 
 ## Comfort {#comfort}
 
-Sitting, reclining, sleeping, bathing, watching fish and swimming can restore Comfort. Models differ; compare the offered action and the seat actually used. TV, radio and meals can add the occupied chair's Comfort while the person actively uses it.
+Sitting, reclining, sleeping, bathing, watching fish, and swimming can restore Comfort. Models differ; compare the offered action and the seat actually used. TV, radio, meals, and card games can add the occupied chair's Comfort while the person actively uses it.
 
 Walking toward a chair or reserving it gives no seat benefit. A sofa used as a TV seat supplies its seating Comfort, without the Energy reward from Lie down. Standing eating has a small Comfort cost; hand washing has no extra Comfort cost. See [chairs](activities/#chairs).
 

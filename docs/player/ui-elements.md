@@ -204,7 +204,7 @@ The object type appears above the model name. Click or tap the name, or focus it
 
 :::illustration object-description
 
-Enter build mode selects that exact object in Furniture, including objects without ordinary Sim actions. Bookcases offer automatic reading, buying and selling. Buy book and Sell book show the quoted title and price when a book is available. Idle dining tables offer Play cards; an active dining table or any participating person offers View card game. Clear orders appears when the selected person has a player-directed commitment or waiting orders to cancel. Autonomous activity can continue after cancellation.
+Enter build mode selects that exact object in Furniture, including objects without ordinary Sim actions. Bookcases offer automatic reading, buying, and selling. Buy book and Sell book show the quoted title and price when a book is available. Clean, idle dining tables offer Play cards, while dirty idle tables show Clean up until dishes are cleared; an active dining table or any participating person offers View card game. Clear orders appears when the selected person has a player-directed commitment or waiting orders to cancel. Autonomous activity can continue after cancellation.
 
 Person menus offer Chat and Fight, plus View card game while that person is playing cards.
 
