@@ -141,43 +141,47 @@ pub(crate) fn project_reviewed_catalogue_fingerprint(source: u64, captured: &mut
 /// day.
 pub(crate) fn current_from_v35(
     previous: terri_core::SaveSnapshotV35,
-) -> terri_core::SaveSnapshotV40 {
-    terri_core::SaveSnapshotV40 {
-        previous: terri_core::SaveSnapshotV39 {
-            previous: terri_core::SaveSnapshotV38 {
-                previous: terri_core::SaveSnapshotV37 {
-                    previous: terri_core::SaveSnapshotV36 {
-                        previous,
-                        walk_steps: Vec::new(),
+) -> terri_core::SaveSnapshotV41 {
+    terri_core::SaveSnapshotV41 {
+        previous: terri_core::SaveSnapshotV40 {
+            previous: terri_core::SaveSnapshotV39 {
+                previous: terri_core::SaveSnapshotV38 {
+                    previous: terri_core::SaveSnapshotV37 {
+                        previous: terri_core::SaveSnapshotV36 {
+                            previous,
+                            walk_steps: Vec::new(),
+                        },
+                        common_illness_off: false,
+                        illnesses: Vec::new(),
+                        queued_common_illness: Vec::new(),
                     },
-                    common_illness_off: false,
-                    illnesses: Vec::new(),
-                    queued_common_illness: Vec::new(),
+                    kept_home: Vec::new(),
+                    sick_days: Vec::new(),
                 },
-                kept_home: Vec::new(),
-                sick_days: Vec::new(),
+                honesty: Vec::new(),
+                card_games: None,
+                queued_card_commands: Vec::new(),
             },
-            honesty: Vec::new(),
-            card_games: None,
-            queued_card_commands: Vec::new(),
+            visitors: Vec::new(),
+            neighborhood: None,
+            gatherings: None,
+            met_sims: Vec::new(),
+            queued_gathering_commands: Vec::new(),
         },
-        visitors: Vec::new(),
-        neighborhood: None,
-        gatherings: None,
-        met_sims: Vec::new(),
-        queued_gathering_commands: Vec::new(),
+        career_minigames: None,
+        queued_career_minigame_commands: Vec::new(),
     }
 }
 
 /// Decode the complete current envelope without projecting away saved state.
-pub(crate) fn decode_current(bytes: &[u8]) -> terri_core::SaveSnapshotV40 {
+pub(crate) fn decode_current(bytes: &[u8]) -> terri_core::SaveSnapshotV41 {
     assert_eq!(&bytes[..SAVE_MAGIC.len()], SAVE_MAGIC);
     assert_eq!(
         &bytes[SAVE_MAGIC.len()..SAVE_HEADER_BYTES],
         &terri_core::SAVE_SCHEMA_VERSION.to_le_bytes()
     );
     let (snapshot, remaining) =
-        postcard::take_from_bytes::<terri_core::SaveSnapshotV40>(&bytes[SAVE_HEADER_BYTES..])
+        postcard::take_from_bytes::<terri_core::SaveSnapshotV41>(&bytes[SAVE_HEADER_BYTES..])
             .unwrap();
     assert!(remaining.is_empty());
     snapshot
@@ -185,7 +189,7 @@ pub(crate) fn decode_current(bytes: &[u8]) -> terri_core::SaveSnapshotV40 {
 macro_rules! current_view {
     ($view:ident, $payload:ty, $capture:ident, $load:ident, $($field:ident).+) => {
         #[derive(Clone, Debug, PartialEq)]
-        pub(crate) struct $view(pub terri_core::SaveSnapshotV40);
+        pub(crate) struct $view(pub terri_core::SaveSnapshotV41);
         impl std::ops::Deref for $view {
             type Target = $payload;
             fn deref(&self) -> &Self::Target { &self.0.gameplay_v20().legacy.$($field).+ }
@@ -248,24 +252,24 @@ pub(crate) trait CurrentSnapshotViews {
 }
 impl CurrentSnapshotViews for Sim {
     fn current_v17_view(&self) -> CurrentV17View {
-        CurrentV17View(self.save_snapshot_v40())
+        CurrentV17View(self.save_snapshot_v41())
     }
     fn load_current_v17_view(
         &mut self,
         snapshot: CurrentV17View,
     ) -> Result<(), terri_sim::SaveError> {
-        self.load_snapshot_v40(snapshot.0)
+        self.load_snapshot_v41(snapshot.0)
     }
     fn current_v5_view(&self) -> CurrentV5View {
-        CurrentV5View(self.save_snapshot_v40())
+        CurrentV5View(self.save_snapshot_v41())
     }
     fn current_v6_view(&self) -> CurrentV6View {
-        CurrentV6View(self.save_snapshot_v40())
+        CurrentV6View(self.save_snapshot_v41())
     }
     fn load_current_v6_view(
         &mut self,
         snapshot: CurrentV6View,
     ) -> Result<(), terri_sim::SaveError> {
-        self.load_snapshot_v40(snapshot.0)
+        self.load_snapshot_v41(snapshot.0)
     }
 }

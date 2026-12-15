@@ -60,10 +60,19 @@ pub(crate) fn is_gathering_command(command: &SimCommand) -> bool {
     )
 }
 
+pub(crate) fn is_career_minigame_command(command: &SimCommand) -> bool {
+    matches!(
+        command,
+        SimCommand::SetCareerMinigamesEnabled { .. }
+            | SimCommand::DismissCareerMinigame { .. }
+            | SimCommand::SettleCareerMinigame { .. }
+    )
+}
+
 /// Whether the schema-seventeen envelope leaves `command` out of its
 /// command records: a queued setting, which schema eighteen places by
 /// position, a shift command, Go to work, an illness setting, a card-game
-/// command, or a gathering command.
+/// command, a gathering command, or a career minigame command.
 pub(crate) fn left_out_of_records(command: &SimCommand) -> bool {
     is_queued_setting(command)
         || is_shift_command(command)
@@ -71,6 +80,7 @@ pub(crate) fn left_out_of_records(command: &SimCommand) -> bool {
         || is_illness_command(command)
         || is_card_game_command(command)
         || is_gathering_command(command)
+        || is_career_minigame_command(command)
 }
 
 fn saved_setting(command: &SimCommand) -> Option<SavedQueuedSetting> {
@@ -104,6 +114,7 @@ pub(crate) fn capture(sim: &Sim) -> SaveSnapshotV18 {
                 && !is_illness_command(command)
                 && !is_card_game_command(command)
                 && !is_gathering_command(command)
+                && !is_career_minigame_command(command)
         })
         .enumerate()
         .filter_map(|(position, command)| {

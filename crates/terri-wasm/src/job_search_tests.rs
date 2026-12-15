@@ -94,9 +94,10 @@ fn the_exports_read_and_set_each_persons_search_and_current_schema_keeps_it() {
         bytes[SAVE_MAGIC.len()..SAVE_HEADER_BYTES],
         terri_core::SAVE_SCHEMA_VERSION.to_le_bytes()
     );
-    let saved = payload!(&bytes, SAVE_SCHEMA_VERSION, terri_core::SaveSnapshotV40);
+    let saved = payload!(&bytes, SAVE_SCHEMA_VERSION, terri_core::SaveSnapshotV41);
     assert_eq!(
         saved
+            .previous
             .previous
             .gameplay_v20()
             .legacy
@@ -181,9 +182,10 @@ fn older_saves_give_every_living_person_the_household_setting() {
     let resaved = payload!(
         &migrated.save_bytes(),
         SAVE_SCHEMA_VERSION,
-        terri_core::SaveSnapshotV40
+        terri_core::SaveSnapshotV41
     );
     let resaved = resaved
+        .previous
         .previous
         .previous
         .previous
@@ -249,8 +251,9 @@ fn main_schema_seventeen_saves_move_to_current_with_their_setting() {
             assert_eq!(employed, 1, "only the shipped worker holds a job");
         }
         let current = game.save_bytes();
-        let resaved = payload!(&current, SAVE_SCHEMA_VERSION, terri_core::SaveSnapshotV40);
+        let resaved = payload!(&current, SAVE_SCHEMA_VERSION, terri_core::SaveSnapshotV41);
         let resaved = resaved
+            .previous
             .previous
             .previous
             .previous

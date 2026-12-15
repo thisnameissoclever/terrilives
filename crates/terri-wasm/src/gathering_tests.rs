@@ -1,5 +1,5 @@
 use super::*;
-use terri_core::{Agent, SaveSnapshotV39, SaveSnapshotV40, SimId};
+use terri_core::{Agent, SaveSnapshotV39, SaveSnapshotV41, SimId};
 
 fn first_residents(handle: &mut SimHandle) -> Vec<(u32, u32)> {
     let mut list: Vec<(u32, u32)> = handle
@@ -129,7 +129,7 @@ fn gathering_commands_wire_views_and_v40_save_roundtrip_work() {
         &terri_core::SAVE_SCHEMA_VERSION.to_le_bytes()
     );
     let (decoded, tail) =
-        postcard::take_from_bytes::<SaveSnapshotV40>(&saved[SAVE_HEADER_BYTES..]).unwrap();
+        postcard::take_from_bytes::<SaveSnapshotV41>(&saved[SAVE_HEADER_BYTES..]).unwrap();
     assert!(tail.is_empty());
     assert!(decoded.neighborhood.is_some());
     assert!(decoded.gatherings.is_some());
@@ -174,7 +174,7 @@ fn v39_save_loads_via_wasm_and_upgrades_to_v40_lazily() {
         &terri_core::SAVE_SCHEMA_VERSION.to_le_bytes()
     );
     let (decoded, tail) =
-        postcard::take_from_bytes::<SaveSnapshotV40>(&upgraded[SAVE_HEADER_BYTES..]).unwrap();
+        postcard::take_from_bytes::<SaveSnapshotV41>(&upgraded[SAVE_HEADER_BYTES..]).unwrap();
     assert!(tail.is_empty());
     assert!(decoded.neighborhood.is_none());
     assert!(decoded.gatherings.is_none());

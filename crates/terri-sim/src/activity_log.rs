@@ -99,10 +99,14 @@ pub enum LogKind {
     /// Illness slice 2: a worker stayed home sick when a shift started.
     /// `label` is the illness kind's label and `v0` its code.
     SickDay = 16,
+    /// Career minigames (issue #397): a worker earned a positive bonus from
+    /// an optional shift minigame. `label` is the job's title, `v0` is
+    /// `bonus_cents`, `v1` is `score`, and `v2` is `max_score`.
+    CareerBonus = 17,
 }
 
 impl LogKind {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::ActionDone,
         Self::ChatDone,
         Self::FightDone,
@@ -119,6 +123,7 @@ impl LogKind {
         Self::IllnessBegan,
         Self::IllnessEnded,
         Self::SickDay,
+        Self::CareerBonus,
     ];
 
     pub fn from_code(code: u8) -> Option<Self> {
@@ -1043,6 +1048,35 @@ impl ActivityLog {
             LogRecord::new(LogKind::SickDay, CAREER, tick, actor)
                 .with_label(label)
                 .with_value(0, i32::from(kind)),
+        );
+    }
+
+    /// Kind 17: a shift minigame settled with a positive cash bonus (`#397`).
+    /// `label` is the held job's title, `v0` is `bonus_cents`, `v1` is `score`,
+    /// and `v2` is `max_score`.
+    pub(crate) fn career_bonus(
+        &mut self,
+        pack: &'static ContentPack,
+        tick: u64,
+        actor: u32,
+        career: u32,
+        bonus_cents: i64,
+        score_out_of: (u16, u16),
+    ) {
+        if !self.enabled || bonus_cents <= 0 {
+            return;
+        }
+        let (score, max_score) = score_out_of;
+        let label = pack
+            .careers
+            .get(career as usize)
+            .map_or(NONE, |job| labels(pack).index(&job.label));
+        self.push(
+            LogRecord::new(LogKind::CareerBonus, CAREER, tick, actor)
+                .with_label(label)
+                .with_value(0, bonus_cents.clamp(0, i64::from(i32::MAX)) as i32)
+                .with_value(1, i32::from(score))
+                .with_value(2, i32::from(max_score)),
         );
     }
 

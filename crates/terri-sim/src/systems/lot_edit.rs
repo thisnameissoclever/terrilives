@@ -200,6 +200,29 @@ pub fn drain_commands(world: &mut World) {
                 flush_ordinary(world);
                 crate::gatherings::end_from_command(world, cancel);
             }
+            SimCommand::SetCareerMinigamesEnabled { enabled } => {
+                flush_ordinary(world);
+                crate::career_minigames::set_enabled_from_command(world, enabled);
+            }
+            SimCommand::DismissCareerMinigame { offer_id, expired } => {
+                flush_ordinary(world);
+                crate::career_minigames::dismiss_from_command(world, offer_id, expired);
+            }
+            SimCommand::SettleCareerMinigame {
+                offer_id,
+                bonus_cents,
+                score,
+                max_score,
+            } => {
+                flush_ordinary(world);
+                crate::career_minigames::settle_from_command(
+                    world,
+                    offer_id,
+                    bonus_cents,
+                    score,
+                    max_score,
+                );
+            }
             SimCommand::PlaceObject {
                 object,
                 x,

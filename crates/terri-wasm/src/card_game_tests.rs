@@ -1,5 +1,5 @@
 use super::*;
-use terri_core::{Facing, Honesty, Position, SaveSnapshotV40, SimCommand, SimRng, SmartObject};
+use terri_core::{Facing, Honesty, Position, SaveSnapshotV41, SimCommand, SimRng, SmartObject};
 use terri_sim::Content;
 
 fn table_and_people(handle: &mut SimHandle) -> (u32, Vec<(u32, terri_core::Entity)>) {
@@ -83,7 +83,7 @@ fn honesty_setup_start_end_and_v39_save_roundtrip_work_across_wasm_boundary() {
         terri_core::SAVE_SCHEMA_VERSION
     );
     let (decoded, tail) =
-        postcard::take_from_bytes::<SaveSnapshotV40>(&saved[SAVE_HEADER_BYTES..]).unwrap();
+        postcard::take_from_bytes::<SaveSnapshotV41>(&saved[SAVE_HEADER_BYTES..]).unwrap();
     assert!(tail.is_empty());
     assert_eq!(decoded.honesty.len(), 1);
     let session = decoded

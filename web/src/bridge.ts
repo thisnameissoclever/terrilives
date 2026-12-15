@@ -41,9 +41,19 @@ import {
   type NeighborhoodNeighborView,
   type NeighborhoodOverview,
 } from './gatherings/codec.js';
+import {
+  decodeActiveCareerOffer,
+  decodeCareerMinigameSummary,
+  type ActiveCareerOfferView,
+  type CareerMinigameSummaryView,
+  type CareerSettlementView,
+} from './career-minigames/codec.js';
 
 export type {
+  ActiveCareerOfferView,
   ActiveGatheringView,
+  CareerMinigameSummaryView,
+  CareerSettlementView,
   GatheringGuestView,
   GatheringNeighborOptionView,
   GatheringPlannerView,
@@ -2720,6 +2730,50 @@ export class SimBridge {
 
   takeGatheringFeedback(): string | null {
     const message = this.handle.take_gathering_feedback();
+    return message === '' ? null : message;
+  }
+
+  careerMinigamesEnabled(): boolean {
+    return this.handle.career_minigames_enabled();
+  }
+
+  setCareerMinigamesEnabled(enabled: boolean): boolean {
+    return this.handle.set_career_minigames_enabled(enabled);
+  }
+
+  activeCareerMinigameOffer(): ActiveCareerOfferView | null {
+    return decodeActiveCareerOffer(this.handle.active_career_minigame_offer());
+  }
+
+  careerMinigameSummary(entityIndex: number): CareerMinigameSummaryView | null {
+    if (!isU32(entityIndex)) return null;
+    return decodeCareerMinigameSummary(this.handle.career_minigame_summary(entityIndex));
+  }
+
+  dismissCareerMinigame(offerId: bigint, expired = false): boolean {
+    if (offerId < 0n || offerId > 0xffff_ffff_ffff_ffffn) return false;
+    const lo = Number(offerId & 0xffff_ffffn);
+    const hi = Number((offerId >> 32n) & 0xffff_ffffn);
+    return this.handle.dismiss_career_minigame(lo, hi, expired);
+  }
+
+  settleCareerMinigame(
+    offerId: bigint,
+    bonusCents: number,
+    score: number,
+    maxScore: number,
+  ): boolean {
+    if (offerId < 0n || offerId > 0xffff_ffff_ffff_ffffn) return false;
+    if (!Number.isInteger(bonusCents) || bonusCents < 0 || bonusCents > 1_000_000) return false;
+    if (!Number.isInteger(score) || score < 0 || score > 0xffff) return false;
+    if (!Number.isInteger(maxScore) || maxScore < 0 || maxScore > 0xffff) return false;
+    const lo = Number(offerId & 0xffff_ffffn);
+    const hi = Number((offerId >> 32n) & 0xffff_ffffn);
+    return this.handle.settle_career_minigame(lo, hi, bonusCents, score, maxScore);
+  }
+
+  takeCareerMinigameFeedback(): string | null {
+    const message = this.handle.take_career_minigame_feedback();
     return message === '' ? null : message;
   }
 

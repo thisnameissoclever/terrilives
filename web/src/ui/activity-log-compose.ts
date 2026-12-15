@@ -480,6 +480,7 @@ class LineText {
       case KIND.illnessEnded:
         return words.head(actor, words.illnessEnded(this.label(store.label(index)), store.value(index, 1)));
       case KIND.sickDay: return words.head(actor, words.tookSickDay(this.knownLabel(store.label(index))));
+      case KIND.careerBonus: return this.careerBonus(actor);
       default: return words.head(actor, words.SOMETHING);
     }
   }
@@ -734,6 +735,16 @@ class LineText {
       case CHANGE.left: return words.head(actor, words.quitAs(title));
       default: return words.head(actor, words.SOMETHING);
     }
+  }
+
+  private careerBonus(actor: string): string {
+    const { store, index } = this;
+    const bonusCents = store.value(index, 0);
+    const score = store.value(index, 1);
+    const maxScore = store.value(index, 2);
+    const title = this.knownLabel(store.label(index));
+    const head = words.head(actor, words.careerBonus(bonusCents, title));
+    return head + this.numbers(maxScore > 0 ? words.scoreOutOf(score, maxScore) : null);
   }
 }
 

@@ -191,6 +191,9 @@ mod v3_tests;
 pub(crate) mod v40;
 #[cfg(test)]
 mod v40_tests;
+pub(crate) mod v41;
+#[cfg(test)]
+mod v41_tests;
 #[cfg(test)]
 pub(crate) use v3_tests::assert_materialized_rear_shell;
 pub(crate) mod v6;
@@ -481,7 +484,10 @@ fn capture_command(command: &SimCommand, pack: &ContentPack) -> SavedCommand {
         | SimCommand::ScheduleGathering { .. }
         | SimCommand::IntroduceGatheringGuest { .. }
         | SimCommand::CallGatheringDinner { .. }
-        | SimCommand::EndGathering { .. } => {
+        | SimCommand::EndGathering { .. }
+        | SimCommand::SetCareerMinigamesEnabled { .. }
+        | SimCommand::DismissCareerMinigame { .. }
+        | SimCommand::SettleCareerMinigame { .. } => {
             unreachable!("Versioned commands are captured separately")
         }
         SimCommand::Admin(_) => unreachable!("admin commands are filtered out of every capture"),

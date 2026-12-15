@@ -542,3 +542,38 @@ describe('card game log lines', () => {
     ]);
   });
 });
+
+describe('career bonus log lines', () => {
+  const bonus = (seq: number, actor: number, label: number, cents: number, score: number, maxScore: number) =>
+    record({ seq, tick: 100 + seq, kind: KIND.careerBonus, triggers: R, actor, label, values: [cents, score, maxScore] });
+
+  it('formats whole-dollar and fractional-cent bonuses with the job title and optional Details score', () => {
+    const store = storeOf(
+      bonus(1, BILL, L['Office clerk'], 1000, 2, 3),
+      bonus(2, TIM, L['Senior clerk'], 1050, 3, 3),
+    );
+    expect(lines(store, R)).toEqual([
+      'Bill: Earned $10 shift bonus (Office clerk)',
+      'Tim: Earned $10.50 shift bonus (Senior clerk)',
+    ]);
+    expect(lines(store, R | D)).toEqual([
+      'Bill: Earned $10 shift bonus (Office clerk) (2 of 3)',
+      'Tim: Earned $10.50 shift bonus (Senior clerk) (3 of 3)',
+    ]);
+  });
+
+  it('drops the job clause when label is NONE or missing, shows only under Career, and supports filtering and timestamps', () => {
+    const none = record({
+      seq: 1, tick: 101, kind: KIND.careerBonus, triggers: R, actor: TIM, label: 0xffff_ffff, values: [1500, 0, 0],
+    });
+    const missing = bonus(2, BILL, 999, 500, 1, 2);
+    const store = storeOf(none, missing);
+    expect(lines(store, R | D)).toEqual([
+      'Tim: Earned $15 shift bonus',
+      'Bill: Earned $5 shift bonus (1 of 2)',
+    ]);
+    expect(lines(store, A | C | S | K)).toEqual([]);
+    expect(lines(store, DEFAULT_FILTERS, BILL)).toEqual(['Bill: Earned $5 shift bonus']);
+    expect(lines(store, R | T, TIM)).toEqual(['D1, T01:41 Tim: Earned $15 shift bonus']);
+  });
+});

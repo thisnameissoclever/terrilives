@@ -140,6 +140,9 @@ impl Placement {
             | SimCommand::IntroduceGatheringGuest { .. }
             | SimCommand::CallGatheringDinner { .. }
             | SimCommand::EndGathering { .. }
+            | SimCommand::SetCareerMinigamesEnabled { .. }
+            | SimCommand::DismissCareerMinigame { .. }
+            | SimCommand::SettleCareerMinigame { .. }
             | SimCommand::SetCareerAutonomy { .. }
             | SimCommand::SetJobSearch { .. }
             | SimCommand::SetCareerChange { .. }
@@ -657,6 +660,11 @@ pub(crate) fn drain_ordinary_commands(
             | SimCommand::CallGatheringDinner { .. }
             | SimCommand::EndGathering { .. } => {
                 unreachable!("a gathering command is applied by the drain itself")
+            }
+            SimCommand::SetCareerMinigamesEnabled { .. }
+            | SimCommand::DismissCareerMinigame { .. }
+            | SimCommand::SettleCareerMinigame { .. } => {
+                unreachable!("a career minigame command is applied by the drain itself")
             }
             SimCommand::CleanDishes {
                 agent,

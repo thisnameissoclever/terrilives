@@ -19,10 +19,13 @@ mod admin_exports;
 mod book_commerce_tests;
 mod browser_bills;
 mod browser_card_games;
+mod browser_career_minigames;
 mod browser_gatherings;
 mod browser_rooms;
 #[cfg(test)]
 mod card_game_tests;
+#[cfg(test)]
+mod career_minigame_tests;
 #[cfg(test)]
 mod character_tests;
 #[cfg(test)]
@@ -2896,10 +2899,10 @@ impl SimHandle {
     /// and the shell's `saveBytes` turns it into a thrown error so no caller
     /// stores it.
     pub fn save_bytes(&self) -> Vec<u8> {
-        let Ok(snapshot) = self.sim.try_save_snapshot_v40() else {
+        let Ok(snapshot) = self.sim.try_save_snapshot_v41() else {
             return Vec::new();
         };
-        let payload = postcard::to_allocvec(&snapshot).expect("SaveSnapshotV40 serializes");
+        let payload = postcard::to_allocvec(&snapshot).expect("SaveSnapshotV41 serializes");
         let mut bytes = Vec::with_capacity(SAVE_HEADER_BYTES + payload.len());
         bytes.extend_from_slice(&SAVE_MAGIC);
         bytes.extend_from_slice(&SAVE_SCHEMA_VERSION.to_le_bytes());
@@ -2934,6 +2937,12 @@ impl SimHandle {
             return false;
         }
         if version == SAVE_SCHEMA_VERSION {
+            return match postcard::take_from_bytes::<terri_core::SaveSnapshotV41>(payload) {
+                Ok((snapshot, [])) => self.sim.load_snapshot_v41(snapshot).is_ok(),
+                _ => false,
+            };
+        }
+        if version == 40 {
             return match postcard::take_from_bytes::<terri_core::SaveSnapshotV40>(payload) {
                 Ok((snapshot, [])) => self.sim.load_snapshot_v40(snapshot).is_ok(),
                 _ => false,
@@ -4330,6 +4339,79 @@ impl SimHandle {
         self.sim.take_gathering_feedback().unwrap_or_default()
     }
 
+    pub fn career_minigames_enabled(&self) -> bool {
+        self.sim.career_minigames_enabled()
+    }
+
+    pub fn set_career_minigames_enabled(&mut self, enabled: bool) -> bool {
+        let Ok(bytes) = postcard::to_allocvec(&SimCommand::SetCareerMinigamesEnabled { enabled })
+        else {
+            return false;
+        };
+        self.enqueue_command(&bytes)
+    }
+
+    pub fn active_career_minigame_offer(&self) -> Vec<u8> {
+        browser_career_minigames::encode_active_offer(
+            self.sim.active_career_minigame_offer().as_ref(),
+        )
+    }
+
+    pub fn career_minigame_summary(&self, entity: u32) -> Vec<u8> {
+        browser_career_minigames::encode_summary(&self.sim.career_minigame_summary(entity))
+    }
+
+    pub fn dismiss_career_minigame(
+        &mut self,
+        offer_id_lo: u32,
+        offer_id_hi: u32,
+        expired: bool,
+    ) -> bool {
+        let offer_id = u64::from(offer_id_lo) | (u64::from(offer_id_hi) << 32);
+        let Ok(bytes) =
+            postcard::to_allocvec(&SimCommand::DismissCareerMinigame { offer_id, expired })
+        else {
+            return false;
+        };
+        self.enqueue_command(&bytes)
+    }
+
+    pub fn settle_career_minigame(
+        &mut self,
+        offer_id_lo: u32,
+        offer_id_hi: u32,
+        bonus_cents: f64,
+        score: u32,
+        max_score: u32,
+    ) -> bool {
+        if !bonus_cents.is_finite()
+            || bonus_cents.fract() != 0.0
+            || !(0.0..=1_000_000.0).contains(&bonus_cents)
+        {
+            return false;
+        }
+        let Ok(score) = u16::try_from(score) else {
+            return false;
+        };
+        let Ok(max_score) = u16::try_from(max_score) else {
+            return false;
+        };
+        let offer_id = u64::from(offer_id_lo) | (u64::from(offer_id_hi) << 32);
+        let Ok(bytes) = postcard::to_allocvec(&SimCommand::SettleCareerMinigame {
+            offer_id,
+            bonus_cents: bonus_cents as i64,
+            score,
+            max_score,
+        }) else {
+            return false;
+        };
+        self.enqueue_command(&bytes)
+    }
+
+    pub fn take_career_minigame_feedback(&mut self) -> String {
+        self.sim.take_career_minigame_feedback().unwrap_or_default()
+    }
+
     /// How often the shell should re-read a selected sim's needs, in real
     /// milliseconds, from `content/tuning.toml`.
     ///
@@ -5622,7 +5704,7 @@ mod boundary_tests {
         let bytes = uninterrupted.save_bytes();
         assert_eq!(
             decode_current(&bytes),
-            uninterrupted.sim.save_snapshot_v40()
+            uninterrupted.sim.save_snapshot_v41()
         );
         assert_eq!(&bytes[..SAVE_MAGIC.len()], &SAVE_MAGIC);
         assert_eq!(

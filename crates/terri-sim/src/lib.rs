@@ -40,6 +40,7 @@ mod pool_tests;
 pub use burnt_meals::BurntMeals;
 pub mod attendance;
 pub mod card_games;
+pub mod career_minigames;
 pub mod careers;
 pub mod lateness;
 pub mod player_actions;
@@ -1715,10 +1716,17 @@ impl Sim {
         snapshot
     }
 
+    /// Published V41 carries optional career minigame state and queued commands.
+    pub fn save_snapshot_v41(&self) -> terri_core::SaveSnapshotV41 {
+        build_transaction::committed(&self.world)
+            .cloned()
+            .unwrap_or_else(|| save::v41::capture(self))
+    }
+
     /// Published V40 carries persistent neighbors, on-lot visitors, and get-togethers.
     pub fn save_snapshot_v40(&self) -> terri_core::SaveSnapshotV40 {
         build_transaction::committed(&self.world)
-            .cloned()
+            .map(|snapshot| snapshot.previous.clone())
             .unwrap_or_else(|| save::v40::capture(self))
     }
 
@@ -1726,13 +1734,13 @@ impl Sim {
     /// Published V39 carries personal honesty, card-game state, and queued card commands.
     pub fn save_snapshot_v39(&self) -> terri_core::SaveSnapshotV39 {
         build_transaction::committed(&self.world)
-            .map(|snapshot| snapshot.previous.clone())
+            .map(|snapshot| snapshot.previous.previous.clone())
             .unwrap_or_else(|| save::v39::capture(self))
     }
 
     pub fn save_snapshot_v38(&self) -> terri_core::SaveSnapshotV38 {
         build_transaction::committed(&self.world)
-            .map(|snapshot| snapshot.previous.previous.clone())
+            .map(|snapshot| snapshot.previous.previous.previous.clone())
             .unwrap_or_else(|| save::v38::capture(self))
     }
 
@@ -1740,7 +1748,7 @@ impl Sim {
     /// setting. It has no place for sick days.
     pub fn save_snapshot_v37(&self) -> terri_core::SaveSnapshotV37 {
         build_transaction::committed(&self.world)
-            .map(|snapshot| snapshot.previous.previous.previous.clone())
+            .map(|snapshot| snapshot.previous.previous.previous.previous.clone())
             .unwrap_or_else(|| save::v37::capture(self))
     }
 
@@ -1749,7 +1757,15 @@ impl Sim {
     /// waiting illness setting.
     pub fn save_snapshot_v36(&self) -> terri_core::SaveSnapshotV36 {
         build_transaction::committed(&self.world)
-            .map(|snapshot| snapshot.previous.previous.previous.previous.clone())
+            .map(|snapshot| {
+                snapshot
+                    .previous
+                    .previous
+                    .previous
+                    .previous
+                    .previous
+                    .clone()
+            })
             .unwrap_or_else(|| save::v36::capture(self))
     }
 
@@ -1759,6 +1775,7 @@ impl Sim {
         build_transaction::committed(&self.world)
             .map(|snapshot| {
                 snapshot
+                    .previous
                     .previous
                     .previous
                     .previous
@@ -1780,6 +1797,7 @@ impl Sim {
                     .previous
                     .previous
                     .previous
+                    .previous
                     .clone()
             })
             .unwrap_or_else(|| save::v33::capture(self))
@@ -1790,6 +1808,7 @@ impl Sim {
         build_transaction::committed(&self.world)
             .map(|snapshot| {
                 snapshot
+                    .previous
                     .previous
                     .previous
                     .previous
@@ -1819,12 +1838,16 @@ impl Sim {
         pool::EXIT_TICKS
     }
 
-    pub fn try_save_snapshot_v40(&self) -> Result<terri_core::SaveSnapshotV40, SaveError> {
+    pub fn try_save_snapshot_v41(&self) -> Result<terri_core::SaveSnapshotV41, SaveError> {
         save::refuse_queued_admin(&self.world)?;
         if admin::world_broken(&self.world) {
             return Err(SaveError::AdminSessionBroken);
         }
-        Ok(self.save_snapshot_v40())
+        Ok(self.save_snapshot_v41())
+    }
+
+    pub fn try_save_snapshot_v40(&self) -> Result<terri_core::SaveSnapshotV40, SaveError> {
+        Ok(self.try_save_snapshot_v41()?.previous)
     }
 
     pub fn try_save_snapshot_v39(&self) -> Result<terri_core::SaveSnapshotV39, SaveError> {
@@ -1984,6 +2007,18 @@ impl Sim {
             save::Carried::for_load(&self.world),
         )?;
         self.adopt_complete_activity_state(candidate)
+    }
+
+    pub fn load_snapshot_v41(
+        &mut self,
+        snapshot: terri_core::SaveSnapshotV41,
+    ) -> Result<(), SaveError> {
+        let candidate = save::v41::restore(
+            snapshot,
+            self.world.resource::<Content>().0,
+            save::Carried::for_load(&self.world),
+        )?;
+        self.adopt_with_activity_policy(candidate, false, false, false, false)
     }
 
     pub fn load_snapshot_v40(
@@ -2519,6 +2554,8 @@ impl Sim {
         // Illness slice 2: nobody is kept home and no sick day is settled.
         world.insert_resource(attendance::SickDays::default());
         world.insert_resource(attendance::SickDayDiagnostics::default());
+        // Career minigames (issue #397): offers enabled by default with no active offer.
+        world.insert_resource(career_minigames::CareerMinigames::default());
         // Previous walker positions (issue 372): presentation only, and out
         // of the hash. An old save loads with this empty, so a corner that
         // was saved before the field existed still uses the next path leg.
@@ -2834,6 +2871,7 @@ impl Sim {
                     card_games::maintain,
                     card_games::tick,
                     gatherings::tick,
+                    career_minigames::tick,
                     domestic::gather_diners,
                     social_company::tick_meals,
                     need_interactions::tick,
@@ -5420,6 +5458,25 @@ impl Sim {
         gatherings::take_feedback(&mut self.world)
     }
 
+    pub fn career_minigames_enabled(&self) -> bool {
+        career_minigames::offers_enabled(&self.world)
+    }
+
+    pub fn active_career_minigame_offer(&self) -> Option<career_minigames::ActiveCareerOfferView> {
+        career_minigames::active_offer_view(&self.world)
+    }
+
+    pub fn career_minigame_summary(
+        &self,
+        entity: u32,
+    ) -> career_minigames::CareerMinigameSummaryView {
+        career_minigames::summary_view(&self.world, entity)
+    }
+
+    pub fn take_career_minigame_feedback(&mut self) -> Option<String> {
+        career_minigames::take_feedback(&mut self.world)
+    }
+
     /// The archetype the editor may preselect for the person at this entity
     /// index, or `None` for "Keep current personality".
     pub fn personality_archetype_of(&self, index: u32) -> Option<u32> {
@@ -5906,6 +5963,22 @@ impl Sim {
                     ],
                     CallGatheringDinner { actor } => vec![47, u64::from(*actor)],
                     EndGathering { cancel } => vec![48, u64::from(*cancel)],
+                    SetCareerMinigamesEnabled { enabled } => vec![49, u64::from(*enabled)],
+                    DismissCareerMinigame { offer_id, expired } => {
+                        vec![50, *offer_id, u64::from(*expired)]
+                    }
+                    SettleCareerMinigame {
+                        offer_id,
+                        bonus_cents,
+                        score,
+                        max_score,
+                    } => vec![
+                        51,
+                        *offer_id,
+                        *bonus_cents as u64,
+                        u64::from(*score),
+                        u64::from(*max_score),
+                    ],
                     // [AP-cmd-wire] item 3: unreachable in practice, as no
                     // admin command outlives the call that staged it, but
                     // the match is exhaustive and a test pins the arm.
@@ -6430,6 +6503,9 @@ impl Sim {
         // somebody is kept home or has a settled sick day, so every older
         // world hashes as it did.
         attendance::sick_days::hash(&self.world, &mut hasher);
+        // Career minigames (issue 397): after sick days, and only while non-pristine,
+        // so every older world hashes as it did.
+        career_minigames::hash(&self.world, &mut hasher);
         hasher.finish()
     }
 }

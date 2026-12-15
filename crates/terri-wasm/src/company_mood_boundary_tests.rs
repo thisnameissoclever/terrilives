@@ -68,6 +68,7 @@ fn mid_fade() -> (SimHandle, SaveSnapshotV35) {
             .previous
             .previous
             .previous
+            .previous
             .previous,
         snapshot
     );
@@ -131,6 +132,7 @@ fn old_envelopes_seed_company_from_saved_positions_without_aging() {
             assert_eq!(current.company_mood, expected);
             assert_eq!(
                 current
+                    .previous
                     .previous
                     .previous
                     .previous

@@ -166,6 +166,7 @@ fn queued_work_commands(sim: &Sim) -> Vec<(u32, SavedQueuedWorkCommand)> {
             !super::v18::is_illness_command(command)
                 && !super::v18::is_card_game_command(command)
                 && !super::v18::is_gathering_command(command)
+                && !super::v18::is_career_minigame_command(command)
         })
         .enumerate()
         .filter_map(|(position, command)| match *command {

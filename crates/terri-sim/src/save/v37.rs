@@ -36,7 +36,9 @@ fn queued(sim: &Sim) -> Vec<(u32, bool)> {
         .as_slice()
         .iter()
         .filter(|command| {
-            !v18::is_card_game_command(command) && !v18::is_gathering_command(command)
+            !v18::is_card_game_command(command)
+                && !v18::is_gathering_command(command)
+                && !v18::is_career_minigame_command(command)
         })
         .enumerate()
         .filter_map(|(position, command)| match *command {

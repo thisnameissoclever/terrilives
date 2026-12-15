@@ -156,6 +156,12 @@ export function hiredAs(title: string): string { return `Hired as ${title}`; }
 export function careerAssigned(title: string): string { return `Career assigned: ${title}`; }
 /** The title of the job the housemate left. */
 export function quitAs(title: string): string { return `Quit as ${title}`; }
+export function careerBonus(bonusCents: number, title: string | null): string {
+  const safe = Math.max(0, bonusCents);
+  const amount = safe % 100 === 0 ? `$${safe / 100}` : `$${(safe / 100).toFixed(2)}`;
+  return title === null ? `Earned ${amount} shift bonus` : `Earned ${amount} shift bonus (${title})`;
+}
+export function scoreOutOf(score: number, maxScore: number): string { return `${score} of ${maxScore}`; }
 
 /** Household. */
 export const DIED = 'Died';
