@@ -101,6 +101,8 @@ pub struct BedState<'w, 's> {
     front_orders: Query<'w, 's, &'static crate::player_actions::FrontOrder>,
     talks: Query<'w, 's, &'static Socialising>,
     meal_orders: Query<'w, 's, &'static crate::player_actions::DirectedMealOrder>,
+    card_games: Option<Res<'w, crate::card_games::CardGames>>,
+    agent_sims: Query<'w, 's, (Entity, &'static SimId), With<Agent>>,
 }
 
 impl BedState<'_, '_> {
@@ -203,6 +205,24 @@ impl BedState<'_, '_> {
                             result.physical_claim(owner, object);
                         }
                     }
+                }
+            }
+        }
+        if let Some(card_games) = &self.card_games {
+            for (sim, chair_id, endpoint) in card_games.active_claims() {
+                let owner = self
+                    .agent_sims
+                    .iter()
+                    .find(|(_, id)| **id == sim)
+                    .map(|(e, _)| e);
+                let chair = self.objects.iter().find(|e| e.index_u32() == chair_id);
+                if let (Some(owner), Some(chair)) = (owner, chair) {
+                    result.physical_seat_claim(owner, chair, 0, true);
+                    result.claim_endpoint(crate::seating::EndpointUse {
+                        owner,
+                        endpoint,
+                        kind: crate::seating::UseKind::TableSeat,
+                    });
                 }
             }
         }
@@ -1802,7 +1822,11 @@ pub fn select_action(
         {
             continue;
         }
-        if claimed.contains(&agent) {
+        if claimed.contains(&agent)
+            || sim_ids
+                .get(agent)
+                .is_ok_and(|id| beds.card_games.as_deref().is_some_and(|cg| cg.has_sim(*id)))
+        {
             commands
                 .entity(agent)
                 .remove::<Restless>()
@@ -2299,7 +2323,14 @@ pub fn select_action(
             let other = *other;
             // A chosen chat would give up as soon as it waited on a sleeper,
             // so a sleeping partner is not chosen at all (issue 338).
-            if other == agent || chats_give_up || *asleep {
+            if other == agent
+                || chats_give_up
+                || *asleep
+                || beds
+                    .card_games
+                    .as_deref()
+                    .is_some_and(|cg| cg.has_sim(*other_id))
+            {
                 continue;
             }
             // Autonomous requests can wait for current care, but a player

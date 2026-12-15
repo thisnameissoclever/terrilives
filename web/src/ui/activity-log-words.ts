@@ -86,6 +86,7 @@ export function likeEachOtherLess(name: string, other: string): string { return 
 export function appreciatedMeal(other: string): string { return `Appreciated ${other}'s meal`; }
 export function appreciatedChore(other: string): string { return `Appreciated ${other}'s chore`; }
 export function resentedNeglectedChore(other: string): string { return `Resented ${other}'s neglected chore`; }
+export function enjoyedCardGame(other: string): string { return `Enjoyed playing cards with ${other}`; }
 
 /**
  * An object's type label, such as Bathroom sink, as it reads after "the" in
@@ -117,6 +118,7 @@ export function annoyance(cause: string, other: string, object: string | null): 
     case 'cause:critical-need-interruption': return `Annoyed that ${other} interrupted`;
     // Reused from the mood panel's moodlet.
     case 'cause:nuisance': return `Bothered by ${other} using the ${object === null ? SOMETHING : objectInSentence(object)}`;
+    case 'cause:card-game-cheat': return `Caught ${other} cheating at cards`;
     default: return `Annoyed by ${other}`;
   }
 }

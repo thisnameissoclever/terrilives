@@ -28,6 +28,8 @@ export type MenuAction =
   | { readonly kind: 'buy-book'; readonly quote: PurchaseQuote | null }
   | { readonly kind: 'sell-book'; readonly quote: SaleQuote | null }
   | { readonly kind: 'recover-book'; readonly copy: number }
+  | { readonly kind: 'play-cards'; readonly table: number }
+  | { readonly kind: 'view-card-game'; readonly table?: number; readonly entity?: number }
   | {readonly kind:'chore';readonly choreKind:number;readonly target:number}
   | { readonly kind: 'clean'; readonly surface: number; readonly dishes: readonly number[] | null }
   | { readonly kind: 'read'; readonly object: number; readonly action: string; readonly title: string }
@@ -157,6 +159,9 @@ export interface SurfaceMenuSource {
   funds?(): number;
   tableActions?(entity:number):Uint32Array;
   choreOptions?(entity:number):Uint32Array;
+  activeCardGames?(): readonly { readonly table: number }[];
+  cardGameSetup?(host: number, table: number): unknown;
+  entityCardGame?(entity: number): { readonly table: number } | null;
   entityName(entity: number): string;
   interactionLabels(entity: number): readonly string[];
   objectDetails?(entity: number): ObjectDetails | undefined;
@@ -185,6 +190,12 @@ export function surfaceMenuEntries(source: SurfaceMenuSource, entity: number): M
     }
     return { ...entry, enabled: person !== null };
   });
+  if (table?.length === 2 && (source.activeCardGames !== undefined || source.cardGameSetup !== undefined)) {
+    const active = source.activeCardGames?.().some(game => game.table === entity) ?? false;
+    entries.push(active
+      ? { label: 'View card game', enabled: true, action: { kind: 'view-card-game', table: entity } }
+      : { label: 'Play cards', enabled: person !== null, action: { kind: 'play-cards', table: entity } });
+  }
   const chores = source.choreOptions?.(entity);
   if (chores) for (let i = 0; i + 1 < chores.length; i += 2) entries.push({ ...choreEntry(chores[i], chores[i + 1]), enabled: person !== null });
   const needsPerson = person === null && entries.length > 0;
@@ -227,11 +238,19 @@ export function socialMenuEntries(
   title: string,
   labels: readonly string[],
   target: number,
+  inCardGame = false,
 ): Menu {
   const entries: MenuEntry[] = labels.map((label, interaction) => ({
     label,
     action: { kind: 'talk', target, interaction },
   }));
+  if (inCardGame) {
+    entries.unshift({
+      label: 'View card game',
+      enabled: true,
+      action: { kind: 'view-card-game', entity: target },
+    });
+  }
   entries.push(NOTHING);
   return { title, person: target, entries };
 }

@@ -27,10 +27,14 @@ pub enum RelationshipCause {
     DirtySetting,
     /// A completed portion of another person's cooked meal.
     MealShared,
+    /// Warmth felt toward a companion during a household card game.
+    CardGame,
+    /// Loss of respect from catching a card-game companion cheating.
+    CardGameCheat,
 }
 
 impl RelationshipCause {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 18] = [
         Self::Conversation,
         Self::LowNeedInterruption,
         Self::CriticalNeedInterruption,
@@ -47,6 +51,8 @@ impl RelationshipCause {
         Self::Fight,
         Self::DirtySetting,
         Self::MealShared,
+        Self::CardGame,
+        Self::CardGameCheat,
     ];
 
     /// The cause's entry in the activity log's label table, which the shell
@@ -69,6 +75,8 @@ impl RelationshipCause {
             Self::Fight => "cause:fight",
             Self::DirtySetting => "cause:dirty-setting",
             Self::MealShared => "cause:meal-shared",
+            Self::CardGame => "cause:card-game",
+            Self::CardGameCheat => "cause:card-game-cheat",
         }
     }
 }
@@ -189,7 +197,8 @@ fn forward(
         | RelationshipCause::PrivacyEntry
         | RelationshipCause::PrivacyStart
         | RelationshipCause::LowNeedInterruption
-        | RelationshipCause::CriticalNeedInterruption => log.annoyed(pack, effect, object),
+        | RelationshipCause::CriticalNeedInterruption
+        | RelationshipCause::CardGameCheat => log.annoyed(pack, effect, object),
         RelationshipCause::Nuisance => log.nuisance(pack, effect, object),
         // The chat or fight record carries both changes.
         RelationshipCause::Conversation | RelationshipCause::Fight => log.hold_feeling(effect),
@@ -202,8 +211,10 @@ fn forward(
         RelationshipCause::Proximity
         | RelationshipCause::Incompatibility
         | RelationshipCause::Decay => {}
-        // A child of the eater's finished meal, shown under Social.
-        RelationshipCause::MealShared => log.appreciation(pack, effect),
+        // A child of the eater's finished meal, shown under Social, or standalone card warmth.
+        RelationshipCause::MealShared | RelationshipCause::CardGame => {
+            log.appreciation(pack, effect)
+        }
     }
 }
 

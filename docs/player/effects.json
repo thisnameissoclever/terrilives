@@ -1045,6 +1045,34 @@
       "review": {
         "basis": "Eater appreciates living actual cook once per completed portion/batch, including standing or counter use. No self, snack, preparation, interruption, missing-record or dead-cook reward; no reciprocal reward."
       }
+    },
+    {
+      "id": "CardGame",
+      "article": "relationships",
+      "section": "card-games",
+      "sources": [
+        "content/tuning.toml",
+        "crates/terri-core/src/honesty.rs",
+        "crates/terri-sim/src/card_games.rs",
+        "crates/terri-sim/src/relationship_effects.rs"
+      ],
+      "review": {
+        "basis": "Each completed hand warms mutual feelings across seated players (0.025 baseline scaled by compatibility and family), excluding any witness toward a caught cheater in the same session."
+      }
+    },
+    {
+      "id": "CardGameCheat",
+      "article": "relationships",
+      "section": "card-games",
+      "sources": [
+        "content/tuning.toml",
+        "crates/terri-core/src/honesty.rs",
+        "crates/terri-sim/src/card_games.rs",
+        "crates/terri-sim/src/relationship_effects.rs"
+      ],
+      "review": {
+        "basis": "Each other seated player independently checks whether they spot a cheat attempt (0.28 probability); only witnesses lose opinion (-0.55 to -0.85 before family scaling) and refuse another game with the cheater until feeling reaches TRUST_RECOVERY_FEELING (0.10), while players who missed it keep their current feeling."
+      }
     }
   ],
   "systems": [

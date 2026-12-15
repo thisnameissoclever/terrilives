@@ -12,7 +12,7 @@ The paths below use the actual button and panel names. Desktop uses clicks and r
 
 Desktop: choose a name under Household in the bottom dock. Phone: use the Household name buttons along the bottom; expand the dock with the up-chevron if needed. Selecting a person changes the name, current activity, mood, satisfaction and all Sim details to that person's information.
 
-Edit sits beside the selected name and opens that person's character draft. It is hidden without a selected person. Critical needs appear after the current activity and remain visible when the dock is collapsed. When the selected person is ill, Ill: cold or Ill: flu appears between the activity and the critical needs. While their open shift is a [sick day](the-world/#sick-days), Sick day appears after the Ill tag, or on its own once they have recovered, and it goes when the person works their first minute of the shift or when the shift ends, whichever comes first.
+Edit sits beside the selected name and opens that person's character draft. It is hidden without a selected person. Critical needs appear after the current activity and remain visible when the dock is collapsed. When the selected person is ill, Ill: cold or Ill: flu appears between the activity and the critical needs. While their open shift is a [sick day](the-world/#sick-days), Sick day appears after the Ill tag, or on its own once they have recovered, and it goes when the person works their first minute of the shift or when the shift ends, whichever comes first. While the selected person is in a [card game](activities/#card-games), View game appears at the end of the activity line to open the live card game panel.
 
 Household buttons show only names, plus marks that help you spot someone who needs attention. A thermometer after a name means that person is ill. Hovering over the name reads, for example, Bill has a cold, and selecting the person adds Ill: cold to the status line under their name. A red outline and a warning triangle mean that person will die if a need stays empty. A person who is ill and in danger shows both marks, and hovering reads, for example, Bill is in danger and has a cold. The marks are not buttons of their own: choose the name to select the person.
 
@@ -82,7 +82,7 @@ Overview also shows mood reasons, Career, and Orders waiting. While the person i
 
 ## Mood, habits and bed {#schedule}
 
-Open Sim details, Overview, then Personality, habits, and bed. This disclosure gives personality and habit information, sleep timing and the assigned sleeping place. The mood reasons are higher in Overview.
+Open Sim details, Overview, then Personality, habits, and bed. This disclosure gives personality and habit information, honesty, sleep timing and the assigned sleeping place. The mood reasons are higher in Overview.
 
 The dock's mood meter describes the present. Its Life satisfaction meter describes longer-term wellbeing; hover or keyboard-focus it for the exact score. A No assigned bed condition means missing permanent ownership rather than merely an occupied mattress. See [Energy](needs/#energy) and [mood](mood-and-personality/#mood).
 
@@ -204,11 +204,17 @@ The object type appears above the model name. Click or tap the name, or focus it
 
 :::illustration object-description
 
-Enter build mode selects that exact object in Furniture, including objects without ordinary Sim actions. Bookcases offer automatic reading, buying and selling. Buy book and Sell book show the quoted title and price when a book is available. Clear orders appears when the selected person has a player-directed commitment or waiting orders to cancel. Autonomous activity can continue after cancellation.
+Enter build mode selects that exact object in Furniture, including objects without ordinary Sim actions. Bookcases offer automatic reading, buying and selling. Buy book and Sell book show the quoted title and price when a book is available. Idle dining tables offer Play cards; an active dining table or any participating person offers View card game. Clear orders appears when the selected person has a player-directed commitment or waiting orders to cancel. Autonomous activity can continue after cancellation.
 
-Person menus offer Chat and Fight.
+Person menus offer Chat and Fight, plus View card game while that person is playing cards.
 
 :::illustration person-menu
+
+### Card game panel {#card-game-panel}
+
+The floating card game panel opens from Play cards or View card game on a dining table, View card game on any participating housemate, or View game beside the active dock status. Opening or closing it does not pause household time. Choose Close or Escape to dismiss the panel while leaving an active game running, or choose End game to stop the session. During setup, choose a 1 to 3 game hour duration and companions whose schedules and chairs are free; during play, inspect hands won, friendship progress, or any witnesses and missed housemates after a cheat is caught. See [card games and cheating](relationships/#card-games).
+
+:::illustration card-game
 
 ## Build mode and Furniture {#build}
 

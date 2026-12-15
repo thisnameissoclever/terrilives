@@ -151,6 +151,19 @@ pub fn drain_commands(world: &mut World) {
                 flush_ordinary(world);
                 crate::illness::set_common(world, enabled);
             }
+            SimCommand::StartCardGame {
+                host,
+                table,
+                guests,
+                duration_ticks,
+            } => {
+                flush_ordinary(world);
+                crate::card_games::start_from_command(world, host, table, guests, duration_ticks);
+            }
+            SimCommand::EndCardGame { session_id } => {
+                flush_ordinary(world);
+                crate::card_games::end_from_command(world, session_id);
+            }
             SimCommand::PlaceObject {
                 object,
                 x,

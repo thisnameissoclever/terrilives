@@ -133,7 +133,17 @@ fn shared_pool_save_keeps_both_slots_and_refuses_impossible_claims() {
     let mut older = SAVE_MAGIC.to_vec();
     older.extend(32u16.to_le_bytes());
     older.extend(
-        postcard::to_allocvec(&baseline.0.previous.previous.previous.previous.previous).unwrap(),
+        postcard::to_allocvec(
+            &baseline
+                .0
+                .previous
+                .previous
+                .previous
+                .previous
+                .previous
+                .previous,
+        )
+        .unwrap(),
     );
     assert!(
         handle.load_bytes(&older),

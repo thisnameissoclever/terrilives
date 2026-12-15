@@ -70,6 +70,7 @@ import {
   screenY,
 } from './render/iso.js';
 import {
+  NOTHING,
   NOTHING_MENU,
   menuEntries,
   surfaceMenuEntries,
@@ -856,6 +857,9 @@ export interface InteractionSource {
   pendingBookCommands?(): number;
   choreOptions?(entity:number):Uint32Array;
   floorChoreAt?(x:number,y:number):Uint32Array;
+  activeCardGames?(): readonly { readonly table: number }[];
+  cardGameSetup?(host: number, table: number): unknown;
+  entityCardGame?(entity: number): { readonly table: number } | null;
   interactionLabels(entity: number): readonly string[];
   /**
    * What to call the thing under the pointer, for the flyout's heading.
@@ -1059,17 +1063,38 @@ export function resolveRightClick(
   }
   if (pick.bookCopy !== undefined) return { title: 'Book', book: pick.bookCopy, entries: [{ label: 'Recover book', enabled: (target.canRecoverBook?.(pick.bookCopy) ?? false) && (target.pendingBookCommands?.() ?? 0) === 0, action: { kind: 'recover-book', copy: pick.bookCopy } }] };
   if (pick.isAgent) {
-    if (target.selectedIndex() === null) return null;
-    // The selected sim itself: nothing to do but close. A DIFFERENT
+    const inCardGame = target.entityCardGame?.(pick.entity) != null;
+    if (target.selectedIndex() === null) {
+      return inCardGame
+        ? {
+            title: target.entityName(pick.entity),
+            person: pick.entity,
+            entries: [{ label: 'View card game', enabled: true, action: { kind: 'view-card-game', entity: pick.entity } }],
+          }
+        : null;
+    }
+    // The selected sim itself: nothing to do but close, unless in a card game. A DIFFERENT
     // sim: the social vocabulary - "walk over and chat" - which is the
     // [A-11] talk command's front door. The comparison is by entity
     // index because that is what selection stores and what the TalkTo
     // command will carry.
-    if (pick.entity === target.selectedIndex()) return NOTHING_MENU;
+    if (pick.entity === target.selectedIndex()) {
+      return inCardGame
+        ? {
+            title: target.entityName(pick.entity),
+            person: pick.entity,
+            entries: [
+              { label: 'View card game', enabled: true, action: { kind: 'view-card-game', entity: pick.entity } },
+              NOTHING,
+            ],
+          }
+        : NOTHING_MENU;
+    }
     return socialMenuEntries(
       target.entityName(pick.entity),
       target.socialLabels(),
       pick.entity,
+      inCardGame,
     );
   }
   if (pick.cleanup) return dishMenuEntries(pick.cleanup.surface, pick.cleanup.dishes, target.selectedIndex() !== null);
@@ -1158,7 +1183,7 @@ export function dispatchMenuAction(
   placement: OrderPlacement = 'front',
   onOrderAttempt: () => void = () => {},
 ): boolean {
-  if (action.kind === 'build' || action.kind === 'buy-book' || action.kind === 'sell-book' || action.kind === 'recover-book') return false;
+  if (action.kind === 'build' || action.kind === 'buy-book' || action.kind === 'sell-book' || action.kind === 'recover-book' || action.kind === 'play-cards' || action.kind === 'view-card-game') return false;
   const agent = sink.selectedIndex();
   if (agent === null) return false;
   if (action.kind !== 'cancel') onOrderAttempt();

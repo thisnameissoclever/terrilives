@@ -299,6 +299,7 @@ pub mod activity {
     pub const WIPING: u32 = 25;
     pub const EMPTYING_BIN: u32 = 26;
     pub const SWIMMING: u32 = 27;
+    pub const PLAYING_CARDS: u32 = 28;
 }
 
 /// Presentation body-action codes. Kept as `u32` so JavaScript can view the

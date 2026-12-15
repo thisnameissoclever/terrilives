@@ -1144,7 +1144,11 @@ impl ActivityLog {
             return;
         }
         self.close_nuisances(pack, tick, day_ticks);
-        self.link(labels(pack).index(RelationshipCause::MealShared.log_label()));
+        let labels = labels(pack);
+        self.link(
+            labels.index(RelationshipCause::MealShared.log_label()),
+            labels.index(RelationshipCause::CardGame.log_label()),
+        );
         self.unlinked = self.next_seq;
         self.scratch.feelings.clear();
     }
@@ -1181,7 +1185,7 @@ impl ActivityLog {
     /// washed batch of dishes, joins the appreciated person's own action
     /// line instead; with neither it stays a line of its own. Every feeling
     /// shows under Social, so none is a line no filter shows.
-    fn link(&mut self, meal: u32) {
+    fn link(&mut self, meal: u32, card_game: u32) {
         // Sequence numbers rise through the ring, so this pass's records
         // are its tail.
         let first = (0..self.len)
@@ -1199,9 +1203,11 @@ impl ActivityLog {
                     .map(|offset| *self.at(offset))
                     .find(|candidate| rule(candidate))
             };
-            let parent =
-                nearest(&|candidate| adopts(candidate, kind, &record, meal)).or_else(|| {
-                    (kind == LogKind::Feeling && record.label() != meal)
+            let parent = nearest(&|candidate| adopts(candidate, kind, &record, meal, card_game))
+                .or_else(|| {
+                    (kind == LogKind::Feeling
+                        && record.label() != meal
+                        && record.label() != card_game)
                         .then(|| nearest(&|candidate| adopts_unclaimed_feeling(candidate, &record)))
                         .flatten()
                 });
@@ -1224,8 +1230,9 @@ impl ActivityLog {
 /// a performed chore to the action that did it, a feeling to the chore
 /// outcome it answers, a diner's appreciation of the cook to the meal the
 /// diner finished, and a skill level to the action or chat that crossed it
-/// ([AL-record]). `meal` is the label of the meal appreciation cause.
-fn adopts(parent: &LogRecord, kind: LogKind, child: &LogRecord, meal: u32) -> bool {
+/// ([AL-record]). `meal` is the label of the meal appreciation cause and
+/// `card_game` stays its own top-level Social entry.
+fn adopts(parent: &LogRecord, kind: LogKind, child: &LogRecord, meal: u32, card_game: u32) -> bool {
     match (kind, parent.kind()) {
         (LogKind::Duty, Some(LogKind::ChoresThisWeek)) => parent.actor() == child.actor(),
         (LogKind::ChoreOutcome, Some(LogKind::ActionDone)) => {
@@ -1233,7 +1240,7 @@ fn adopts(parent: &LogRecord, kind: LogKind, child: &LogRecord, meal: u32) -> bo
                 && parent.actor() == child.actor()
         }
         (LogKind::Feeling, Some(LogKind::ChoreOutcome)) => {
-            child.label() != meal && parent.involves(child.other())
+            child.label() != meal && child.label() != card_game && parent.involves(child.other())
         }
         (LogKind::Feeling, Some(LogKind::ActionDone)) => {
             child.label() == meal && parent.actor() == child.actor()

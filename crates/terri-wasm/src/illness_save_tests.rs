@@ -170,27 +170,36 @@ fn every_cut_inside_the_sick_day_lists_is_refused() {
         ),
         "kept home again on the next working day"
     );
-    let current = source.save_bytes();
-    let snapshot = crate::current_test_snapshot::decode_current(&current);
-    assert_eq!(snapshot.kept_home.len(), 1, "one kept-home row");
-    assert_eq!(snapshot.sick_days.len(), 1, "one settled sick day");
-    let mut tail = postcard::to_allocvec(&snapshot.kept_home).unwrap();
-    tail.extend(postcard::to_allocvec(&snapshot.sick_days).unwrap());
-    assert!(current.ends_with(&tail), "the lists are the last fields");
-    let boundary = current.len() - tail.len();
+    let v38_snapshot = source.sim.save_snapshot_v38();
+    assert_eq!(v38_snapshot.kept_home.len(), 1, "one kept-home row");
+    assert_eq!(v38_snapshot.sick_days.len(), 1, "one settled sick day");
+    let mut v38_bytes = SAVE_MAGIC.to_vec();
+    v38_bytes.extend(38u16.to_le_bytes());
+    v38_bytes.extend(postcard::to_allocvec(&v38_snapshot).unwrap());
+    let mut tail = postcard::to_allocvec(&v38_snapshot.kept_home).unwrap();
+    tail.extend(postcard::to_allocvec(&v38_snapshot.sick_days).unwrap());
+    assert!(v38_bytes.ends_with(&tail), "the lists are the last fields");
+    let boundary = v38_bytes.len() - tail.len();
 
     let mut live = SimHandle::from_lot();
     let before = live.save_bytes();
     let hash = live.sim.world_hash();
-    for cut in boundary..current.len() {
-        assert!(!live.load_bytes(&current[..cut]), "accepted cut {cut}");
+    for cut in boundary..v38_bytes.len() {
+        assert!(!live.load_bytes(&v38_bytes[..cut]), "accepted cut {cut}");
         assert_eq!(live.save_bytes(), before, "cut {cut} changed the world");
         assert_eq!(live.sim.world_hash(), hash, "cut {cut} changed the hash");
     }
-    let mut trailing = current.clone();
+    let mut trailing = v38_bytes.clone();
     trailing.push(0);
     assert!(!live.load_bytes(&trailing), "accepted a trailing byte");
     assert_eq!(live.save_bytes(), before);
-    assert!(live.load_bytes(&current), "the whole save loads");
-    assert_eq!(live.save_bytes(), current);
+    assert!(
+        live.load_bytes(&v38_bytes),
+        "the whole schema 38 save loads"
+    );
+    let current = live.save_bytes();
+    assert_eq!(version(&current), terri_core::SAVE_SCHEMA_VERSION);
+    let mut reloaded = SimHandle::from_lot();
+    assert!(reloaded.load_bytes(&current));
+    assert_eq!(reloaded.save_bytes(), current);
 }

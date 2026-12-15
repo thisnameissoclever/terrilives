@@ -23,6 +23,7 @@ const LABELS = [
   'fight-dishes', 'Clean floor', 'radio', 'Join meal', 'cause:meal-shared', 'cause:chore-neglected', 'smalltalk',
   'Watch TV', 'cause:privacy-start', 'Shower', 'Toilet', 'Bathroom sink', 'TV stand', 'Bathtub',
   'fight', 'lounging', 'bathroom_privacy', 'socialising', 'fight-random-4', 'Cold', 'Flu',
+  'cause:card-game', 'cause:card-game-cheat',
 ] as const;
 const L = Object.fromEntries(LABELS.map((label, index) => [label, index])) as Record<(typeof LABELS)[number], number>;
 
@@ -485,5 +486,33 @@ describe('illness lines', () => {
     expect(text(mood(23))).toEqual(['Casey: Mood fell 4.6 points to 9.2 (Okay)\nIllness: decreased over 700 game minutes.']);
     expect(text(mood(24, BILL))).toEqual(["Casey: Mood fell 4.6 points to 9.2 (Okay)\nWorried about Bill: decreased over 700 game minutes."]);
     expect(text(mood(24))).toEqual(['Casey: Mood fell 4.6 points to 9.2 (Okay)\nWorried about an ill housemate: decreased over 700 game minutes.']);
+  });
+});
+
+describe('card game log lines', () => {
+  it('formats card game warmth and cheat catch lines under Social', () => {
+    const warm = record({
+      seq: 1,
+      tick: 700,
+      kind: KIND.feeling,
+      triggers: S,
+      actor: BILL,
+      other: CASEY,
+      label: L['cause:card-game'],
+    });
+    const cheat = record({
+      seq: 2,
+      tick: 710,
+      kind: KIND.annoyed,
+      triggers: S,
+      actor: BILL,
+      other: TIM,
+      label: L['cause:card-game-cheat'],
+    });
+    const store = storeOf(warm, cheat);
+    expect(lines(store, S)).toEqual([
+      'Bill: Enjoyed playing cards with Casey',
+      'Bill: Caught Tim cheating at cards',
+    ]);
   });
 });

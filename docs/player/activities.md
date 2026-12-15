@@ -154,6 +154,12 @@ Handle correspondence at a desk supplies Social and Fun while the person works a
 
 Exercise supplies Fun and practice in Fitness while costing Energy and Hygiene. Watching fish supplies Fun and Comfort. Two eligible people can gain company from matching use on separate bikes or aquariums; one person standing nearby is not a participant.
 
+## Household card games {#card-games}
+
+Select a living housemate, open an idle dining table's menu and choose **Play cards** to invite one to three companions for 1, 2 or 3 game hours, or let housemates sit down for a game on their own during free daytime hours. A dining table needs at least two free, reachable chairs. Inviting someone pulls them away from ordinary leisure or casual chat, while nobody joins if they have player orders, are eating, cooking, bathing, swimming, carrying a book, doing a chore, sleeping, urgently needing care, refusing a known cheater or due for a work shift before the planned game and travel buffer finish.
+
+Playing cards refills Fun and Social alongside each chair's Comfort without pausing household time. Select **View card game** on an active table or any player, or **View game** in the bottom dock, to inspect the live table, hands won, friendship progress or any caught cheat, or press **End game** to stop it early. Closing the panel leaves the game running. See [card games and cheating](relationships/#card-games).
+
 ## Chat and Fight {#talk-and-fight}
 
 Select the speaker, then open another person's menu and choose Chat or Fight. A chat request can wait for an available recipient to finish an activity, including travel around the lot, a meal or reading. Someone who is asleep, at work or commuting is unavailable for casual chat. If they fall asleep or leave for work during a wait, the chat is canceled and the initiator can do something else. Private bathroom use makes the initiator wait outside. The recipient does not become reserved merely because a request exists. Once the speaker is on the way and the recipient has stopped to wait, the recipient does not leave for a shared meal, washing up or another chore until the conversation or argument ends.

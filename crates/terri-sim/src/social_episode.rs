@@ -161,6 +161,16 @@ pub(crate) fn cancel_incoming(world: &mut World, recipient: Entity) {
     requests::defer_incoming(world, recipient);
 }
 
+pub(crate) fn interrupt_casual_for_card_game(world: &mut World, person: Entity) {
+    if !world.contains_resource::<SocialEpisodes>() {
+        return;
+    }
+    execution::interrupt_casual(world, person);
+    let mut episodes = world.resource_mut::<SocialEpisodes>();
+    episodes.topics.remove(&person);
+    episodes.incoming.remove(&person);
+}
+
 pub(crate) fn forget_person(world: &mut World, person: Entity) {
     requests::forget_person(world, person);
     let owned: Vec<_> = world

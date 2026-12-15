@@ -134,6 +134,7 @@ export class KeyboardTargetController {
           this.source.entityName(target.entity),
           this.source.socialLabels(),
           target.entity,
+          Boolean(this.source.entityCardGame?.(target.entity)),
         ),
       };
     }

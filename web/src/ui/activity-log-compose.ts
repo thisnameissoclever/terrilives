@@ -518,7 +518,8 @@ class LineText {
     const other = this.name(store.other(index));
     const cause = this.label(store.label(index));
     const label = cause === 'cause:meal-shared' ? words.appreciatedMeal(other)
-      : cause === 'cause:chore-neglected' ? words.resentedNeglectedChore(other) : words.appreciatedChore(other);
+      : cause === 'cause:card-game' ? words.enjoyedCardGame(other)
+        : cause === 'cause:chore-neglected' ? words.resentedNeglectedChore(other) : words.appreciatedChore(other);
     return words.head(actor, label) + this.numbers(this.opinion(store.value(index, 2), store.other(index)));
   }
 

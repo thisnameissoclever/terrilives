@@ -120,6 +120,7 @@ import { DebugPanel, createDebugRoot, createStructuredDebugSurface } from './ui/
 import { NeedsPanel, buildNeedBars } from './ui/needs-panel.js';
 import { MoodPanel, createMoodPanelSurface } from './ui/mood-panel.js';
 import { PersonalDetailsPanel, createPersonalDetailsSurface } from './ui/personal-details.js';
+import { CardGamePanel } from './ui/card-game-panel.js';
 import { SkillsPanel, createSkillsPanelSurface } from './ui/skills-panel.js';
 import { AffinitiesPanel, createAffinitiesPanelSurface } from './ui/affinities-panel.js';
 import { BedAssignmentPanel, createBedAssignmentSurface } from './ui/bed-assignment.js';
@@ -1064,6 +1065,7 @@ async function main(): Promise<void> {
   });
   compactHud.setCompact(compactHudQuery.matches);
   const dockActivity = document.getElementById('dock-activity');
+  const dockCardGame = document.getElementById('dock-card-game');
   const dockTraitsEmpty = document.getElementById('dock-traits-empty');
   const queueEmpty = document.getElementById('queue-empty');
   const dockAlert = document.getElementById('dock-alert');
@@ -1072,12 +1074,51 @@ async function main(): Promise<void> {
   const dockSickDay = document.getElementById('dock-sick-day');
   const dockDanger = document.getElementById('dock-danger');
   const dockCritical = document.getElementById('dock-critical');
-  if (!dockActivity || !dockIllness || !dockSickDay || !dockDanger || !dockCritical || !dockTraitsEmpty || !queueEmpty || !dockAlert || !dockAnnouncement) throw new Error('missing compact Sim summary');
+  if (!dockActivity || !dockCardGame || !dockIllness || !dockSickDay || !dockDanger || !dockCritical || !dockTraitsEmpty || !queueEmpty || !dockAlert || !dockAnnouncement) throw new Error('missing compact Sim summary');
   // The warning box, the illness and danger statuses and the critical status
   // share one owner, because the need the box names is left out of "Critical".
   const dockStatus = new DockStatus(document, {
     alert: dockAlert, announcement: dockAnnouncement, illness: dockIllness, sickDay: dockSickDay, danger: dockDanger, critical: dockCritical, roster: householdRosterRoot,
   });
+  const cardGameRoot = document.getElementById('card-game-panel');
+  if (!cardGameRoot) throw new Error('missing card-game-panel');
+  const cardGamePanel = new CardGamePanel(document, cardGameRoot, sim, {
+    onInspectRelationships: (entityIndex) => {
+      if (sim.select(entityIndex)) {
+        compactHud.show('people');
+        refreshHudPanels();
+      }
+    },
+    onFeedback: (message) => {
+      commandStatus.textContent = message;
+      commandStatus.setAttribute('data-kind', 'info');
+    },
+    onOpen: () => {
+      activityLogPanel.close();
+      dockCardGame.setAttribute('aria-pressed', 'true');
+    },
+    onClose: () => {
+      dockCardGame.setAttribute('aria-pressed', 'false');
+    },
+  });
+  dockCardGame.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const mode = cardGamePanel.currentMode();
+    if (cardGamePanel.isOpen() && (mode === 'live' || mode === 'caught')) {
+      cardGamePanel.close();
+      return;
+    }
+    const selected = sim.selectedIndex();
+    if (selected !== null) cardGamePanel.openForEntity(selected);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && cardGamePanel.isOpen()) {
+      if (document.querySelector('dialog[open], dialog:popover-open') !== null) return;
+      cardGamePanel.close();
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
   const needMeters = Array.from(needsContent.querySelectorAll<HTMLElement>('[role="meter"]'));
   const syncDockSummary = () => {
     const critical = needsContent.hidden ? [] : needMeters
@@ -1087,6 +1128,9 @@ async function main(): Promise<void> {
     const activity = activityValue.textContent ?? '';
     dockActivity.dataset.urgent = String(critical.length > 0);
     if (dockActivity.textContent !== activity) dockActivity.textContent = activity;
+    const selectedId = sim.selectedIndex();
+    dockCardGame.hidden = selectedId === null || sim.entityCardGame(selectedId) === null;
+    dockCardGame.setAttribute('aria-pressed', String(!dockCardGame.hidden && cardGamePanel.isOpen()));
     dockStatus.setCritical(critical);
     const selected = sim.selectedIndex() !== null;
     const dock = document.getElementById('sim-dock')!;
@@ -1501,6 +1545,7 @@ async function main(): Promise<void> {
       careerReviewWindow.close();
       adminPanel.close();
       careerPanel.resetAfterLoad();
+      cardGamePanel.resetAfterLoad();
       syncNewHousemateButton();
       syncEditHousemateButton();
       wallTool.resetAfterLoad(lotWidth, lotHeight);
@@ -2000,7 +2045,7 @@ async function main(): Promise<void> {
   // Queue mode or the modifier held on the row: either appends, the same
   // rule the canvas click follows.
   const menuKeepouts = ['hud', 'time-controls', 'build-toggle', 'options-toggle', 'build-camera', 'sim-dock', 'dock-alert', 'builder-controls',
-    'activity-log-toggle', 'activity-log', 'sim-sheet', 'options-panel', 'builder-dock']
+    'activity-log-toggle', 'activity-log', 'sim-sheet', 'options-panel', 'builder-dock', 'card-game-panel']
     .map(id => document.getElementById(id)).filter((element): element is HTMLElement => element !== null);
   const menuHead = (person: number) => {
     const row = sim.ids().indexOf(person);
@@ -2077,6 +2122,18 @@ async function main(): Promise<void> {
     if (action.kind === 'buy-book') { if (action.quote) bookCommerce.purchaseBook(action.quote); return; }
     if (action.kind === 'sell-book') { if (action.quote) bookCommerce.sellBook(action.quote); return; }
     if (action.kind === 'recover-book') { bookCommerce.recoverBook(action.copy); return; }
+    if (action.kind === 'play-cards') {
+      keyboardTargets.clear();
+      const host = sim.selectedIndex();
+      if (host !== null) cardGamePanel.openSetup(host, action.table);
+      return;
+    }
+    if (action.kind === 'view-card-game') {
+      keyboardTargets.clear();
+      if (action.table !== undefined) cardGamePanel.openForTable(action.table);
+      else if (action.entity !== undefined) cardGamePanel.openForEntity(action.entity);
+      return;
+    }
     if (builder.active) return;
     const accepted = dispatchMenuAction(sim, action, queueMode.isActive() || additive ? 'back' : 'front',
       () => clearCommandFeedback(commandStatus));
@@ -2085,7 +2142,7 @@ async function main(): Promise<void> {
   }, action => {
     if (overlayPause.suspendedExcept('builder') || roomReview.active) return false;
     if (action.kind === 'build') return !builder.pending && !buildTools.some(tool => Boolean(tool.pending));
-    return ['buy-book', 'sell-book', 'recover-book'].includes(action.kind) || !builder.active;
+    return ['buy-book', 'sell-book', 'recover-book', 'play-cards', 'view-card-game'].includes(action.kind) || !builder.active;
   }, () => hasClearablePlayerOrders(sim));
   optionsToggle.addEventListener('click', () => menu.close());
   const keyboardStatus = document.querySelector<HTMLElement>('#keyboard-target');
@@ -3109,6 +3166,7 @@ async function main(): Promise<void> {
     affinitiesPanel.update(nowMs);
     bedAssignmentPanel.update(nowMs);
     careerPanel.update(nowMs);
+    cardGamePanel.update();
     if (activityLogSamplerTimer === null) {
       activityLogPanel.update();
     } else {

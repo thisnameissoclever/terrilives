@@ -149,6 +149,14 @@ A completed fight loses {{number:tuning.fight_relationship_loss}} opinion points
 An incident can prompt a new autonomous argument for {{number:tuning.fight_grievance_ticks}} game minutes. An unresolved chore has a repeat delay of {{number:tuning.fight_repeat_grievance_ticks}} game minutes. Player-ordered topics can use incident history for {{number:tuning.fight_history_ticks}} game minutes. The base autonomous probability is {{number:tuning.fight_chance_per_tick}} per eligible game minute on a 0 to 1 scale, before mood, opinion and severity adjustments. There is at most one chance per idle initiator each minute, regardless of how many possible recipients exist.
 :::
 
+## Card games and cheating {#card-games}
+
+Two to four awake housemates can sit around a dining table for a [card game](activities/#card-games), either on their own during free hours or when you choose Play cards. Each completed hand gives a small mutual lift in feelings across seated players (0.025 baseline points, scaled by compatibility and family), even for players who lose that hand. A witness who caught someone cheating stops receiving warmth from hands with that cheater for the rest of that session.
+
+At most once per game, a seated participant may try to cheat (by slipping an extra card from a sleeve, marking a card, or palming a card). [Honesty](mood-and-personality/#personality) sets how rare that attempt is, from a 0.5% chance per game at 100 to roughly 25% at 1.
+
+Each other seated player checks independently (28% chance per hand) to spot a cheat when it happens. Any witness who catches the cheater loses substantial opinion toward them (from 0.55 to 0.85 points before family scaling) and refuses to join another card game with them until their feeling toward the cheater climbs back to at least 0.10. Housemates who missed the cheat keep their current feeling and still share normal hand warmth. If nobody spots it, play continues without anyone knowing.
+
 ## Family, fading feelings and loss {#family-and-decay}
 
 Partners, parents, children and siblings have family ties separate from opinion. Family strengthens positive opinion events and softens negative ones. It also adds a separate Social-company bonus. Being related does not make an incompatible topic or privacy violation consequence-free.

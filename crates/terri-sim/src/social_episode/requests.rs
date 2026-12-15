@@ -889,6 +889,7 @@ fn busy(world: &World, person: Entity) -> bool {
         || world
             .get::<crate::reading::ReadingJourney>(person)
             .is_some()
+        || crate::card_games::is_participating(world, person)
         || world.get::<terri_core::chores::ChoreWork>(person).is_some()
         || world.get::<crate::reading::PendingShift>(person).is_some()
         || world
@@ -927,6 +928,9 @@ pub(crate) fn remaining(world: &World, person: Entity) -> Option<u32> {
                 .fold(work, |n, s| n.saturating_add(s.duration_ticks))
                 .saturating_add(travel),
         );
+    }
+    if let Some(remaining) = crate::card_games::remaining_ticks_for(world, person) {
+        return Some(travel.saturating_add(remaining));
     }
     if let Some(journey) = world.get::<crate::reading::ReadingJourney>(person) {
         let tuning = world.resource::<crate::Content>().0.reading.as_ref()?;
@@ -1222,6 +1226,7 @@ pub(crate) fn player_route(
         && world
             .get::<crate::reading::ReadingJourney>(recipient)
             .is_none()
+        && !crate::card_games::is_participating(world, recipient)
         && world
             .get::<terri_core::chores::ChoreWork>(recipient)
             .is_none()

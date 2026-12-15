@@ -70,6 +70,35 @@ pub(crate) fn release(world: &mut World, person: u32) -> Option<SavedDiner> {
     crate::seating::release(world, person)
 }
 
+pub(crate) fn table_role(world: &World, e: Entity) -> bool {
+    role(world, e, "meal_table")
+}
+
+pub(crate) type DiningChairOption = (Entity, u8, Vec<(i32, i32)>);
+
+pub(crate) fn table_chairs_with_settings(world: &World, table: Entity) -> Vec<DiningChairOption> {
+    if !role(world, table, "meal_table") {
+        return vec![];
+    }
+    let Some(mut objects) = world.try_query::<(Entity, &SmartObject)>() else {
+        return vec![];
+    };
+    let mut chairs: Vec<DiningChairOption> = objects
+        .iter(world)
+        .filter(|(chair, _)| dining_seat(world, *chair))
+        .filter_map(|(chair, _)| {
+            let (setting, _) = setting_for(world, table, chair)?;
+            let endpoints: Vec<(i32, i32)> = chair_approaches(world, chair)
+                .into_iter()
+                .filter(|p| chair_contact(world, chair, *p))
+                .collect();
+            Some((chair, setting, endpoints))
+        })
+        .collect();
+    chairs.sort_by_key(|(chair, _, _)| chair.index_u32());
+    chairs
+}
+
 fn dining_seat(world: &World, chair: Entity) -> bool {
     if role(world, chair, "dining_seat") {
         return true;
@@ -83,7 +112,7 @@ fn dining_seat(world: &World, chair: Entity) -> bool {
 }
 
 /// Four authored place settings: two along each long edge, rotated with the table.
-fn setting_for(world: &World, table: Entity, chair: Entity) -> Option<(u8, (i32, i32))> {
+pub(crate) fn setting_for(world: &World, table: Entity, chair: Entity) -> Option<(u8, (i32, i32))> {
     if !dining_seat(world, chair) {
         return None;
     }
@@ -398,6 +427,7 @@ pub(crate) fn advance(world: &mut World) {
                     continue;
                 };
                 if ordinary_occupied
+                    || crate::card_games::uses_chair(world, chair.index_u32())
                     || world.get::<Reserved>(*chair).is_some()
                     || world
                         .try_query::<&crate::seating::PhysicalClaim>()

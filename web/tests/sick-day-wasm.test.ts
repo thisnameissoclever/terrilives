@@ -32,16 +32,18 @@ const SAVED_AT = 10_410;
  * the same constants as `ill_walking_minutes_per_tile_match_in_the_browser_build`
  * in crates/terri-wasm/src/sick_day_boundary_tests.rs ([L13]).
  */
-const WALKING_WELL: [number, number] = [322, 70];
-const WALKING_COLD: [number, number] = [633, 114];
-const WALKING_FLU: [number, number] = [518, 89];
+// Updated for main drift from PR #382 (e0b5ef69c) and PR #392 (3d11ca2ad);
+// CardGames stays inactive in both scenarios and pace remains strictly ordered.
+const WALKING_WELL: [number, number] = [372, 83];
+const WALKING_COLD: [number, number] = [700, 131];
+const WALKING_FLU: [number, number] = [580, 100];
 
 /**
  * The cross-target golden ([L13]): the same scenario and constant as
  * `shipped_worker_sick_day_replay_matches_its_golden_vector` in
  * crates/terri-wasm/src/sick_day_boundary_tests.rs.
  */
-const SICK_DAY_REPLAY_GOLDEN = 10612596600839389002n;
+const SICK_DAY_REPLAY_GOLDEN = 2529185949030347188n;
 
 /**
  * The Go to work estimate for the ill worker 150 minutes into the kept-home

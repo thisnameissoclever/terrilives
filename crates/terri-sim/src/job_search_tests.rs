@@ -322,7 +322,10 @@ fn the_shipped_household_hash_and_draws_through_thursday() {
 /// The study desk chair's new side and back seat approaches then moved the hash
 /// from 3273814965864314832; draws, jobs and shifts are unchanged. Measured in
 /// a debug build from the failing assertion.
-const SHIPPED_THURSDAY: (u64, u64, u64) = (6247834648342030042, 7, 2);
+/// Chore scheduling (PR #382, e0b5ef69c) then moved the hash from
+/// 6247834648342030042; `CardGames` stays absent (`None`) at
+/// `THROUGH_THURSDAY` and draws, jobs, and shifts remain unchanged.
+const SHIPPED_THURSDAY: (u64, u64, u64) = (11452623427263890460, 7, 2);
 const SHIPPED_THURSDAY_JOBS: [(u32, Option<&str>, Option<&str>); 3] = [
     (0, Some("office_job"), Some("standard")),
     (1, Some("kitchen_porter"), Some("standard")),

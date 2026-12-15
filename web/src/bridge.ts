@@ -23,6 +23,13 @@ import { decodeBookCatalogue, decodeBookCopies, decodeBookMemory, decodeBookResu
   decodeBookShelves, decodeModelFacts, shelfEntity, type ModelFacts, type BookTitle } from './books/codec.js';
 import { decodeWindowCatalogue, decodeWindowPreview, type WindowDefinition,
   type WindowEditPreview } from './architecture/windows.js';
+import {
+  decodeActiveCardGames,
+  decodeCardGameSession,
+  decodeCardGameSetup,
+  type CardGameSessionView,
+  type CardGameSetupView,
+} from './card-games/codec.js';
 
 /**
  * The simulation refused to save: a queue that holds an admin command cannot
@@ -2586,6 +2593,58 @@ export class SimBridge {
     if (!isU32(entityIndex)) return null;
     const value = this.handle.shyness_of(entityIndex);
     return value === 0 ? null : value;
+  }
+
+  honestyOf(entityIndex: number): number | null {
+    if (!isU32(entityIndex)) return null;
+    const value = this.handle.honesty_of(entityIndex);
+    return value === 0 ? null : value;
+  }
+
+  startCardGame(
+    hostEntity: number,
+    tableEntity: number,
+    guestEntities: readonly number[],
+    durationTicks: number,
+  ): boolean {
+    if (!isU32(hostEntity) || !isU32(tableEntity) || !isU32(durationTicks) || durationTicks > 0xffff) {
+      return false;
+    }
+    if (guestEntities.length < 1 || guestEntities.length > 3 || !guestEntities.every(isU32)) {
+      return false;
+    }
+    return this.handle.start_card_game(
+      hostEntity,
+      tableEntity,
+      new Uint32Array(guestEntities),
+      durationTicks,
+    );
+  }
+
+  endCardGame(sessionId: bigint): boolean {
+    if (sessionId < 0n || sessionId > 0xffff_ffff_ffff_ffffn) return false;
+    const lo = Number(sessionId & 0xffff_ffffn);
+    const hi = Number((sessionId >> 32n) & 0xffff_ffffn);
+    return this.handle.end_card_game(lo, hi);
+  }
+
+  cardGameSetup(hostEntity: number, tableEntity: number): CardGameSetupView | null {
+    if (!isU32(hostEntity) || !isU32(tableEntity)) return null;
+    return decodeCardGameSetup(this.handle.card_game_setup(hostEntity, tableEntity));
+  }
+
+  activeCardGames(): CardGameSessionView[] {
+    return decodeActiveCardGames(this.handle.active_card_games());
+  }
+
+  entityCardGame(entityIndex: number): CardGameSessionView | null {
+    if (!isU32(entityIndex)) return null;
+    return decodeCardGameSession(this.handle.entity_card_game(entityIndex));
+  }
+
+  takeCardGameFeedback(): string | null {
+    const message = this.handle.take_card_game_feedback();
+    return message === '' ? null : message;
   }
 
   /**

@@ -807,33 +807,36 @@ describe('SimBridge', () => {
     const heldFootprintWidths = bridge.footprintWidths();
     const heldFootprintDepths = bridge.footprintDepths();
     const bufferBeforeSpawns = wasmMemory.buffer;
-    for (let i = 0; i < 2000; i++) {
-      bridge.spawnAgent(i % 60, Math.floor(i / 60) % 60, 80);
+    let spawned = 0;
+    while (spawned < 4000 || (wasmMemory.buffer === bufferBeforeSpawns && spawned < 20_000)) {
+      bridge.spawnAgent(spawned % 60, Math.floor(spawned / 60) % 60, 80);
+      spawned += 1;
     }
+    const total = 3 + spawned;
     // Precondition, per docs/testing-protocol.md rule 4 and [L7]: this
     // test is named for surviving growth, so it must assert that growth
     // actually happened. If a future build starts with more linear memory
-    // than 2000 entities need, the spawn count has to rise; without this
-    // line the test would instead go quietly green while guarding nothing.
+    // headroom, the loop continues until WASM memory grows rather than going
+    // quietly green while guarding nothing.
     expect(wasmMemory.buffer).not.toBe(bufferBeforeSpawns);
 
     expect(heldVisualActions.length).toBe(0);
     expect(heldFacings.length).toBe(0);
     expect(heldFootprintWidths.length).toBe(0);
     expect(heldFootprintDepths.length).toBe(0);
-    expect(bridge.count).toBe(2003);
+    expect(bridge.count).toBe(total);
     // If views were cached across growth this reads zeroes or throws.
     const pos = bridge.positions();
-    expect(pos.length).toBe(4006);
+    expect(pos.length).toBe(total * 2);
     expect(pos.some((v) => v !== 0)).toBe(true);
     const visualActions = bridge.visualActions();
     const facings = bridge.facings();
     const footprintWidths = bridge.footprintWidths();
     const footprintDepths = bridge.footprintDepths();
-    expect(visualActions.length).toBe(2003);
-    expect(facings.length).toBe(2003);
-    expect(footprintWidths.length).toBe(2003);
-    expect(footprintDepths.length).toBe(2003);
+    expect(visualActions.length).toBe(total);
+    expect(facings.length).toBe(total);
+    expect(footprintWidths.length).toBe(total);
+    expect(footprintDepths.length).toBe(total);
     expect(Array.from(visualActions.slice(0, 3))).toEqual([0, 10, 0]);
     expect(Array.from(facings.slice(0, 3))).toEqual([0, 3, 0]);
     expect(footprintWidths.every((value) => value === 1)).toBe(true);

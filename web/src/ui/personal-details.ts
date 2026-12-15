@@ -5,12 +5,13 @@ export interface PersonalDetailsSource {
   selectedIndex(): number | null;
   simDetailsOf(entity: number): SimDetails | null;
   shynessOf(entity: number): number | null;
+  honestyOf?(entity: number): number | null;
   dayTicks(): number;
 }
 
 export type PersonalDetailsState =
   | { kind: 'unselected' | 'unavailable' }
-  | { kind: 'ready'; sleep: string; shyness: number | null; needs: readonly { name: string; drain: string; refill: string }[];
+  | { kind: 'ready'; sleep: string; shyness: number | null; honesty: number | null; needs: readonly { name: string; drain: string; refill: string }[];
     repeated: readonly { key: string; object: string; activity: string; percent: number }[] };
 
 export interface PersonalDetailsSurface { render(state: PersonalDetailsState): void; }
@@ -30,7 +31,7 @@ export function personalDetailsState(source: PersonalDetailsSource, names: reado
   if (!details || details.drain.length !== names.length || details.refill.length !== names.length) return { kind: 'unavailable' };
   const sleep = sleepTiming(details.sleepOffsetTicks, source.dayTicks());
   if (sleep === null) return { kind: 'unavailable' };
-  return { kind: 'ready', sleep, shyness: source.shynessOf(selected),
+  return { kind: 'ready', sleep, shyness: source.shynessOf(selected), honesty: source.honestyOf?.(selected) ?? null,
     needs: names.map((name, index) => ({ name: name.charAt(0).toUpperCase() + name.slice(1),
       drain: `${Math.round(details.drain[index] * 100)}%`, refill: `${Math.round(details.refill[index] * 100)}%` })),
     repeated: details.repeated.map(row => ({ ...row, percent: Math.round(row.repetition * 100) })) };
@@ -66,6 +67,11 @@ export function createPersonalDetailsSurface(doc: Document, empty: HTMLElement, 
   const shyness = text('span', '', 'summary-value');
   shyness.id = 'shyness-value';
   shynessRow.append(text('span', 'Shyness', 'summary-label'), shyness);
+  const honestyRow = doc.createElement('div');
+  honestyRow.className = 'summary-row';
+  const honesty = text('span', '', 'summary-value');
+  honesty.id = 'honesty-value';
+  honestyRow.append(text('span', 'Honesty', 'summary-label'), honesty);
   const table = doc.createElement('table');
   table.append(text('caption', 'Personality factors'));
   const headings = doc.createElement('tr');
@@ -89,7 +95,7 @@ export function createPersonalDetailsSurface(doc: Document, empty: HTMLElement, 
   list.className = 'personal-repetition';
   const needs: { name: HTMLElement; drain: HTMLElement; refill: HTMLElement }[] = [];
   const rows = new Map<string, { root: HTMLElement; object: HTMLElement; activity: HTMLElement; meter: HTMLMeterElement; value: HTMLElement }>();
-  content.append(shynessRow, table, factorsHelp, sleep, sleepHelp, repeatedHeading, repeatedHelp, noRepetition, list);
+  content.append(shynessRow, honestyRow, table, factorsHelp, sleep, sleepHelp, repeatedHeading, repeatedHelp, noRepetition, list);
 
   return { render(state): void {
     content.hidden = state.kind !== 'ready';
@@ -99,6 +105,9 @@ export function createPersonalDetailsSurface(doc: Document, empty: HTMLElement, 
     shynessRow.hidden = data?.shyness == null;
     const shynessText = data?.shyness == null ? '' : String(data.shyness);
     setTextIfChanged(shyness, shynessText);
+    honestyRow.hidden = data?.honesty == null;
+    const honestyText = data?.honesty == null ? '' : String(data.honesty);
+    setTextIfChanged(honesty, honestyText);
     setTextIfChanged(sleep, data ? `Sleep rhythm: ${data.sleep}` : '');
     const needData = data?.needs ?? [];
     if (needs.length !== needData.length) {

@@ -5,6 +5,7 @@ import {
   ObjectMenu,
   menuEntries,
   surfaceMenuEntries,
+  socialMenuEntries,
   queueModifierHeld,
   type Menu,
   type MenuAction,
@@ -488,4 +489,37 @@ it('disables actor rows through the mode gate while keeping Build selectable', (
   expect(surface.shown?.entries[0].enabled).toBe(false);
   surface.pick(0); expect(onAction).not.toHaveBeenCalled(); expect(menu.isShowing()).toBe(true);
   surface.pick(1); expect(onAction).toHaveBeenCalledWith({kind: 'build', object: 9}, false);
+});
+
+it('offers Play cards when a dining table is idle and View card game when active', () => {
+  const idleMenu = surfaceMenuEntries({
+    selectedIndex: () => 2,
+    entityName: () => 'Dining table',
+    interactionLabels: () => ['Sit'],
+    tableActions: () => new Uint32Array([1, 0]),
+    activeCardGames: () => [],
+    cardGameSetup: () => null,
+  }, 12);
+  expect(idleMenu.entries.map(e => e.label)).toEqual(['Sit', 'Play cards', 'Enter build mode', 'Clear orders']);
+  expect(idleMenu.entries[1]).toMatchObject({ enabled: true, action: { kind: 'play-cards', table: 12 } });
+
+  const activeMenu = surfaceMenuEntries({
+    selectedIndex: () => null,
+    entityName: () => 'Dining table',
+    interactionLabels: () => ['Sit'],
+    tableActions: () => new Uint32Array([1, 0]),
+    activeCardGames: () => [{ table: 12 }],
+    cardGameSetup: () => null,
+  }, 12);
+  expect(activeMenu.entries.find(e => e.label === 'View card game')).toMatchObject({
+    enabled: true,
+    action: { kind: 'view-card-game', table: 12 },
+  });
+
+  const social = socialMenuEntries('Bill', ['Chat'], 5, true);
+  expect(social.entries[0]).toMatchObject({
+    label: 'View card game',
+    enabled: true,
+    action: { kind: 'view-card-game', entity: 5 },
+  });
 });

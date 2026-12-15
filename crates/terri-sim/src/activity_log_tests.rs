@@ -840,11 +840,12 @@ fn every_relationship_cause_is_logged_or_excluded() {
             | Cause::PrivacyEntry
             | Cause::PrivacyStart
             | Cause::LowNeedInterruption
-            | Cause::CriticalNeedInterruption => Expect::Annoyed,
+            | Cause::CriticalNeedInterruption
+            | Cause::CardGameCheat => Expect::Annoyed,
             Cause::Nuisance => Expect::Episode,
             Cause::Conversation | Cause::Fight => Expect::Held,
             Cause::ChoreFulfilled | Cause::ChoreNeglected => Expect::Feeling,
-            Cause::MealShared => Expect::Appreciation,
+            Cause::MealShared | Cause::CardGame => Expect::Appreciation,
             Cause::Proximity | Cause::SharedActivity | Cause::Incompatibility | Cause::Decay => {
                 Expect::Excluded
             }

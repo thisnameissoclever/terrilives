@@ -183,6 +183,9 @@ mod v37_tests;
 pub(crate) mod v38;
 #[cfg(test)]
 mod v38_tests;
+pub(crate) mod v39;
+#[cfg(test)]
+mod v39_tests;
 #[cfg(test)]
 mod v3_tests;
 #[cfg(test)]
@@ -469,7 +472,9 @@ fn capture_command(command: &SimCommand, pack: &ContentPack) -> SavedCommand {
         | SimCommand::AssignCareerShift { .. }
         | SimCommand::ChangeShift { .. }
         | SimCommand::GoToWork { .. }
-        | SimCommand::SetCommonIllness { .. } => {
+        | SimCommand::SetCommonIllness { .. }
+        | SimCommand::StartCardGame { .. }
+        | SimCommand::EndCardGame { .. } => {
             unreachable!("Versioned commands are captured separately")
         }
         SimCommand::Admin(_) => unreachable!("admin commands are filtered out of every capture"),

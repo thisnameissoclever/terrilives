@@ -146,6 +146,8 @@ fn the_hash_is_unchanged_while_everyone_holds_the_standard_shift() {
 /// with topic memory removed.
 /// The study desk chair's new side and back seat approaches then moved it from
 /// 12894667997858068098; measured in a debug build from the failing assertion.
+/// Chore scheduling (PR #382, e0b5ef69c) then moved this pin from
+/// 17769801976932232805.
 #[test]
 fn the_standard_only_hash_without_topic_memory() {
     let mut sim = Sim::new_from_shipped_lot();
@@ -156,7 +158,7 @@ fn the_standard_only_hash_without_topic_memory() {
     for _ in 0..600 {
         sim.tick();
     }
-    assert_eq!(sim.world_hash(), 17769801976932232805);
+    assert_eq!(sim.world_hash(), 15999940194458473061);
 }
 /// Computed at fead3700b, before the shift section of the hash existed, as
 /// 6850362082045180278. Issue 339 moved it on purpose: Tim now shelves his
@@ -190,7 +192,9 @@ fn the_standard_only_hash_without_topic_memory() {
 /// The careers block still matches the pre-shift checksum above.
 /// The study desk chair's new side and back seat approaches then moved it from
 /// 18367267315573449020; measured in a debug build from the failing assertion.
-const STANDARD_ONLY_HASH: u64 = 2950070645233148523;
+/// Chore scheduling (PR #382, e0b5ef69c) then moved Monday choices and this pin
+/// from 2950070645233148523; the careers encoding check above is unchanged.
+const STANDARD_ONLY_HASH: u64 = 1644045495440641643;
 
 /// [WS-determinism] item 3: the hash sees a chosen shift, a drawn one, and
 /// which shift a person holds.

@@ -134,6 +134,8 @@ impl Placement {
             | SimCommand::GoToWork { .. }
             | SimCommand::Admin(_)
             | SimCommand::SetCommonIllness { .. }
+            | SimCommand::StartCardGame { .. }
+            | SimCommand::EndCardGame { .. }
             | SimCommand::SetCareerAutonomy { .. }
             | SimCommand::SetJobSearch { .. }
             | SimCommand::SetCareerChange { .. }
@@ -629,6 +631,9 @@ pub(crate) fn drain_ordinary_commands(
             }
             SimCommand::SetCommonIllness { .. } => {
                 unreachable!("a household setting is applied by the drain itself")
+            }
+            SimCommand::StartCardGame { .. } | SimCommand::EndCardGame { .. } => {
+                unreachable!("a card-game command is applied by the drain itself")
             }
             SimCommand::CleanDishes {
                 agent,

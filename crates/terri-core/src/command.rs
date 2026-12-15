@@ -381,6 +381,19 @@ pub enum SimCommand {
     SetCommonIllness {
         enabled: bool,
     },
+    /// Card games (issue #394): invite companions to play cards at `table` for
+    /// `duration_ticks`. Applied by the drain itself. Code 43.
+    StartCardGame {
+        host: u32,
+        table: u32,
+        guests: Vec<u32>,
+        duration_ticks: u16,
+    },
+    /// Card games (issue #394): end the active session `session_id` and release
+    /// every seat cleanly. Applied by the drain itself. Code 44.
+    EndCardGame {
+        session_id: u64,
+    },
 }
 
 /// The finite set of commands that can require a work confirmation.
@@ -1465,6 +1478,27 @@ mod window_wire_tests {
         for (command, bytes) in [
             (SimCommand::SetCommonIllness { enabled: true }, vec![42, 1]),
             (SimCommand::SetCommonIllness { enabled: false }, vec![42, 0]),
+        ] {
+            assert_eq!(postcard::to_allocvec(&command).unwrap(), bytes);
+            assert_eq!(postcard::from_bytes::<SimCommand>(&bytes).unwrap(), command);
+            assert!(postcard::from_bytes::<SavedCommand>(&bytes).is_err());
+        }
+    }
+
+    /// Card games (issue #394): append codes 43 and 44 after `SetCommonIllness`.
+    #[test]
+    fn card_game_commands_keep_wire_codes_forty_three_and_forty_four() {
+        for (command, bytes) in [
+            (
+                SimCommand::StartCardGame {
+                    host: 1,
+                    table: 2,
+                    guests: vec![3, 4],
+                    duration_ticks: 120,
+                },
+                vec![43, 1, 2, 2, 3, 4, 120],
+            ),
+            (SimCommand::EndCardGame { session_id: 7 }, vec![44, 7]),
         ] {
             assert_eq!(postcard::to_allocvec(&command).unwrap(), bytes);
             assert_eq!(postcard::from_bytes::<SimCommand>(&bytes).unwrap(), command);

@@ -316,6 +316,11 @@
       "title": "Dock status on a sick day",
       "desktop": "images/guide/sick-day-dock-desktop.png",
       "mobile": "images/guide/sick-day-dock-mobile.png"
+    },
+    "card-game": {
+      "title": "Card game panel",
+      "desktop": "images/guide/card-game-desktop.png",
+      "mobile": "images/guide/card-game-mobile.png"
     }
   },
   "crops": [

@@ -18,7 +18,10 @@ mod admin_exports;
 #[cfg(test)]
 mod book_commerce_tests;
 mod browser_bills;
+mod browser_card_games;
 mod browser_rooms;
+#[cfg(test)]
+mod card_game_tests;
 #[cfg(test)]
 mod character_tests;
 #[cfg(test)]
@@ -2890,10 +2893,10 @@ impl SimHandle {
     /// and the shell's `saveBytes` turns it into a thrown error so no caller
     /// stores it.
     pub fn save_bytes(&self) -> Vec<u8> {
-        let Ok(snapshot) = self.sim.try_save_snapshot_v38() else {
+        let Ok(snapshot) = self.sim.try_save_snapshot_v39() else {
             return Vec::new();
         };
-        let payload = postcard::to_allocvec(&snapshot).expect("SaveSnapshotV38 serializes");
+        let payload = postcard::to_allocvec(&snapshot).expect("SaveSnapshotV39 serializes");
         let mut bytes = Vec::with_capacity(SAVE_HEADER_BYTES + payload.len());
         bytes.extend_from_slice(&SAVE_MAGIC);
         bytes.extend_from_slice(&SAVE_SCHEMA_VERSION.to_le_bytes());
@@ -2928,6 +2931,12 @@ impl SimHandle {
             return false;
         }
         if version == SAVE_SCHEMA_VERSION {
+            return match postcard::take_from_bytes::<terri_core::SaveSnapshotV39>(payload) {
+                Ok((snapshot, [])) => self.sim.load_snapshot_v39(snapshot).is_ok(),
+                _ => false,
+            };
+        }
+        if version == 38 {
             return match postcard::take_from_bytes::<terri_core::SaveSnapshotV38>(payload) {
                 Ok((snapshot, [])) => self.sim.load_snapshot_v38(snapshot).is_ok(),
                 _ => false,
@@ -4192,6 +4201,56 @@ impl SimHandle {
     /// Zero denotes a missing person; every real stat is in 1..=100.
     pub fn shyness_of(&self, index: u32) -> u32 {
         self.sim.shyness_of(index).map_or(0, u32::from)
+    }
+
+    /// Zero denotes a missing person; every real stat is in 1..=100.
+    pub fn honesty_of(&self, index: u32) -> u32 {
+        self.sim.honesty_of(index).map_or(0, u32::from)
+    }
+
+    /// Invites up to three companions to play cards at `table` for `duration_ticks`.
+    pub fn start_card_game(
+        &mut self,
+        host: u32,
+        table: u32,
+        guests: &[u32],
+        duration_ticks: u16,
+    ) -> bool {
+        if guests.is_empty() || guests.len() > 3 {
+            return false;
+        }
+        let bytes = postcard::to_allocvec(&SimCommand::StartCardGame {
+            host,
+            table,
+            guests: guests.to_vec(),
+            duration_ticks,
+        })
+        .expect("start card game serializes");
+        self.enqueue_command(&bytes)
+    }
+
+    /// Ends an active card-game session cleanly, releasing every seated participant.
+    pub fn end_card_game(&mut self, session_id_lo: u32, session_id_hi: u32) -> bool {
+        let session_id = u64::from(session_id_lo) | (u64::from(session_id_hi) << 32);
+        let bytes = postcard::to_allocvec(&SimCommand::EndCardGame { session_id })
+            .expect("end card game serializes");
+        self.enqueue_command(&bytes)
+    }
+
+    pub fn card_game_setup(&self, host: u32, table: u32) -> Vec<u8> {
+        browser_card_games::encode_setup(self.sim.card_game_setup(host, table).as_ref())
+    }
+
+    pub fn active_card_games(&self) -> Vec<u8> {
+        browser_card_games::encode_sessions(&self.sim.active_card_games())
+    }
+
+    pub fn entity_card_game(&self, entity: u32) -> Vec<u8> {
+        browser_card_games::encode_session(self.sim.entity_card_game(entity).as_ref())
+    }
+
+    pub fn take_card_game_feedback(&mut self) -> String {
+        self.sim.take_card_game_feedback().unwrap_or_default()
     }
 
     /// How often the shell should re-read a selected sim's needs, in real
@@ -5486,7 +5545,7 @@ mod boundary_tests {
         let bytes = uninterrupted.save_bytes();
         assert_eq!(
             decode_current(&bytes),
-            uninterrupted.sim.save_snapshot_v38()
+            uninterrupted.sim.save_snapshot_v39()
         );
         assert_eq!(&bytes[..SAVE_MAGIC.len()], &SAVE_MAGIC);
         assert_eq!(
@@ -10070,9 +10129,10 @@ mod boundary_tests {
             handle.mood_summary_of(subject.index_u32()),
             vec!["Okay", "Mood from needs"]
         );
+        // PR #392 raised empty-need mood loss in content/tuning.toml to 30 hundredths per hour.
         assert_eq!(
             handle.mood_snapshot_of(subject.index_u32()),
-            vec![-25.0 / 6000.0; 2]
+            vec![-30.0 / 6000.0; 2]
         );
         assert!(handle.mood_summary_of(non_sim.index_u32()).is_empty());
         assert!(handle.mood_snapshot_of(non_sim.index_u32()).is_empty());
