@@ -1,8 +1,9 @@
 import { setActionIntent } from './action-intent.js';
 import type {
-  CareerFactors, CareerInputWeek, CareerReport, CareerResult, CareerShift, CareerShiftInputs, CareerWeek, GoToWorkEstimate,
-  GoToWorkState, GoToWorkStatus, SickDayStatus,
+  CareerFactors, CareerInputWeek, CareerMinigameSummaryView, CareerReport, CareerResult, CareerShift, CareerShiftInputs,
+  CareerWeek, GoToWorkEstimate, GoToWorkState, GoToWorkStatus, SickDayStatus,
 } from '../bridge.js';
+import { formatDollars } from '../career-minigames/types.js';
 import { CareerGraph } from './career-graph.js';
 import {
   signedTwoDecimals, withEventTitles, type CareerGraphThresholds, type CareerGraphWeek,
@@ -85,6 +86,7 @@ export interface CareerPanelSource {
   /** One night shift's pay in cents while `entity` holds a night shift, else null ([WB-panel]). */
   nightPayCentsOf?(entity: number): number | null;
   nightShiftPremiumPercent?(): number;
+  careerMinigameSummary?(entity: number): CareerMinigameSummaryView | null;
 }
 
 /** A night worker's premium: the percentage and one shift's pay with it, in cents. */
@@ -180,6 +182,7 @@ export interface CareerPanelState {
   readonly heldShift?: number | null;
   /** The shift selected to change to. */
   readonly changeChoice?: number | null;
+  readonly careerMinigame?: CareerMinigameSummaryView | null;
 }
 
 /** One shift as a selector offers it: its index at the level and its wording. */
@@ -506,6 +509,7 @@ export class CareerPanel {
   private searchSent = false;
   /** The last Go to work estimate, kept for the game minute it answers. */
   private walk: { agent: number; state: GoToWorkState; minute: number; estimate: GoToWorkEstimate | null } | null = null;
+  private minigameSummary: CareerMinigameSummaryView | null = null;
 
   constructor(
     private readonly source: CareerPanelSource,
@@ -520,7 +524,7 @@ export class CareerPanel {
     this.render({ agent: this.agent, job: this.job, unavailable: this.unavailable, paths: this.paths,
       choice: this.choice, pending: this.pending !== null, status: this.status, jobSearch: this.jobSearch,
       assignShifts: this.assignShifts, shiftChoice: this.shiftChoice, heldShifts: this.heldShifts,
-      heldShift: this.heldShift, changeChoice: this.changeChoice });
+      heldShift: this.heldShift, changeChoice: this.changeChoice, careerMinigame: this.minigameSummary });
   }
 
   private syncSelection(): boolean {
@@ -536,6 +540,7 @@ export class CareerPanel {
     this.jobSearch = null;
     this.searchSent = false;
     this.walk = null;
+    this.minigameSummary = null;
     this.clearShifts();
     this.show();
     return true;
@@ -574,6 +579,7 @@ export class CareerPanel {
     this.heldShifts = [];
     this.heldShift = null;
     if (!this.searchSent) this.jobSearch = this.agent === null ? null : this.source.jobSearchOf(this.agent);
+    this.minigameSummary = this.agent === null ? null : this.source.careerMinigameSummary?.(this.agent) ?? null;
     if (this.agent === null) {
       this.job = null;
       this.unavailable = false;
@@ -788,6 +794,7 @@ export class CareerPanel {
     this.jobSearch = null;
     this.searchSent = false;
     this.walk = null;
+    this.minigameSummary = null;
     this.clearShifts();
     this.show();
   }
@@ -815,6 +822,7 @@ export interface CareerPanelActions {
   goToWork?(): void;
   /** Opens the review window; `opener` takes focus back when it closes. */
   openReviewGraph?(opener: HTMLButtonElement): void;
+  openCareerMinigame?(opener: HTMLButtonElement): void;
 }
 
 // [CT-strings] S-info, S-btn, S-inputs and S-eff. Functional text, for the owner's review.
@@ -884,6 +892,16 @@ export function createCareerPanelSurface(
   // The text comes first in the document, so assistive technology reads what the box says before the
   // button; the grid in index.html keeps the button on the left (and below the text on a phone).
   work.append(workText, workNote, workButton);
+  const minigameBox = doc.createElement('div');
+  minigameBox.className = 'career-minigame-box';
+  minigameBox.hidden = true;
+  const minigameCta = doc.createElement('button');
+  minigameCta.type = 'button';
+  minigameCta.className = 'hud-button career-minigame-cta';
+  setActionIntent(minigameCta, 'affirmative');
+  const minigameOfferNote = line(doc, 'career-minigame-note');
+  const minigameBonus = line(doc, 'career-minigame-bonus');
+  minigameBox.append(minigameCta, minigameOfferNote, minigameBonus);
   const facts = doc.createElement('div');
   facts.className = 'career-facts';
   const nightNote = line(doc, 'career-night');
@@ -979,7 +997,7 @@ export function createCareerPanelSurface(
   searchLabel.append(searchBox, searchText);
   const status = doc.createElement('p');
   status.setAttribute('role', 'status');
-  content.append(heading, subtitle, work, facts, nightNote, attendance, inputsHeading, inputs, graphHeading, graph.element,
+  content.append(heading, subtitle, work, facts, minigameBox, nightNote, attendance, inputsHeading, inputs, graphHeading, graph.element,
     noReviews, streaks, warning, fieldset, change, searchLabel, status);
 
   const options: HTMLOptionElement[] = [];
@@ -1030,6 +1048,7 @@ export function createCareerPanelSurface(
   assign.addEventListener('click', () => { sender = assign; actions.assign(); });
   quit.addEventListener('click', () => { sender = quit; actions.quit(); });
   workButton.addEventListener('click', () => { sender = workButton; actions.goToWork?.(); });
+  minigameCta.addEventListener('click', () => actions.openCareerMinigame?.(minigameCta));
   searchBox.addEventListener('change', () => actions.setJobSearch(searchBox.checked));
   shiftSelect.addEventListener('change', () =>
     actions.chooseShift?.(shiftSelect.value === '' ? null : Number(shiftSelect.value)));
@@ -1126,6 +1145,27 @@ export function createCareerPanelSurface(
     }
     const view = job?.work ?? null;
     work.hidden = view === null;
+    const mg = state.careerMinigame ?? null;
+    const hasOffer = Boolean(job && mg?.hasActiveOfferForSim);
+    const settled = job ? mg?.latestSettlement ?? null : null;
+    const hasBonus = Boolean(settled && settled.bonusCents > 0);
+    minigameBox.hidden = !hasOffer && !hasBonus;
+    minigameCta.hidden = !hasOffer;
+    minigameOfferNote.hidden = !hasOffer;
+    if (hasOffer && mg) {
+      setTextIfChanged(minigameCta, mg.activeCtaLabel ?? 'Open shift game');
+      setTextIfChanged(
+        minigameOfferNote,
+        mg.activeMaxBonusCents ? `Optional shift task: up to ${formatDollars(mg.activeMaxBonusCents)} extra.` : '',
+      );
+    }
+    minigameBonus.hidden = !hasBonus;
+    if (hasBonus && settled) {
+      setTextIfChanged(
+        minigameBonus,
+        `Last shift bonus: +${formatDollars(settled.bonusCents)} (${settled.minigameTitle})`,
+      );
+    }
     if (job) {
       setTextIfChanged(title, job.title);
       title.dataset.trend = job.trend === 1 ? 'up' : job.trend === -1 ? 'down' : 'level';
