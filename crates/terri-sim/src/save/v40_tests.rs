@@ -1574,29 +1574,108 @@ fn chore_repair_ignores_on_lot_visitors() {
     let mut sim = Sim::new_from_shipped_lot();
     crate::neighborhood::ensure_initialized(sim.world_mut());
     crate::chores::ensure(sim.world_mut());
-    let (casey_sim, casey_entity) = resident_entities(&sim)[2];
+    let residents = resident_entities(&sim);
+    let (bill_sim, _) = residents[0];
+    let (casey_sim, casey_entity) = residents[2];
     let visitor_sim = SimId(NEIGHBOR_SIM_ID_BASE);
     let visitor_entity =
         crate::neighborhood::promote_to_active_lot(sim.world_mut(), visitor_sim).expect("promoted");
 
-    let feeling_before = sim
+    let dishes_key = terri_core::chores::ChoreKey {
+        kind: terri_core::chores::ChoreKind::Dishes,
+        target: 0,
+    };
+    let table_id = dining_table_index(&sim);
+    {
+        let mut chores = sim
+            .world_mut()
+            .resource_mut::<terri_core::chores::SavedChores>();
+        chores.assignments.retain(|row| row.key != dishes_key);
+        chores
+            .assignments
+            .push(terri_core::chores::ChoreAssignment {
+                key: dishes_key,
+                owner: bill_sim.0,
+                week: 0,
+            });
+        chores.assignments.sort_by_key(|row| row.key);
+    }
+    {
+        sim.world_mut()
+            .init_resource::<terri_core::save::SavedDomestic>();
+        let mut domestic = sim
+            .world_mut()
+            .resource_mut::<terri_core::save::SavedDomestic>();
+        domestic.dishes = vec![terri_core::save::SavedDishes {
+            id: 1,
+            surface: table_id,
+            owner: visitor_sim.0,
+            units: 6,
+        }];
+        domestic.next_dish = 2;
+    }
+    crate::neglect::refresh(sim.world_mut());
+    let bill_scope = crate::chore_repair::obligation(sim.world(), dishes_key, bill_sim)
+        .expect("bill dishes obligation");
+
+    let visitor_feeling_before = sim
         .world()
         .get::<terri_core::Relationships>(visitor_entity)
         .map_or(0.0, |r| r.feeling(casey_sim));
+    let casey_feeling_before = sim
+        .world()
+        .get::<terri_core::Relationships>(casey_entity)
+        .map_or(0.0, |r| r.feeling(visitor_sim));
 
     crate::chore_repair::appreciate(sim.world_mut(), casey_entity.index_u32(), 1);
+    crate::chore_repair::appreciate(sim.world_mut(), visitor_entity.index_u32(), 1);
+
+    let cleanup_chain = sim
+        .world()
+        .resource::<crate::Content>()
+        .0
+        .chains
+        .iter()
+        .position(|chain| chain.id == crate::domestic::CLEANUP)
+        .expect("cleanup chain") as u32;
+    sim.world_mut()
+        .entity_mut(visitor_entity)
+        .insert(terri_core::ChainState {
+            chain: cleanup_chain,
+            step: 1,
+            fumble_scale: 1.0,
+        });
+    {
+        let mut domestic = sim
+            .world_mut()
+            .resource_mut::<terri_core::save::SavedDomestic>();
+        domestic.cleanup.push(terri_core::save::SavedCleanup {
+            person: visitor_entity.index_u32(),
+            collected: vec![1],
+            dishes: vec![1],
+            directed: false,
+        });
+        domestic.cleanup.sort_by_key(|row| row.person);
+    }
     assert!(
         crate::chore_repair::before_dishes_washed(sim.world_mut(), visitor_entity, 1).is_empty(),
-        "On-lot visitor must not log dish contributions for chore repair"
+        "On-lot visitor with active cleanup task must not log dish contributions for chore repair"
     );
+    assert!(
+        sim.world()
+            .get_resource::<crate::social_conflicts::State>()
+            .is_none_or(|s| s
+                .dish_contributions
+                .keys()
+                .all(|(_, person)| *person != visitor_sim.0)),
+        "On-lot visitor must not receive dish_contributions entries"
+    );
+
     crate::chore_repair::record_annoyance(
         sim.world_mut(),
         visitor_sim,
         casey_sim,
-        terri_core::chores::ChoreKey {
-            kind: terri_core::chores::ChoreKind::Dishes,
-            target: 0,
-        },
+        dishes_key,
         0.05,
     );
     assert!(
@@ -1606,12 +1685,53 @@ fn chore_repair_ignores_on_lot_visitors() {
         "On-lot visitor must not record chore annoyance grievances"
     );
 
-    let feeling_after = sim
+    crate::chore_repair::record_annoyance(
+        sim.world_mut(),
+        casey_sim,
+        visitor_sim,
+        dishes_key,
+        0.05,
+    );
+    assert!(
+        sim.world()
+            .get_resource::<crate::social_conflicts::State>()
+            .is_none_or(|s| {
+                s.for_person(casey_sim).next().is_none() && s.witnesses_for(bill_scope).is_empty()
+            }),
+        "Resident annoyance toward an on-lot visitor's dish must not log a grievance or bind resident chore witnesses"
+    );
+
+    let visitor_feeling_after = sim
         .world()
         .get::<terri_core::Relationships>(visitor_entity)
         .map_or(0.0, |r| r.feeling(casey_sim));
+    let casey_feeling_after = sim
+        .world()
+        .get::<terri_core::Relationships>(casey_entity)
+        .map_or(0.0, |r| r.feeling(visitor_sim));
     assert_eq!(
-        feeling_after, feeling_before,
+        visitor_feeling_after, visitor_feeling_before,
         "On-lot visitor must not gain ChoreFulfilled appreciation when a housemate finishes a chore"
+    );
+    assert_eq!(
+        casey_feeling_after, casey_feeling_before,
+        "Housemate must not gain ChoreFulfilled appreciation when an on-lot visitor finishes a chore"
+    );
+
+    crate::neighborhood::demote_to_story_tier(sim.world_mut(), visitor_sim);
+    crate::chore_repair::record_annoyance(
+        sim.world_mut(),
+        casey_sim,
+        visitor_sim,
+        dishes_key,
+        0.05,
+    );
+    assert!(
+        sim.world()
+            .get_resource::<crate::social_conflicts::State>()
+            .is_none_or(|s| {
+                s.for_person(casey_sim).next().is_none() && s.witnesses_for(bill_scope).is_empty()
+            }),
+        "Resident annoyance toward a departed visitor's dish must not log a grievance or bind resident chore witnesses"
     );
 }

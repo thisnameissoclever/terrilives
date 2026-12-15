@@ -163,7 +163,7 @@ Each completed hand adds a 0.025 baseline opinion lift before compatibility and 
 
 ## Get-togethers and neighbors {#gatherings}
 
-Persistent neighbors live in separate nearby households with their own careers, shifts, traits, relationships, and recurring habits. Select a living housemate to host, then open [People](ui-elements/#people) inside Sim details, or right-click or long-press a clean dining table, to open **Invite neighbors** and schedule a four-hour dinner get-together for **Now** or an upcoming evening hour (today, or tomorrow late at night).
+Persistent neighbors live in separate nearby households with their own careers, shifts, traits, relationships, and recurring habits. Select a living housemate to host, then open [People](ui-elements/#people) inside Sim details, or right-click or long-press a clean dining table, to open **Invite neighbors** and schedule a four-hour dinner get-together for **Now** or an upcoming evening hour (today, or the next weekday once that evening hour has passed).
 
 Available neighbors accept invitations when they are rested and not working during that window. Siblings in the same neighbor household can be invited together as an optional plus-one when available. Neighbors whose card-game trust toward the host has not yet recovered above the threshold decline to attend that host's gathering. Declined guests do not add to the upfront $9-per-diner meal preparation bill, and canceling a scheduled future-hour get-together with **Cancel get-together** before its start time refunds that bill (starting **Now** offers **End get-together** with no refund, even while guests are still **On the way**).
 

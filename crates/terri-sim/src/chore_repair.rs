@@ -73,7 +73,11 @@ pub(crate) fn record_annoyance_in(
     if affected == responsible
         || loss <= 0.
         || !loss.is_finite()
+        || crate::neighborhood::is_neighbor(world, affected)
+        || crate::neighborhood::is_neighbor(world, responsible)
         || crate::neighborhood::present_sim_entity(world, affected)
+            .is_some_and(|e| world.get::<terri_core::Visitor>(e).is_some())
+        || crate::neighborhood::present_sim_entity(world, responsible)
             .is_some_and(|e| world.get::<terri_core::Visitor>(e).is_some())
     {
         return;
@@ -112,10 +116,13 @@ pub(crate) fn appreciate(world: &mut World, person: u32, units: u32) {
     if units == 0 {
         return;
     }
-    let Some(actor) = crate::dining::entity(world, person)
-        .and_then(|e| world.get::<SimId>(e))
-        .copied()
-    else {
+    let Some(actor_entity) = crate::dining::entity(world, person) else {
+        return;
+    };
+    if world.get::<terri_core::Visitor>(actor_entity).is_some() {
+        return;
+    }
+    let Some(actor) = world.get::<SimId>(actor_entity).copied() else {
         return;
     };
     let mut observers: Vec<_> = world
