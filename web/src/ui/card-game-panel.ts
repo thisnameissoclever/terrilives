@@ -328,6 +328,7 @@ export class CardGamePanel {
     close.type = 'button';
     close.className = 'hud-button card-game-close';
     close.textContent = 'Close';
+    setActionIntent(close, 'negative');
     close.setAttribute('data-card-focus', 'true');
     close.addEventListener('click', () => this.close());
     header.append(title, close);

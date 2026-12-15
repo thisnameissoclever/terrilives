@@ -186,9 +186,9 @@ describe('card game panel', () => {
     expect(root.allText()).toContain('Bill won hand 2');
     expect(root.allText()).not.toContain('Dealer:');
 
-    // Close button stays neutral and hides the panel without sending EndCardGame
+    // Close button marks negative UI intent and hides the panel without sending EndCardGame
     const closeBtn = root.findAll((n) => n.tag === 'button' && n.textContent === 'Close')[0];
-    expect(closeBtn.getAttribute('data-action-intent')).toBeNull();
+    expect(closeBtn.getAttribute('data-action-intent')).toBe('negative');
     closeBtn.dispatch('click');
     expect(panel.isOpen()).toBe(false);
     expect(root.hidden).toBe(true);

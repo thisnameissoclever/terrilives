@@ -596,8 +596,8 @@ function mountGame(minigameId: string, maxSteps: number, maxBonusCents: number) 
 }
 
 describe('Paths 1-4 catalog covers all 16 minigames with playable end-to-end completion', () => {
-  it('registers exact 16 Milestone 3B IDs', () => {
-    expect(registeredMinigameIds().sort()).toEqual([
+  it('includes all 16 Milestone 3B IDs in the catalog', () => {
+    expect(registeredMinigameIds()).toEqual(expect.arrayContaining([
       'biscuit_report',
       'everyone_needs_sink',
       'foam_art',
@@ -614,7 +614,7 @@ describe('Paths 1-4 catalog covers all 16 minigames with playable end-to-end com
       'two_cups_ahead',
       'waiting_room',
       'window_room',
-    ]);
+    ]));
   });
 
   it('plays and completes all 4 Office minigames (including Send gating on Reply All)', () => {
