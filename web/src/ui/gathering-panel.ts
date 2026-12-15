@@ -383,11 +383,30 @@ export class GatheringPanel {
     }
   }
 
+  private focusedPlannerSelector(): string | null {
+    const active = (this.doc as { activeElement?: unknown }).activeElement as {
+      getAttribute?: (name: string) => string | null;
+    } | null | undefined;
+    if (!active || typeof this.root.contains !== 'function' || !this.root.contains(active as Node)) {
+      return null;
+    }
+    const hour = active.getAttribute?.('data-hour');
+    if (hour && /^-?\d+$/.test(hour)) return `[data-hour="${hour}"]`;
+    const guest = active.getAttribute?.('data-guest-sim');
+    if (guest && /^-?\d+$/.test(guest)) return `[data-guest-sim="${guest}"]`;
+    const plusOne = active.getAttribute?.('data-plus-one-sim');
+    if (plusOne && /^-?\d+$/.test(plusOne)) return `[data-plus-one-sim="${plusOne}"]`;
+    return null;
+  }
+
   private showPanel(
     nextMode: Exclude<GatheringPanelMode, 'closed'>,
     draw: () => void,
     focusClose: boolean,
   ): void {
+    const restoreSelector = !focusClose && nextMode === 'planner'
+      ? this.focusedPlannerSelector()
+      : null;
     this.mode = nextMode;
     this.root.dataset.mode = nextMode;
     const wasHidden = this.root.hidden;
@@ -400,6 +419,11 @@ export class GatheringPanel {
         this.root.querySelector<HTMLElement>('[data-gathering-focus]') ??
         this.root.querySelector<HTMLElement>('button');
       btn?.focus();
+    } else if (restoreSelector !== null) {
+      const control = this.root.querySelector<HTMLElement>(restoreSelector);
+      if (control && !(control as { disabled?: boolean }).disabled) {
+        control.focus();
+      }
     }
   }
 
@@ -462,6 +486,7 @@ export class GatheringPanel {
       pill.type = 'button';
       pill.className = 'hud-button gathering-pill';
       pill.textContent = hour === planner.currentHour ? 'Now' : formatHour(hour);
+      pill.setAttribute('data-hour', String(hour));
       pill.setAttribute('aria-pressed', String(planner.startHour === hour));
       pill.addEventListener('click', () => {
         if (this.target.kind === 'planner') {
@@ -495,6 +520,7 @@ export class GatheringPanel {
       checkbox.type = 'checkbox';
       checkbox.checked = checked;
       checkbox.disabled = blockedReason !== null;
+      checkbox.setAttribute('data-guest-sim', String(option.simId));
       checkbox.addEventListener('change', () => {
         if (checkbox.checked) {
           this.selectedGuests.add(option.simId);
@@ -545,6 +571,7 @@ export class GatheringPanel {
         plusBox.type = 'checkbox';
         plusBox.checked = plusChecked;
         plusBox.disabled = !checked || plusBlocked !== null;
+        plusBox.setAttribute('data-plus-one-sim', String(plusId));
         plusBox.addEventListener('change', () => {
           if (plusBox.checked) this.selectedPlusOnes.add(plusId);
           else this.selectedPlusOnes.delete(plusId);

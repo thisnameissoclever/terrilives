@@ -40,8 +40,11 @@ class FakeNode {
   readonly childrenList: FakeNode[] = [];
   readonly classList = new FakeClassList();
   private readonly listeners = new Map<string, ((event: { type: string }) => void)[]>();
+  private ownerDoc: { activeElement: FakeNode | null } | null = null;
 
-  constructor(readonly tag: string) {}
+  constructor(readonly tag: string, ownerDoc: { activeElement: FakeNode | null } | null = null) {
+    this.ownerDoc = ownerDoc;
+  }
 
   get children() {
     const list = this.childrenList;
@@ -56,6 +59,10 @@ class FakeNode {
   getAttribute(name: string): string | null {
     return this.attributes.get(name) ?? null;
   }
+  contains(node: unknown): boolean {
+    if (node === this) return true;
+    return this.childrenList.some((child) => child.contains(node));
+  }
   append(...nodes: FakeNode[]): void {
     this.childrenList.push(...nodes);
   }
@@ -68,6 +75,9 @@ class FakeNode {
   }
   remove(): void {}
   replaceChildren(...nodes: FakeNode[]): void {
+    if (this.ownerDoc?.activeElement && this.contains(this.ownerDoc.activeElement)) {
+      this.ownerDoc.activeElement = null;
+    }
     this.childrenList.splice(0, this.childrenList.length, ...nodes);
   }
   addEventListener(type: string, handler: (event: { type: string }) => void): void {
@@ -78,7 +88,9 @@ class FakeNode {
   dispatch(type: string): void {
     for (const handler of this.listeners.get(type) ?? []) handler({ type });
   }
-  focus(): void {}
+  focus(): void {
+    if (this.ownerDoc) this.ownerDoc.activeElement = this;
+  }
   getBoundingClientRect() {
     return { top: 48, bottom: 320, left: 8, right: 380, width: 372, height: 272 };
   }
@@ -86,6 +98,10 @@ class FakeNode {
     if (selector === 'button') return (this.findAll((n) => n.tag === 'button')[0] ?? null) as T | null;
     if (selector === '[data-gathering-focus]') {
       return (this.findAll((n) => n.attributes.has('data-gathering-focus'))[0] ?? null) as T | null;
+    }
+    const attr = /^\[([a-z0-9-]+)="([^"]*)"\]$/.exec(selector);
+    if (attr) {
+      return (this.findAll((n) => n.attributes.get(attr[1]) === attr[2])[0] ?? null) as T | null;
     }
     return null;
   }
@@ -102,8 +118,9 @@ class FakeNode {
 
 function fakeDocument() {
   const doc = {
+    activeElement: null as FakeNode | null,
     createElement(tag: string) {
-      return new FakeNode(tag);
+      return new FakeNode(tag, doc);
     },
     getElementById() {
       return null;
@@ -692,5 +709,60 @@ describe('GatheringPanel and PeoplePanel neighbors', () => {
     }).render(peoplePanelView(peopleSource));
     expect(neighbors.textJoined()).toContain('At home · 14 Cedar Lane');
     expect(neighbors.textJoined()).not.toContain('14 Cedar Lane · At 14 Cedar Lane');
+  });
+
+  it('preserves keyboard focus across planner guest, plus-one, and start-hour toggles', () => {
+    const doc = fakeDocument() as unknown as {
+      activeElement: FakeNode | null;
+      createElement(tag: string): FakeNode;
+      getElementById(id: string): null;
+      defaultView: null;
+    };
+    const root = doc.createElement('section');
+    const source: GatheringPanelSource = {
+      clockTick: () => 400,
+      dayTicks: () => 360,
+      count: 1,
+      ids: () => new Uint32Array([2]),
+      simIds: () => new Uint32Array([2]),
+      gatheringPlanner: (_host, startHour) => samplePlanner({ startHour }),
+      activeGathering: () => null,
+      scheduleGathering: () => true,
+      introduceGatheringGuest: () => true,
+      callGatheringDinner: () => true,
+      endGathering: () => true,
+      takeGatheringFeedback: () => null,
+    };
+    const panel = new GatheringPanel(doc as unknown as Document, root as unknown as HTMLElement, source);
+    panel.openPlanner(2, 18);
+
+    const initialGuest = root.querySelector<FakeNode>('[data-guest-sim="10001"]')!;
+    expect(initialGuest.checked).toBe(true);
+    initialGuest.focus();
+    initialGuest.checked = false;
+    initialGuest.dispatch('change');
+    expect(doc.activeElement?.getAttribute('data-guest-sim')).toBe('10001');
+    expect(doc.activeElement?.checked).toBe(false);
+
+    const uncheckedGuest = doc.activeElement!;
+    uncheckedGuest.checked = true;
+    uncheckedGuest.dispatch('change');
+    expect(doc.activeElement?.getAttribute('data-guest-sim')).toBe('10001');
+    expect(doc.activeElement?.checked).toBe(true);
+
+    const plusOne = root.querySelector<FakeNode>('[data-plus-one-sim="10002"]')!;
+    expect(plusOne.disabled).toBe(false);
+    plusOne.focus();
+    plusOne.checked = true;
+    plusOne.dispatch('change');
+    expect(doc.activeElement?.getAttribute('data-plus-one-sim')).toBe('10002');
+    expect(doc.activeElement?.checked).toBe(true);
+
+    const hourPill = root.querySelector<FakeNode>('[data-hour="19"]')!;
+    expect(hourPill.getAttribute('aria-pressed')).toBe('false');
+    hourPill.focus();
+    hourPill.dispatch('click');
+    expect(doc.activeElement?.getAttribute('data-hour')).toBe('19');
+    expect(doc.activeElement?.getAttribute('aria-pressed')).toBe('true');
   });
 });

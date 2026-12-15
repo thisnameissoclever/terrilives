@@ -114,7 +114,11 @@ pub(crate) fn appreciate(world: &mut World, person: u32, units: u32) {
         return;
     };
     let mut observers: Vec<_> = world
-        .query_filtered::<(Entity, &SimId), (With<terri_core::Agent>, With<terri_core::Needs>)>()
+        .query_filtered::<(Entity, &SimId), (
+            With<terri_core::Agent>,
+            With<terri_core::Needs>,
+            Without<terri_core::Visitor>,
+        )>()
         .iter(world)
         .filter(|(_, id)| **id != actor)
         .map(|(e, id)| (*id, e))
@@ -521,7 +525,11 @@ fn completed_verified_in(
     }
     world.insert_resource(conflicts);
     let people: BTreeMap<_, _> = world
-        .query_filtered::<(Entity, &SimId), (With<terri_core::Agent>, With<terri_core::Needs>)>()
+        .query_filtered::<(Entity, &SimId), (
+            With<terri_core::Agent>,
+            With<terri_core::Needs>,
+            Without<terri_core::Visitor>,
+        )>()
         .iter(world)
         .map(|(e, id)| (id.0, e))
         .collect();
@@ -713,7 +721,11 @@ pub(crate) fn dishes_finished(world: &mut World, units: u32, scopes: &[ChoreObli
         })
         .collect();
     let people: BTreeMap<_, _> = world
-        .query_filtered::<(Entity, &SimId), (With<terri_core::Agent>, With<terri_core::Needs>)>()
+        .query_filtered::<(Entity, &SimId), (
+            With<terri_core::Agent>,
+            With<terri_core::Needs>,
+            Without<terri_core::Visitor>,
+        )>()
         .iter(world)
         .map(|(e, id)| (id.0, e))
         .collect();
@@ -745,10 +757,11 @@ pub(crate) fn reconcile(world: &mut World) {
     let Some(chores) = world.get_resource::<SavedChores>() else {
         return;
     };
-    let Some(mut people_query) = world
-        .try_query_filtered::<(Entity, &SimId), (With<terri_core::Agent>, With<terri_core::Needs>)>(
-        )
-    else {
+    let Some(mut people_query) = world.try_query_filtered::<(Entity, &SimId), (
+        With<terri_core::Agent>,
+        With<terri_core::Needs>,
+        Without<terri_core::Visitor>,
+    )>() else {
         return;
     };
     let people: BTreeMap<_, _> = people_query.iter(world).map(|(e, id)| (id.0, e)).collect();

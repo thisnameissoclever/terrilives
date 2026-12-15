@@ -99,6 +99,7 @@ pub(crate) fn validate_live(world: &World) -> Result<(), SaveError> {
             if world.get::<Career>(entity).is_some()
                 || world.get::<AtWork>(entity).is_some()
                 || world.get::<Commuting>(entity).is_some()
+                || world.get::<terri_core::Selected>(entity).is_some()
                 || beds.is_some_and(|b| b.assigned_to(*sim).is_some())
             {
                 return Err(SaveError::InvalidValue);

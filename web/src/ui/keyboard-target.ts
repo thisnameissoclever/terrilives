@@ -22,6 +22,7 @@ export interface KeyboardTargetSource extends SurfaceMenuSource {
   interactionLabels(entityIndex: number): readonly string[];
   socialLabels(): readonly string[];
   selectedIndex(): number | null;
+  isVisitor?(entityIndex: number): boolean;
   choreOptions?(entity:number):Uint32Array;
   dishPiles?(): Uint32Array;
 }
@@ -125,6 +126,18 @@ export class KeyboardTargetController {
     }
     if (target.kind === 'person') {
       const selected = this.source.selectedIndex();
+      if (this.source.isVisitor?.(target.entity) === true) {
+        return {
+          kind: 'menu',
+          menu: socialMenuEntries(
+            this.source.entityName(target.entity),
+            selected === null ? [] : this.source.socialLabels(),
+            target.entity,
+            Boolean(this.source.entityCardGame?.(target.entity)),
+            true,
+          ),
+        };
+      }
       if (selected === null || selected === target.entity) {
         return { kind: 'select', entity: target.entity, label: target.label };
       }

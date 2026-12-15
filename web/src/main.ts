@@ -604,6 +604,17 @@ async function main(): Promise<void> {
   // the performance budget compares against.
   const activityLogStore = new ActivityLogStore();
   const activityLogNames = new ActivityLogNames();
+  let neighborNamesLearned = false;
+  function learnActivityLogNames(): void {
+    activityLogNames.learn();
+    if (!neighborNamesLearned) {
+      const overview = sim.neighborhoodOverview(null);
+      if (overview !== null) {
+        neighborNamesLearned = true;
+        activityLogNames.rememberExtra(overview.neighbors);
+      }
+    }
+  }
   if (new URLSearchParams(location.search).get('activitylog') === '0') sim.setActivityLogEnabled(false);
   let lotWidth = handle.lot_width();
   let lotHeight = handle.lot_height();
@@ -1586,6 +1597,7 @@ async function main(): Promise<void> {
       bookResults.resetAfterLoad();
       activityLogStore.resetAfterLoad();
       activityLogPanel.resetAfterLoad();
+      neighborNamesLearned = false;
       orderDiagnostics.resetAfterLoad(sim.orderEventsSince('0').nextCursor);
       sceneFeedback.clear('command');
       bookCommerce.resetAfterLoad();
@@ -2525,7 +2537,7 @@ async function main(): Promise<void> {
     floorTool.afterCommands(); buyTool.afterCommands(); landTool.afterCommands();
     if (adoptLotShape()) refreshLotPresentation();
     housemateView?.afterCommands(); bedAssignmentPanel.afterCommands(); careerPanel.afterCommands(); bookResults.drain();
-    if (activityLogStore.drain(sim) > 0) activityLogNames.learn();
+    if (activityLogStore.drain(sim) > 0) learnActivityLogNames();
     if (builder.afterCommands()) refreshBuildArchitecture();
     return buildCommandsIdle(buildDraft);
   }
@@ -2817,6 +2829,10 @@ async function main(): Promise<void> {
       event.preventDefault();
       const target = keyboardTargets.current();
       if (target?.kind === 'person') {
+        if (sim.isVisitor(target.entity)) {
+          gatheringPanel.openActive();
+          return;
+        }
         const accepted = sim.select(target.entity);
         reportKeyboardSelection(
           keyboardStatus,
@@ -3078,7 +3094,7 @@ async function main(): Promise<void> {
     // [AL-bridge]: once a frame, open or closed, so history exists when the
     // player opens the panel.
     const activityLogStartedMs = activityLogSamplerTimer === null ? 0 : performance.now();
-    if (activityLogStore.drain(sim) > 0) activityLogNames.learn();
+    if (activityLogStore.drain(sim) > 0) learnActivityLogNames();
     const activityLogDrainMs = activityLogSamplerTimer === null ? 0 : performance.now() - activityLogStartedMs;
     if (roomsTool.active) selectionControls?.render();
     const roomMarker = document.querySelector<HTMLElement>('#room-map-marker')!;

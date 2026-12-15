@@ -1137,3 +1137,433 @@ fn admin_reads_ignore_on_lot_visitors() {
     assert!(!crate::admin::reads::person(sim.world(), resident_sim).is_empty());
     assert!(crate::admin::reads::person(sim.world(), visitor_sim.0).is_empty());
 }
+
+#[test]
+fn off_lot_decayed_resident_feeling_stays_zero_across_save_load_and_repromote() {
+    let mut sim = Sim::new_from_shipped_lot();
+    crate::neighborhood::ensure_initialized(sim.world_mut());
+    let res = resident_entities(&sim);
+    let (casey_sim, casey_entity) = res[2];
+    let neighbor_sim = SimId(NEIGHBOR_SIM_ID_BASE);
+
+    assert!(
+        crate::neighborhood::feeling_between(sim.world(), casey_sim, neighbor_sim) > 0.2,
+        "Casey starts warm toward Mara before first visit"
+    );
+
+    crate::neighborhood::promote_to_active_lot(sim.world_mut(), neighbor_sim).expect("promoted");
+    // Depart while Casey's relationship is still positive.
+    crate::neighborhood::demote_to_story_tier(sim.world_mut(), neighbor_sim);
+    assert!(crate::neighborhood::present_sim_entity(sim.world(), neighbor_sim).is_none());
+    assert!(
+        crate::neighborhood::feeling_between(sim.world(), casey_sim, neighbor_sim) > 0.2,
+        "Positive feeling persists right after demotion"
+    );
+
+    // Simulate off-lot relationship decay reaching zero and pruning the entry.
+    sim.world_mut()
+        .entity_mut(casey_entity)
+        .get_mut::<terri_core::Relationships>()
+        .expect("Casey has Relationships after transfer")
+        .decay_except(1.0, &[]);
+
+    assert_eq!(
+        crate::neighborhood::feeling_between(sim.world(), casey_sim, neighbor_sim),
+        0.0,
+        "Decayed off-lot entry must read as 0.0 instead of reverting to initial seed"
+    );
+
+    let snap = sim.try_save_snapshot_v40().expect("saves V40");
+    let mut reloaded = Sim::new_from_shipped_lot();
+    reloaded.load_snapshot_v40(snap).expect("loads V40");
+    assert_eq!(
+        crate::neighborhood::feeling_between(reloaded.world(), casey_sim, neighbor_sim),
+        0.0,
+        "Zeroed feeling must remain 0.0 after save/load"
+    );
+
+    let reloaded_casey = living_resident(reloaded.world(), casey_sim.0).expect("Casey alive");
+    crate::neighborhood::promote_to_active_lot(reloaded.world_mut(), neighbor_sim)
+        .expect("repromoted");
+    let live = reloaded
+        .world()
+        .get::<terri_core::Relationships>(reloaded_casey)
+        .map_or(0.0, |r| r.feeling(neighbor_sim));
+    assert_eq!(
+        live, 0.0,
+        "Re-promotion must not restore stale seed after off-lot decay"
+    );
+}
+
+#[test]
+fn introductions_skip_away_housemates_and_ignore_duplicate_commands() {
+    let mut sim = Sim::new_from_shipped_lot();
+    let day_ticks = u64::from(
+        sim.world()
+            .resource::<crate::Content>()
+            .0
+            .tuning
+            .day_ticks
+            .max(24),
+    );
+    sim.world_mut().resource_mut::<SimClock>().tick = (day_ticks * 18) / 24;
+    crate::neighborhood::ensure_initialized(sim.world_mut());
+
+    let res = resident_entities(&sim);
+    let (casey_sim, casey_entity) = res[2];
+    let (bill_sim, bill_entity) = res[1];
+
+    // Second neighbor (NEIGHBOR_SIM_ID_BASE + 1) starts unmet with Bill under the seeded cast.
+    let guest_sim = SimId(NEIGHBOR_SIM_ID_BASE + 1);
+    {
+        let mut hood = sim.world_mut().resource_mut::<Neighborhood>();
+        let guest = hood
+            .state
+            .neighbors
+            .iter_mut()
+            .find(|n| n.sim == guest_sim)
+            .expect("second neighbor");
+        guest.career = None;
+        guest.needs[terri_core::NeedId::Energy.index()] = 100.0;
+    }
+    assert!(
+        !crate::neighborhood::have_met(sim.world(), bill_sim, guest_sim),
+        "Bill should start unmet with second neighbor"
+    );
+
+    // Mark Bill AtWork before scheduling and ticking until the guest arrives.
+    sim.world_mut()
+        .entity_mut(bill_entity)
+        .insert(terri_core::AtWork {
+            remaining_ticks: 60,
+        });
+
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::ScheduleGathering {
+            host: casey_entity.index_u32(),
+            start_hour: 18,
+            guest_sim_ids: vec![guest_sim.0],
+            include_plus_ones: vec![],
+        });
+    sim.flush_commands();
+    for _ in 0..20 {
+        sim.tick();
+    }
+
+    let view = sim.active_gathering().expect("active gathering");
+    let guest_row = view
+        .guests
+        .iter()
+        .find(|g| g.sim_id == guest_sim.0)
+        .expect("guest row");
+    assert_eq!(guest_row.status, GatheringGuestStatus::OnLot);
+    assert!(
+        guest_row
+            .unmet_residents
+            .iter()
+            .all(|(id, _)| *id != bill_sim.0),
+        "AtWork resident must not be offered in unmet_residents"
+    );
+    assert!(
+        !crate::gatherings::introduce_from_command(
+            sim.world_mut(),
+            casey_entity.index_u32(),
+            guest_sim.0,
+            bill_sim.0,
+        ),
+        "Introducing guest to AtWork resident must be rejected"
+    );
+    assert!(
+        !crate::gatherings::introduce_from_command(
+            sim.world_mut(),
+            bill_entity.index_u32(),
+            guest_sim.0,
+            casey_sim.0,
+        ),
+        "AtWork actor must not execute introductions"
+    );
+
+    // Switch Bill to Commuting::Outbound and verify the same rejection.
+    sim.world_mut()
+        .entity_mut(bill_entity)
+        .remove::<terri_core::AtWork>()
+        .insert(terri_core::Commuting::Outbound);
+    let view_commuting = sim.active_gathering().expect("active gathering");
+    let guest_row_commuting = view_commuting
+        .guests
+        .iter()
+        .find(|g| g.sim_id == guest_sim.0)
+        .expect("guest row");
+    assert!(
+        guest_row_commuting
+            .unmet_residents
+            .iter()
+            .all(|(id, _)| *id != bill_sim.0),
+        "Commuting resident must not be offered in unmet_residents"
+    );
+    assert!(
+        !crate::gatherings::introduce_from_command(
+            sim.world_mut(),
+            casey_entity.index_u32(),
+            guest_sim.0,
+            bill_sim.0,
+        ),
+        "Introducing guest to Commuting resident must be rejected"
+    );
+
+    // Once Bill returns on-lot, introduction succeeds once and duplicate calls are idempotent.
+    sim.world_mut()
+        .entity_mut(bill_entity)
+        .remove::<terri_core::Commuting>();
+    let before_feeling = crate::neighborhood::feeling_between(sim.world(), bill_sim, guest_sim);
+    let before_notes = sim
+        .active_gathering()
+        .expect("active gathering")
+        .activity_notes
+        .len();
+    assert!(crate::gatherings::introduce_from_command(
+        sim.world_mut(),
+        casey_entity.index_u32(),
+        guest_sim.0,
+        bill_sim.0,
+    ));
+    let after_first = crate::neighborhood::feeling_between(sim.world(), bill_sim, guest_sim);
+    assert!(
+        (after_first - before_feeling - 0.12).abs() < 0.02,
+        "First introduction adds ~0.12 opinion lift"
+    );
+    assert!(!crate::gatherings::introduce_from_command(
+        sim.world_mut(),
+        casey_entity.index_u32(),
+        guest_sim.0,
+        bill_sim.0,
+    ));
+    let after_second = crate::neighborhood::feeling_between(sim.world(), bill_sim, guest_sim);
+    assert_eq!(
+        after_second, after_first,
+        "Duplicate introduction must not reapply opinion lift"
+    );
+    assert_eq!(
+        sim.active_gathering()
+            .expect("active gathering")
+            .activity_notes
+            .len(),
+        before_notes + 1,
+        "Duplicate introduction must not append a duplicate activity note"
+    );
+}
+
+#[test]
+fn departing_visitor_clears_active_interaction_and_shows_walking() {
+    let mut sim = Sim::new_from_shipped_lot();
+    let day_ticks = u64::from(
+        sim.world()
+            .resource::<crate::Content>()
+            .0
+            .tuning
+            .day_ticks
+            .max(24),
+    );
+    sim.world_mut().resource_mut::<SimClock>().tick = (day_ticks * 18) / 24;
+    crate::neighborhood::ensure_initialized(sim.world_mut());
+    {
+        let mut hood = sim.world_mut().resource_mut::<Neighborhood>();
+        hood.state.neighbors[0].career = None;
+    }
+
+    let host_entity = resident_entities(&sim)[2].1.index_u32();
+    let visitor_sim = SimId(NEIGHBOR_SIM_ID_BASE);
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::ScheduleGathering {
+            host: host_entity,
+            start_hour: 18,
+            guest_sim_ids: vec![visitor_sim.0],
+            include_plus_ones: vec![],
+        });
+    sim.flush_commands();
+    for _ in 0..24 {
+        sim.tick();
+    }
+
+    let visitor_entity =
+        crate::neighborhood::present_sim_entity(sim.world(), visitor_sim).expect("on lot");
+    if let Some((door_x, door_y)) = crate::lot_frame::front_door(sim.world()) {
+        if let Some(mut pos) = sim
+            .world_mut()
+            .get_mut::<terri_core::Position>(visitor_entity)
+        {
+            if pos.x.round() as u32 == door_x && pos.y.round() as u32 == door_y {
+                pos.x = (door_x + 2) as f32;
+                pos.y = (door_y + 2) as f32;
+            }
+        }
+    }
+    sim.world_mut().entity_mut(visitor_entity).insert((
+        terri_core::Eating {
+            object: terri_data::ObjectDefId(0),
+            interaction: 0,
+            remaining_ticks: 25,
+        },
+        terri_core::StepWork {
+            remaining_ticks: 10,
+        },
+        terri_core::StepWorkTotal { ticks: 20 },
+        terri_core::ChainState::begin(0),
+        terri_core::Restless,
+    ));
+
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::EndGathering { cancel: false });
+    sim.flush_commands();
+
+    assert!(sim
+        .world()
+        .get::<terri_core::Eating>(visitor_entity)
+        .is_none());
+    assert!(sim
+        .world()
+        .get::<terri_core::StepWork>(visitor_entity)
+        .is_none());
+    assert!(sim
+        .world()
+        .get::<terri_core::StepWorkTotal>(visitor_entity)
+        .is_none());
+    assert!(sim
+        .world()
+        .get::<terri_core::ChainState>(visitor_entity)
+        .is_none());
+    assert!(sim
+        .world()
+        .get::<terri_core::Restless>(visitor_entity)
+        .is_none());
+    assert!(sim
+        .world()
+        .get::<terri_core::Path>(visitor_entity)
+        .is_some());
+
+    sim.sync_render_buffer_after_commands();
+    let rb = sim.render_buffer();
+    let row = rb
+        .ids
+        .iter()
+        .position(|&id| id == visitor_entity.index_u32())
+        .expect("visitor rendered");
+    assert_eq!(
+        rb.activities[row],
+        crate::render_buffer::activity::WALKING,
+        "Departing visitor must render as Walking instead of USING_OBJECT or SLEEPING"
+    );
+}
+
+#[test]
+fn tampered_v40_visitor_and_neighbor_invariants_rejected() {
+    let mut sim = Sim::new_from_shipped_lot();
+    let day_ticks = u64::from(
+        sim.world()
+            .resource::<crate::Content>()
+            .0
+            .tuning
+            .day_ticks
+            .max(24),
+    );
+    sim.world_mut().resource_mut::<SimClock>().tick = (day_ticks * 18) / 24;
+    crate::neighborhood::ensure_initialized(sim.world_mut());
+    {
+        let mut hood = sim.world_mut().resource_mut::<Neighborhood>();
+        hood.state.neighbors[0].career = None;
+    }
+    let host_entity = resident_entities(&sim)[2].1.index_u32();
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::ScheduleGathering {
+            host: host_entity,
+            start_hour: 18,
+            guest_sim_ids: vec![NEIGHBOR_SIM_ID_BASE],
+            include_plus_ones: vec![],
+        });
+    sim.flush_commands();
+    for _ in 0..8 {
+        sim.tick();
+    }
+    let valid = sim.try_save_snapshot_v40().expect("saves valid V40");
+    assert!(!valid.visitors.is_empty());
+
+    // (a) Selected flag on a Visitor entity must be rejected with InvalidValue.
+    let mut bad_selected = valid.clone();
+    let visitor_raw = bad_selected.visitors[0];
+    for e in &mut bad_selected
+        .editable
+        .room_world_v16_mut()
+        .legacy
+        .legacy
+        .legacy
+        .legacy
+        .legacy
+        .legacy
+        .legacy
+        .legacy
+        .world
+        .entities
+    {
+        e.selected = e.index == visitor_raw;
+    }
+    assert_eq!(
+        sim.load_snapshot_v40(bad_selected),
+        Err(crate::SaveError::InvalidValue)
+    );
+
+    // (b) Visitor entity omitted from gatherings.on_lot_visitors must be rejected with InvalidValue.
+    let mut bad_orphan = valid.clone();
+    bad_orphan
+        .gatherings
+        .as_mut()
+        .expect("saved gatherings")
+        .on_lot_visitors
+        .clear();
+    assert_eq!(
+        sim.load_snapshot_v40(bad_orphan),
+        Err(crate::SaveError::InvalidValue)
+    );
+
+    // (c) Unsorted neighbor met_sims must be rejected with InvalidValue.
+    let mut bad_unsorted = valid;
+    bad_unsorted
+        .neighborhood
+        .as_mut()
+        .expect("saved neighborhood")
+        .neighbors[0]
+        .met_sims = vec![2, 1];
+    assert_eq!(
+        sim.load_snapshot_v40(bad_unsorted),
+        Err(crate::SaveError::InvalidValue)
+    );
+}
+
+#[test]
+fn chore_repair_ignores_on_lot_visitors() {
+    let mut sim = Sim::new_from_shipped_lot();
+    crate::neighborhood::ensure_initialized(sim.world_mut());
+    let casey_entity = resident_entities(&sim)[2].1;
+    let visitor_sim = SimId(NEIGHBOR_SIM_ID_BASE);
+    let visitor_entity =
+        crate::neighborhood::promote_to_active_lot(sim.world_mut(), visitor_sim).expect("promoted");
+
+    let feeling_before = sim
+        .world()
+        .get::<terri_core::Relationships>(visitor_entity)
+        .map_or(0.0, |r| r.feeling(resident_entities(&sim)[2].0));
+
+    crate::chore_repair::appreciate(sim.world_mut(), casey_entity.index_u32(), 1);
+
+    let feeling_after = sim
+        .world()
+        .get::<terri_core::Relationships>(visitor_entity)
+        .map_or(0.0, |r| r.feeling(resident_entities(&sim)[2].0));
+    assert_eq!(
+        feeling_after, feeling_before,
+        "On-lot visitor must not gain ChoreFulfilled appreciation when a housemate finishes a chore"
+    );
+}

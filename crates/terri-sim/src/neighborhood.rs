@@ -451,7 +451,8 @@ pub(crate) fn promote_to_active_lot(world: &mut World, sim_id: SimId) -> Option<
     }
     let entity = spawned.id();
 
-    // Seed resident -> visitor relationships on first promotion if not yet recorded.
+    // Transfer initial resident -> visitor relationship seeds onto live ECS
+    // `Relationships` on first promotion so off-lot decay or zeroing remains authoritative.
     let res_rels = world
         .resource::<Neighborhood>()
         .state
@@ -462,11 +463,13 @@ pub(crate) fn promote_to_active_lot(world: &mut World, sim_id: SimId) -> Option<
         .iter(world)
         .map(|(e, id)| (e, *id))
         .collect();
+    let mut transferred_residents = Vec::new();
     for (res_entity, res_id) in residents {
         if let Some((_, _, initial_feeling)) = res_rels
             .iter()
             .find(|(r, n, _)| *r == res_id.0 && *n == sim_id.0)
         {
+            transferred_residents.push(res_id.0);
             if *initial_feeling != 0.0 {
                 if world.get::<Relationships>(res_entity).is_none() {
                     world
@@ -484,6 +487,11 @@ pub(crate) fn promote_to_active_lot(world: &mut World, sim_id: SimId) -> Option<
 
     let active_lot = world.resource::<Neighborhood>().state.active_lot_id;
     let mut hood = world.resource_mut::<Neighborhood>();
+    if !transferred_residents.is_empty() {
+        hood.state
+            .resident_relationships
+            .retain(|(r, n, _)| *n != sim_id.0 || !transferred_residents.contains(r));
+    }
     if let Some(entry) = hood.state.neighbors.iter_mut().find(|n| n.sim == sim_id) {
         entry.location = PersonLocation::VisitingLot { lot: active_lot };
         entry.last_story_summary = "Visiting the household.".into();
@@ -595,10 +603,10 @@ pub(crate) fn demote_to_story_tier(world: &mut World, sim_id: SimId) {
     let updated_honesty = world.get::<Honesty>(entity).map(|h| h.value());
     let updated_shyness = world.get::<Shyness>(entity).map(|s| s.value());
 
-    let res_feelings: Vec<(u32, f32)> = world
-        .query_filtered::<(&SimId, Option<&Relationships>), (With<Agent>, Without<Visitor>)>()
+    let res_ids: Vec<u32> = world
+        .query_filtered::<&SimId, (With<Agent>, Without<Visitor>)>()
         .iter(world)
-        .map(|(id, rel)| (id.0, rel.map_or(0.0, |r| r.feeling(sim_id))))
+        .map(|id| id.0)
         .collect();
 
     // Leave any active card-game session cleanly WITHOUT stripping SavedCheatDistrust.
@@ -669,27 +677,12 @@ pub(crate) fn demote_to_story_tier(world: &mut World, sim_id: SimId) {
 
     let minute = minute_of_day(world, world.resource::<SimClock>().tick);
     if let Some(mut hood) = world.get_resource_mut::<Neighborhood>() {
-        for (res_id, feeling) in res_feelings {
-            match hood
-                .state
+        // Live ECS `Relationships` on residents already hold any post-seed feeling
+        // (including decayed or zeroed values); drop any unmigrated seeds for this visitor.
+        if !res_ids.is_empty() {
+            hood.state
                 .resident_relationships
-                .binary_search_by_key(&(res_id, sim_id.0), |(r, n, _)| (*r, *n))
-            {
-                Ok(pos) => {
-                    if feeling == 0.0 {
-                        hood.state.resident_relationships.remove(pos);
-                    } else {
-                        hood.state.resident_relationships[pos].2 = feeling;
-                    }
-                }
-                Err(pos) => {
-                    if feeling != 0.0 {
-                        hood.state
-                            .resident_relationships
-                            .insert(pos, (res_id, sim_id.0, feeling));
-                    }
-                }
-            }
+                .retain(|(r, n, _)| !(*n == sim_id.0 && res_ids.contains(r)));
         }
         let lot_names: Vec<_> = hood
             .state
@@ -987,6 +980,8 @@ pub(crate) fn validate_and_restore(
             || !n.satisfaction.is_finite()
             || n.needs.iter().any(|lvl| !lvl.is_finite())
             || n.relationships.iter().any(|(_, v)| !v.is_finite())
+            || n.met_sims.windows(2).any(|p| p[0] >= p[1])
+            || n.relationships.windows(2).any(|p| p[0].0 >= p[1].0)
             || n.appearance.validate().is_err()
         {
             return Err(crate::SaveError::InvalidValue);

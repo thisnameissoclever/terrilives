@@ -361,7 +361,11 @@ pub(crate) fn active_view(world: &World) -> Option<ActiveGatheringView> {
             let unmet_residents = if g.status == GatheringGuestStatus::OnLot {
                 residents
                     .iter()
-                    .filter(|(_, res_id, _)| !neighborhood::have_met(world, *res_id, g.sim))
+                    .filter(|(res_entity, res_id, _)| {
+                        world.get::<AtWork>(*res_entity).is_none()
+                            && world.get::<Commuting>(*res_entity).is_none()
+                            && !neighborhood::have_met(world, *res_id, g.sim)
+                    })
                     .map(|(_, res_id, res_name)| (res_id.0, res_name.clone()))
                     .collect()
             } else {
@@ -749,10 +753,18 @@ pub(crate) fn introduce_from_command(
     guest_sim_id: u32,
     target_sim_id: u32,
 ) -> bool {
-    let Some((_, actor_sim, actor_name)) = living_resident_by_index(world, actor) else {
+    let Some((actor_entity, actor_sim, actor_name)) = living_resident_by_index(world, actor) else {
         set_feedback(world, "Only a household resident can make introductions.");
         return false;
     };
+    if world.get::<AtWork>(actor_entity).is_some() || world.get::<Commuting>(actor_entity).is_some()
+    {
+        set_feedback(
+            world,
+            "That resident must be on the lot to make introductions.",
+        );
+        return false;
+    }
     let guest_sim = SimId(guest_sim_id);
     let target_sim = SimId(target_sim_id);
     if guest_sim == target_sim {
@@ -769,6 +781,13 @@ pub(crate) fn introduce_from_command(
         set_feedback(world, "That person is not currently on the lot.");
         return false;
     };
+    if world.get::<AtWork>(target_entity).is_some()
+        || world.get::<Commuting>(target_entity).is_some()
+        || world.get::<Visitor>(target_entity).is_some()
+    {
+        set_feedback(world, "That person is not currently on the lot.");
+        return false;
+    }
     let active_valid = world
         .get_resource::<Gatherings>()
         .and_then(|g| g.state.active.as_ref())
@@ -780,6 +799,9 @@ pub(crate) fn introduce_from_command(
         });
     if !active_valid {
         set_feedback(world, "No visiting guest matches that introduction.");
+        return false;
+    }
+    if neighborhood::have_met(world, guest_sim, target_sim) {
         return false;
     }
 
@@ -975,9 +997,20 @@ pub(crate) fn end_from_command(world: &mut World, cancel: bool) -> bool {
             "Wrapping up the get-together."
         },
     );
+    let mut newly_leaving = Vec::new();
     for v in &mut gatherings.state.on_lot_visitors {
-        v.leaving = true;
+        if !v.leaving {
+            v.leaving = true;
+            newly_leaving.push(v.sim);
+        }
         v.depart_after_tick = v.depart_after_tick.min(now);
+    }
+    let _ = gatherings;
+
+    for sim_id in newly_leaving {
+        if let Some(entity) = neighborhood::present_sim_entity(world, sim_id) {
+            send_visitor_to_exit(world, entity);
+        }
     }
 
     if !has_visitors {
@@ -1029,7 +1062,20 @@ fn exit_tile(world: &World) -> Option<(i32, i32)> {
 
 fn send_visitor_to_exit(world: &mut World, entity: Entity) {
     crate::card_games::leave_session(world, entity);
+    if let Some(target) = world.get::<Target>(entity).copied() {
+        crate::reservations::release_now(world, entity, target);
+    }
     neighborhood::clear_social_and_target_links(world, entity);
+    crate::mortality::clear_action(world, entity);
+    if let Ok(mut em) = world.get_entity_mut(entity) {
+        em.remove::<(
+            terri_core::ChainState,
+            terri_core::StepWorkTotal,
+            crate::bath::BathEpisode,
+            terri_core::Restless,
+            terri_core::Blocked,
+        )>();
+    }
     let Some(exit) = exit_tile(world) else {
         return;
     };
@@ -1532,16 +1578,32 @@ pub(crate) fn restore(
     world: &mut World,
     saved: Option<SavedGatherings>,
 ) -> Result<(), crate::SaveError> {
+    let visitor_sims: Vec<SimId> = world
+        .try_query_filtered::<&SimId, (With<Agent>, With<Visitor>)>()
+        .map_or_else(Vec::new, |mut q| q.iter(world).copied().collect());
     let Some(state) = saved else {
+        if !visitor_sims.is_empty() {
+            return Err(crate::SaveError::InvalidValue);
+        }
         world.insert_resource(Gatherings::default());
         return Ok(());
     };
+    let mut tracked_visitors = BTreeSet::new();
     for v in &state.on_lot_visitors {
+        if !tracked_visitors.insert(v.sim) {
+            return Err(crate::SaveError::InvalidValue);
+        }
         if neighborhood::present_sim_entity(world, v.sim)
             .is_none_or(|e| world.get::<Visitor>(e).is_none())
         {
             return Err(crate::SaveError::InvalidEntityReference);
         }
+    }
+    if visitor_sims
+        .iter()
+        .any(|sim| !tracked_visitors.contains(sim))
+    {
+        return Err(crate::SaveError::InvalidValue);
     }
     world.insert_resource(Gatherings {
         state,
