@@ -1529,7 +1529,7 @@ fn tampered_v40_visitor_and_neighbor_invariants_rejected() {
     );
 
     // (c) Unsorted neighbor met_sims must be rejected with InvalidValue.
-    let mut bad_unsorted = valid;
+    let mut bad_unsorted = valid.clone();
     bad_unsorted
         .neighborhood
         .as_mut()
@@ -1540,13 +1540,41 @@ fn tampered_v40_visitor_and_neighbor_invariants_rejected() {
         sim.load_snapshot_v40(bad_unsorted),
         Err(crate::SaveError::InvalidValue)
     );
+
+    // (d) Non-empty on_lot_visitors when gatherings.active is None must be rejected.
+    let mut bad_no_active = valid.clone();
+    bad_no_active
+        .gatherings
+        .as_mut()
+        .expect("saved gatherings")
+        .active = None;
+    assert_eq!(
+        sim.load_snapshot_v40(bad_no_active),
+        Err(crate::SaveError::InvalidValue)
+    );
+
+    // (e) Non-empty on_lot_visitors when active gathering is Ended must be rejected.
+    let mut bad_ended = valid;
+    bad_ended
+        .gatherings
+        .as_mut()
+        .expect("saved gatherings")
+        .active
+        .as_mut()
+        .expect("active gathering")
+        .phase = GatheringPhase::Ended;
+    assert_eq!(
+        sim.load_snapshot_v40(bad_ended),
+        Err(crate::SaveError::InvalidValue)
+    );
 }
 
 #[test]
 fn chore_repair_ignores_on_lot_visitors() {
     let mut sim = Sim::new_from_shipped_lot();
     crate::neighborhood::ensure_initialized(sim.world_mut());
-    let casey_entity = resident_entities(&sim)[2].1;
+    crate::chores::ensure(sim.world_mut());
+    let (casey_sim, casey_entity) = resident_entities(&sim)[2];
     let visitor_sim = SimId(NEIGHBOR_SIM_ID_BASE);
     let visitor_entity =
         crate::neighborhood::promote_to_active_lot(sim.world_mut(), visitor_sim).expect("promoted");
@@ -1554,14 +1582,34 @@ fn chore_repair_ignores_on_lot_visitors() {
     let feeling_before = sim
         .world()
         .get::<terri_core::Relationships>(visitor_entity)
-        .map_or(0.0, |r| r.feeling(resident_entities(&sim)[2].0));
+        .map_or(0.0, |r| r.feeling(casey_sim));
 
     crate::chore_repair::appreciate(sim.world_mut(), casey_entity.index_u32(), 1);
+    assert!(
+        crate::chore_repair::before_dishes_washed(sim.world_mut(), visitor_entity, 1).is_empty(),
+        "On-lot visitor must not log dish contributions for chore repair"
+    );
+    crate::chore_repair::record_annoyance(
+        sim.world_mut(),
+        visitor_sim,
+        casey_sim,
+        terri_core::chores::ChoreKey {
+            kind: terri_core::chores::ChoreKind::Dishes,
+            target: 0,
+        },
+        0.05,
+    );
+    assert!(
+        sim.world()
+            .get_resource::<crate::social_conflicts::State>()
+            .is_none_or(|s| s.for_person(visitor_sim).next().is_none()),
+        "On-lot visitor must not record chore annoyance grievances"
+    );
 
     let feeling_after = sim
         .world()
         .get::<terri_core::Relationships>(visitor_entity)
-        .map_or(0.0, |r| r.feeling(resident_entities(&sim)[2].0));
+        .map_or(0.0, |r| r.feeling(casey_sim));
     assert_eq!(
         feeling_after, feeling_before,
         "On-lot visitor must not gain ChoreFulfilled appreciation when a housemate finishes a chore"

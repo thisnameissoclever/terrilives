@@ -1588,6 +1588,11 @@ pub(crate) fn restore(
         world.insert_resource(Gatherings::default());
         return Ok(());
     };
+    if !state.on_lot_visitors.is_empty()
+        && !state.active.as_ref().is_some_and(|a| a.phase.is_live())
+    {
+        return Err(crate::SaveError::InvalidValue);
+    }
     let mut tracked_visitors = BTreeSet::new();
     for v in &state.on_lot_visitors {
         if !tracked_visitors.insert(v.sim) {

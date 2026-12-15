@@ -127,13 +127,29 @@ export class KeyboardTargetController {
     if (target.kind === 'person') {
       const selected = this.source.selectedIndex();
       if (this.source.isVisitor?.(target.entity) === true) {
+        const inCardGame = Boolean(this.source.entityCardGame?.(target.entity));
+        if (selected === null) {
+          return {
+            kind: 'menu',
+            menu: {
+              title: this.source.entityName(target.entity),
+              person: target.entity,
+              entries: [
+                ...(inCardGame
+                  ? [{ label: 'View card game', enabled: true, action: { kind: 'view-card-game' as const, entity: target.entity } }]
+                  : []),
+                { label: 'View get-together', enabled: true, action: { kind: 'view-gathering' as const } },
+              ],
+            },
+          };
+        }
         return {
           kind: 'menu',
           menu: socialMenuEntries(
             this.source.entityName(target.entity),
-            selected === null ? [] : this.source.socialLabels(),
+            this.source.socialLabels(),
             target.entity,
-            Boolean(this.source.entityCardGame?.(target.entity)),
+            inCardGame,
             true,
           ),
         };

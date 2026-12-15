@@ -169,7 +169,6 @@ describe('keyboard targets', () => {
         person: 9,
         entries: [
           { label: 'View get-together', enabled: true, action: { kind: 'view-gathering' } },
-          { label: 'Clear orders', divider: true, action: { kind: 'cancel' } },
         ],
       },
     });

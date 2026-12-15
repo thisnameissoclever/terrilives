@@ -70,7 +70,12 @@ pub(crate) fn record_annoyance_in(
     key: ChoreKey,
     loss: f32,
 ) {
-    if affected == responsible || loss <= 0. || !loss.is_finite() {
+    if affected == responsible
+        || loss <= 0.
+        || !loss.is_finite()
+        || crate::neighborhood::present_sim_entity(world, affected)
+            .is_some_and(|e| world.get::<terri_core::Visitor>(e).is_some())
+    {
         return;
     }
     let subject = state
@@ -411,7 +416,11 @@ pub(crate) fn tick_in(world: &mut World, chores: &mut SavedChores) {
     }
     let now = world.resource::<SimClock>().tick;
     let people: BTreeMap<_, _> = world
-        .query_filtered::<(Entity, &SimId), (With<terri_core::Agent>, With<terri_core::Needs>)>()
+        .query_filtered::<(Entity, &SimId), (
+            With<terri_core::Agent>,
+            With<terri_core::Needs>,
+            Without<terri_core::Visitor>,
+        )>()
         .iter(world)
         .map(|(e, id)| (id.0, e))
         .collect();
@@ -625,7 +634,10 @@ pub(crate) fn before_dishes_washed(
     person: Entity,
     units: u32,
 ) -> Vec<ChoreObligation> {
-    if units == 0 || crate::fights::published_rules(world) {
+    if units == 0
+        || world.get::<terri_core::Visitor>(person).is_some()
+        || crate::fights::published_rules(world)
+    {
         return vec![];
     }
     let Some(actor) = world.get::<SimId>(person).copied() else {
