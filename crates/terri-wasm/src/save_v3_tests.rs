@@ -756,15 +756,22 @@ fn current_rotated_geometry_and_ordered_pending_commands_survive_the_public_enve
     queue.push(SimCommand::SetSpeed(1));
     let bytes = source.save_bytes();
     let (decoded, tail) =
-        postcard::take_from_bytes::<terri_core::SaveSnapshotV39>(&bytes[SAVE_HEADER_BYTES..])
+        postcard::take_from_bytes::<terri_core::SaveSnapshotV40>(&bytes[SAVE_HEADER_BYTES..])
             .unwrap();
     assert!(tail.is_empty());
     assert_eq!(
         &bytes[8..10],
         &terri_core::SAVE_SCHEMA_VERSION.to_le_bytes()
     );
-    assert!(decoded.editable.previous.legacy.presence_fade.is_empty());
+    assert!(decoded
+        .previous
+        .editable
+        .previous
+        .legacy
+        .presence_fade
+        .is_empty());
     let decoded = decoded
+        .previous
         .previous
         .previous
         .previous

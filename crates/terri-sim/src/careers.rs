@@ -554,7 +554,9 @@ pub(crate) fn household_search(world: &World) -> bool {
     let Some(careers) = world.get_resource::<Careers>() else {
         return true;
     };
-    let Some(mut query) = world.try_query_filtered::<&SimId, With<Agent>>() else {
+    let Some(mut query) =
+        world.try_query_filtered::<&SimId, (With<Agent>, Without<terri_core::Visitor>)>()
+    else {
         return true;
     };
     let mut living = query.iter(world).peekable();
@@ -570,7 +572,7 @@ pub(crate) fn saved_search_off(world: &World) -> Vec<u32> {
             careers
                 .search_off
                 .iter()
-                .filter(|sim| crate::edit::living_entity(world, sim.0).is_some())
+                .filter(|sim| crate::edit::living_resident(world, sim.0).is_some())
                 .map(|sim| sim.0)
                 .collect()
         })
@@ -583,7 +585,7 @@ pub(crate) fn restore_search_off(world: &mut World, off: Vec<u32>) -> Result<(),
     if off.windows(2).any(|pair| pair[0] >= pair[1])
         || off
             .iter()
-            .any(|sim| crate::edit::living_entity(world, *sim).is_none())
+            .any(|sim| crate::edit::living_resident(world, *sim).is_none())
     {
         return Err(crate::SaveError::InvalidValue);
     }
@@ -888,10 +890,10 @@ fn log_change(world: &mut World, entity: Entity, title: Option<&'static str>, ch
     }
 }
 
-/// Every living person with their id, in id order.
+/// Every living household resident with their id, in id order (excludes temporary visitors).
 fn people(world: &mut World) -> Vec<(SimId, Entity)> {
     let mut people: Vec<(SimId, Entity)> = world
-        .query_filtered::<(Entity, &SimId), With<Agent>>()
+        .query_filtered::<(Entity, &SimId), (With<Agent>, Without<terri_core::Visitor>)>()
         .iter(world)
         .map(|(entity, id)| (*id, entity))
         .collect();
@@ -1971,7 +1973,7 @@ pub(crate) fn shift_changes_today(world: &World) -> Vec<SavedShiftChange> {
         .iter()
         .filter(|(_, change)| change.day == today)
         .filter_map(|(sim, change)| {
-            let entity = crate::edit::living_entity(world, sim.0)?;
+            let entity = crate::edit::living_resident(world, sim.0)?;
             let career = world.get::<Career>(entity)?.0;
             let from = pack
                 .careers
@@ -2000,7 +2002,7 @@ pub(crate) fn held_shifts(world: &World) -> Vec<SavedHeldShift> {
         .iter()
         .filter(|(_, record)| record.shift != 0)
         .filter_map(|(sim, record)| {
-            let entity = crate::edit::living_entity(world, sim.0)?;
+            let entity = crate::edit::living_resident(world, sim.0)?;
             let shift = job_of(world, pack, entity)?.shift(record.shift as usize)?;
             Some(SavedHeldShift {
                 sim: sim.0,

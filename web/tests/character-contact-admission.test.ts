@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {expect,it} from 'vitest';
 import {CharacterContactOwner,CharacterContactRoster} from '../src/render/character/contact-admission.js';
-import {loadPreparedCharacterState} from '../src/render/character/prepared-character-load.js';
+import {CharacterContactFrameSync,loadPreparedCharacterState} from '../src/render/character/prepared-character-load.js';
 import {defaultAppearance} from '../src/character/schema.js';
 import {CharacterDraft} from '../src/character/draft.js';
 import {AdmissionTestService} from './fixtures/contact-admission-service.js';
@@ -139,4 +139,69 @@ it('guards only the stress facade and rejects raw mutation before touching nativ
   const facade=guardedCharacterStressSource(source);
   for(const method of ['loadBytes','createCharacter','editCharacter'] as const)expect(()=>facade[method]()).toThrow('Use await __terriStress.characters.');
   expect(mutations).toBe(0);expect(facade.read()).toBe(7);expect(source.loadBytes()).toBe(true);expect(mutations).toBe(1);
+});
+
+it('admits arriving visitors asynchronously, suppresses canceled rejections, and clears visitors on load commit',async()=>{
+  const service=new AdmissionTestService(),roster=new CharacterContactRoster(service);
+  const resident=defaultAppearance(),guest=defaultAppearance('feminine');guest.body.height=79;
+  const residentRows=[{entity:1,appearance:resident}];
+  try{
+    const initial=roster.prepareCurrent(residentRows,'base');service.finish(resident,'base');await initial;
+    let drain=1,hash=1n,visitorPresent=true,unhandled=0;
+    const onUnhandled=()=>{unhandled++;};
+    process.on('unhandledRejection',onUnhandled);
+    try{
+      const sync=new CharacterContactFrameSync({
+        commandDrainRevision:()=>drain,
+        appearanceHash:()=>hash,
+        characterAppearances:()=>visitorPresent?[{entity:1,sim:1,appearance:resident},{entity:99,sim:10001,appearance:guest}]:[{entity:1,sim:1,appearance:resident}],
+        poolContactRequired:()=>false,
+        isVisitor:(entity)=>entity===99,
+      },roster);
+      sync.reset();
+
+      // Visitor arrives asynchronously without incrementing commandDrainRevision.
+      hash=2n;
+      sync.afterFrame();
+      expect(roster.hasReady(99,guest)).toBe(false);
+      service.finish(guest,'base');
+      await Promise.resolve();
+      expect(roster.hasReady(99,guest)).toBe(true);
+      expect(roster.hasQueued).toBe(false);
+
+      // Visitor departs asynchronously and later another arrives and leaves before finishing prep.
+      visitorPresent=false;hash=3n;
+      sync.afterFrame();
+      expect(roster.hasReady(99,guest)).toBe(false);
+
+      const lateGuest=defaultAppearance('feminine');lateGuest.body.height=82;
+      visitorPresent=true;hash=4n;
+      const lateSync=new CharacterContactFrameSync({
+        commandDrainRevision:()=>drain,
+        appearanceHash:()=>hash,
+        characterAppearances:()=>visitorPresent?[{entity:1,sim:1,appearance:resident},{entity:100,sim:10002,appearance:lateGuest}]:[{entity:1,sim:1,appearance:resident}],
+        poolContactRequired:()=>false,
+        isVisitor:(entity)=>entity===100,
+      },roster);
+      lateSync.afterFrame();
+      visitorPresent=false;hash=5n;
+      lateSync.afterFrame();
+      await new Promise((r)=>setTimeout(r,0));
+      expect(unhandled).toBe(0);
+
+      // Stale visitor leases are released when a staged save commit replaces the household.
+      visitorPresent=true;hash=6n;
+      lateSync.afterFrame();
+      service.finish(lateGuest,'base');
+      await Promise.resolve();
+      expect(roster.hasReady(100,lateGuest)).toBe(true);
+
+      const staged=roster.stage(residentRows,undefined,{current:'base'});
+      service.finish(resident,'base');await staged.ready;
+      expect(staged.commit()).toBe(true);staged.release();
+      expect(roster.hasReady(100,lateGuest)).toBe(false);
+    }finally{
+      process.off('unhandledRejection',onUnhandled);
+    }
+  }finally{roster.dispose();}
 });

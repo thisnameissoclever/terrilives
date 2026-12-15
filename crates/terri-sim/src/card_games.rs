@@ -1185,17 +1185,20 @@ pub(crate) fn end_from_command(world: &mut World, session_id: u64) -> bool {
     true
 }
 
-pub(crate) fn forget_person(world: &mut World, dead: Entity) {
-    let Some(sim) = world.get::<SimId>(dead).copied() else {
+/// Remove `sim` from any active card-game session cleanly without clearing
+/// cheat distrust records (used for departing visitors as well as deaths).
+pub(crate) fn leave_session(world: &mut World, entity: Entity) {
+    let Some(sim) = world.get::<SimId>(entity).copied() else {
         return;
     };
+    remove_sim_from_sessions(world, sim);
+}
+
+fn remove_sim_from_sessions(world: &mut World, sim: SimId) {
     let now = world.resource::<SimClock>().tick;
     let Some(mut cg) = world.get_resource_mut::<CardGames>() else {
         return;
     };
-    cg.state
-        .distrust
-        .retain(|d| d.witness != sim && d.cheater != sim);
     let mut dropped_sessions = Vec::new();
     let mut idx = 0;
     while idx < cg.state.sessions.len() {
@@ -1221,6 +1224,18 @@ pub(crate) fn forget_person(world: &mut World, dead: Entity) {
             }
         }
     }
+}
+
+pub(crate) fn forget_person(world: &mut World, dead: Entity) {
+    let Some(sim) = world.get::<SimId>(dead).copied() else {
+        return;
+    };
+    if let Some(mut cg) = world.get_resource_mut::<CardGames>() {
+        cg.state
+            .distrust
+            .retain(|d| d.witness != sim && d.cheater != sim);
+    }
+    remove_sim_from_sessions(world, sim);
 }
 
 fn should_leave_session(world: &World, person: Entity, table: Entity, p: &SavedCardPlayer) -> bool {
@@ -1283,19 +1298,28 @@ pub(crate) fn maintain(world: &mut World) {
     if !world.contains_resource::<CardGames>() {
         return;
     }
-    // Recover trust automatically once a witness's feeling reaches Warm (>= 0.10).
+    // Recover trust automatically once a witness's feeling reaches Warm (>= 0.10),
+    // checking off-lot persistent neighborhood state when a visitor is at home.
     let recovered: Vec<(SimId, SimId)> = world
         .resource::<CardGames>()
         .state
         .distrust
         .iter()
         .filter_map(|row| {
-            let Some(entity) = living_entity(world, row.witness.0) else {
+            let feeling = living_entity(world, row.witness.0)
+                .and_then(|entity| {
+                    world
+                        .get::<Relationships>(entity)
+                        .map(|r| r.feeling(row.cheater))
+                })
+                .or_else(|| {
+                    crate::neighborhood::is_neighbor(world, row.witness).then(|| {
+                        crate::neighborhood::feeling_between(world, row.witness, row.cheater)
+                    })
+                });
+            let Some(feeling) = feeling else {
                 return Some((row.witness, row.cheater));
             };
-            let feeling = world
-                .get::<Relationships>(entity)
-                .map_or(0.0, |r| r.feeling(row.cheater));
             (feeling >= TRUST_RECOVERY_FEELING).then_some((row.witness, row.cheater))
         })
         .collect();

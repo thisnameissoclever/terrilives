@@ -443,11 +443,12 @@ describe('Import save', () => {
     expect(backend.saves).toHaveLength(1);
   });
 
-  it.each([38, 37, 36, 35])('makes version 39 current and still imports a version %i save', async (version) => {
-    // Card games (#394): version 39 adds honesty and card games. Illness slice 2:
-    // version 38 adds sick days. A version 38, 37, 36, or 35 save still loads;
-    // the slot then receives the current version.
-    expect(CURRENT_SAVE_VERSION).toBe(39);
+  it.each([39, 38, 37, 36, 35])('makes version 40 current and still imports a version %i save', async (version) => {
+    // Gatherings (#396): version 40 adds persistent neighborhood, visitors, and
+    // gatherings. Card games (#394): version 39 adds honesty and card games.
+    // Illness slice 2: version 38 adds sick days. A version 39, 38, 37, 36,
+    // or 35 save still loads; the slot then receives the current version.
+    expect(CURRENT_SAVE_VERSION).toBe(40);
     const backend = store(null);
     const game = sim();
     const controller = new PersistenceController(backend, game, status());
@@ -457,7 +458,7 @@ describe('Import save', () => {
     expect(controller.acceptImportFile(file)).toBe(true);
     expect(await controller.importSave(file)).toBe(true);
     expect(game.loaded).toEqual([file]);
-    expect(backend.saves).toEqual([saveBytes(39, [1, 2, 3])]);
+    expect(backend.saves).toEqual([saveBytes(40, [1, 2, 3])]);
   });
 
   it('resumes saving after replacing a protected slot', async () => {

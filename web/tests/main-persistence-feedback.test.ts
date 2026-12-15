@@ -64,7 +64,7 @@ function fixture() {
     careerReviewWindow: { close: vi.fn() }, adminPanel: { close: vi.fn() },
     housemateDialog: { open: false, close: vi.fn() }, housemateView: undefined, creatorSession: undefined,
     characterWorld: { reset: vi.fn(), prepareFixtures: vi.fn() }, bedAssignmentPanel: resettable(),
-    careerPanel: resettable(), cardGamePanel: resettable(), syncNewHousemateButton: vi.fn(), syncEditHousemateButton: vi.fn(),
+    careerPanel: resettable(), cardGamePanel: resettable(), gatheringPanel: resettable(), syncNewHousemateButton: vi.fn(), syncEditHousemateButton: vi.fn(),
     wallTool: resettable(), windowTool: resettable(), buyTool: resettable(), roomTool: resettable(),
     floorTool: resettable(), landTool: resettable(), lotWidth: 5, lotHeight: 5, audio: { reset: vi.fn() },
     householdRoster: resettable(), peoplePanel: resettable(), moodPanel: resettable(), traitsPanel: resettable(),

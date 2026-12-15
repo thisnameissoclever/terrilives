@@ -394,6 +394,31 @@ pub enum SimCommand {
     EndCardGame {
         session_id: u64,
     },
+    /// Gatherings (issue #396): schedule or launch a household get-together and
+    /// charge food prep upfront. Applied by the drain itself. Code 45.
+    ScheduleGathering {
+        host: u32,
+        start_hour: u32,
+        guest_sim_ids: Vec<u32>,
+        include_plus_ones: Vec<u32>,
+    },
+    /// Gatherings (issue #396): introduce `guest_sim_id` to `target_sim_id`
+    /// through resident `actor`, marking them met and lifting rapport. Code 46.
+    IntroduceGatheringGuest {
+        actor: u32,
+        guest_sim_id: u32,
+        target_sim_id: u32,
+    },
+    /// Gatherings (issue #396): have resident `actor` call everyone to dinner
+    /// once a meal or guest spread is ready. Code 47.
+    CallGatheringDinner {
+        actor: u32,
+    },
+    /// Gatherings (issue #396): end or cancel the active get-together and send
+    /// visitors home cleanly. Code 48.
+    EndGathering {
+        cancel: bool,
+    },
 }
 
 /// The finite set of commands that can require a work confirmation.
@@ -1499,6 +1524,37 @@ mod window_wire_tests {
                 vec![43, 1, 2, 2, 3, 4, 120],
             ),
             (SimCommand::EndCardGame { session_id: 7 }, vec![44, 7]),
+        ] {
+            assert_eq!(postcard::to_allocvec(&command).unwrap(), bytes);
+            assert_eq!(postcard::from_bytes::<SimCommand>(&bytes).unwrap(), command);
+            assert!(postcard::from_bytes::<SavedCommand>(&bytes).is_err());
+        }
+    }
+
+    /// Gatherings (issue #396): append codes 45 through 48 after `EndCardGame`.
+    #[test]
+    fn gathering_commands_keep_wire_codes_forty_five_through_forty_eight() {
+        for (command, bytes) in [
+            (
+                SimCommand::ScheduleGathering {
+                    host: 1,
+                    start_hour: 19,
+                    guest_sim_ids: vec![4, 5],
+                    include_plus_ones: vec![6],
+                },
+                vec![45, 1, 19, 2, 4, 5, 1, 6],
+            ),
+            (
+                SimCommand::IntroduceGatheringGuest {
+                    actor: 1,
+                    guest_sim_id: 4,
+                    target_sim_id: 2,
+                },
+                vec![46, 1, 4, 2],
+            ),
+            (SimCommand::CallGatheringDinner { actor: 1 }, vec![47, 1]),
+            (SimCommand::EndGathering { cancel: true }, vec![48, 1]),
+            (SimCommand::EndGathering { cancel: false }, vec![48, 0]),
         ] {
             assert_eq!(postcard::to_allocvec(&command).unwrap(), bytes);
             assert_eq!(postcard::from_bytes::<SimCommand>(&bytes).unwrap(), command);

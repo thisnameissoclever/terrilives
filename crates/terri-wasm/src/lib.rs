@@ -19,11 +19,14 @@ mod admin_exports;
 mod book_commerce_tests;
 mod browser_bills;
 mod browser_card_games;
+mod browser_gatherings;
 mod browser_rooms;
 #[cfg(test)]
 mod card_game_tests;
 #[cfg(test)]
 mod character_tests;
+#[cfg(test)]
+mod gathering_tests;
 #[cfg(test)]
 mod room_transport_tests;
 mod save_before_voice;
@@ -2893,10 +2896,10 @@ impl SimHandle {
     /// and the shell's `saveBytes` turns it into a thrown error so no caller
     /// stores it.
     pub fn save_bytes(&self) -> Vec<u8> {
-        let Ok(snapshot) = self.sim.try_save_snapshot_v39() else {
+        let Ok(snapshot) = self.sim.try_save_snapshot_v40() else {
             return Vec::new();
         };
-        let payload = postcard::to_allocvec(&snapshot).expect("SaveSnapshotV39 serializes");
+        let payload = postcard::to_allocvec(&snapshot).expect("SaveSnapshotV40 serializes");
         let mut bytes = Vec::with_capacity(SAVE_HEADER_BYTES + payload.len());
         bytes.extend_from_slice(&SAVE_MAGIC);
         bytes.extend_from_slice(&SAVE_SCHEMA_VERSION.to_le_bytes());
@@ -2931,6 +2934,12 @@ impl SimHandle {
             return false;
         }
         if version == SAVE_SCHEMA_VERSION {
+            return match postcard::take_from_bytes::<terri_core::SaveSnapshotV40>(payload) {
+                Ok((snapshot, [])) => self.sim.load_snapshot_v40(snapshot).is_ok(),
+                _ => false,
+            };
+        }
+        if version == 39 {
             return match postcard::take_from_bytes::<terri_core::SaveSnapshotV39>(payload) {
                 Ok((snapshot, [])) => self.sim.load_snapshot_v39(snapshot).is_ok(),
                 _ => false,
@@ -4253,6 +4262,74 @@ impl SimHandle {
         self.sim.take_card_game_feedback().unwrap_or_default()
     }
 
+    pub fn is_visitor(&self, entity_index: u32) -> bool {
+        self.sim.is_visitor(entity_index)
+    }
+
+    pub fn schedule_gathering(
+        &mut self,
+        host: u32,
+        start_hour: u32,
+        guest_sim_ids: &[u32],
+        include_plus_ones: &[u32],
+    ) -> bool {
+        let Ok(bytes) = postcard::to_allocvec(&SimCommand::ScheduleGathering {
+            host,
+            start_hour,
+            guest_sim_ids: guest_sim_ids.to_vec(),
+            include_plus_ones: include_plus_ones.to_vec(),
+        }) else {
+            return false;
+        };
+        self.enqueue_command(&bytes)
+    }
+
+    pub fn introduce_gathering_guest(
+        &mut self,
+        actor: u32,
+        guest_sim_id: u32,
+        target_sim_id: u32,
+    ) -> bool {
+        let Ok(bytes) = postcard::to_allocvec(&SimCommand::IntroduceGatheringGuest {
+            actor,
+            guest_sim_id,
+            target_sim_id,
+        }) else {
+            return false;
+        };
+        self.enqueue_command(&bytes)
+    }
+
+    pub fn call_gathering_dinner(&mut self, actor: u32) -> bool {
+        let Ok(bytes) = postcard::to_allocvec(&SimCommand::CallGatheringDinner { actor }) else {
+            return false;
+        };
+        self.enqueue_command(&bytes)
+    }
+
+    pub fn end_gathering(&mut self, cancel: bool) -> bool {
+        let Ok(bytes) = postcard::to_allocvec(&SimCommand::EndGathering { cancel }) else {
+            return false;
+        };
+        self.enqueue_command(&bytes)
+    }
+
+    pub fn gathering_planner(&self, host: u32, start_hour: u32) -> Vec<u8> {
+        browser_gatherings::encode_planner(self.sim.gathering_planner(host, start_hour).as_ref())
+    }
+
+    pub fn active_gathering(&self) -> Vec<u8> {
+        browser_gatherings::encode_active(self.sim.active_gathering().as_ref())
+    }
+
+    pub fn neighborhood_overview(&self, selected_sim: Option<u32>) -> Vec<u8> {
+        browser_gatherings::encode_neighborhood(&self.sim.neighborhood_overview(selected_sim))
+    }
+
+    pub fn take_gathering_feedback(&mut self) -> String {
+        self.sim.take_gathering_feedback().unwrap_or_default()
+    }
+
     /// How often the shell should re-read a selected sim's needs, in real
     /// milliseconds, from `content/tuning.toml`.
     ///
@@ -5545,7 +5622,7 @@ mod boundary_tests {
         let bytes = uninterrupted.save_bytes();
         assert_eq!(
             decode_current(&bytes),
-            uninterrupted.sim.save_snapshot_v39()
+            uninterrupted.sim.save_snapshot_v40()
         );
         assert_eq!(&bytes[..SAVE_MAGIC.len()], &SAVE_MAGIC);
         assert_eq!(

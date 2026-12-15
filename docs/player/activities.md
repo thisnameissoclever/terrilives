@@ -161,6 +161,14 @@ Select a living housemate, open an idle dining table's menu, and choose **Play c
 
 Playing cards refills Fun and Social alongside each chair's Comfort without pausing household time. Select **View card game** on an active table or any player, or **View game** in the bottom dock, to inspect the live table, hands won, friendship progress, or any caught cheat, or press **End game** to stop it early. Closing the panel leaves the game running. See [card games and cheating](relationships/#card-games).
 
+## Hosting dinner get-togethers {#gatherings}
+
+Choose **Plan get-together** in [People](ui-elements/#people) or from a clean dining table's menu to open **Invite neighbors** without pausing game time. Pick **Now** or an evening start hour, select one or more neighbors (plus any available sibling as an optional plus-one), review the $9-per-diner meal preparation bill covering your housemates plus attending guests, and choose **Pay and send invitations**.
+
+Neighbors whose work shift overlaps the arrival window, who are too exhausted, or who still distrust the host after catching them cheating at cards decline automatically without adding to your bill. Canceling a planned gathering before any visitor reaches the lot refunds 100% of that bill.
+
+Once guests arrive, open **Dinner at ...** from **View gathering** in the bottom dock or from **View get-together** on a dining table or visiting guest. Choose **Greet** or **Introduce** to help unmet residents and guests get to know each other, choose **Call everyone to dinner** once a guest has arrived to refill Hunger and warm feelings across diners (whether or not every diner has a table chair), or choose **End gathering** to send visitors home early. See [get-togethers and neighbors](relationships/#gatherings).
+
 ## Chat and Fight {#talk-and-fight}
 
 Select the speaker, then open another person's menu and choose Chat or Fight. A chat request can wait for an available recipient to finish an activity, including travel around the lot, a meal or reading. Someone who is asleep, at work or commuting is unavailable for casual chat. If they fall asleep or leave for work during a wait, the chat is canceled and the initiator can do something else. Private bathroom use makes the initiator wait outside. The recipient does not become reserved merely because a request exists. Once the speaker is on the way and the recipient has stopped to wait, the recipient does not leave for a shared meal, washing up or another chore until the conversation or argument ends.

@@ -34,7 +34,8 @@ impl Sim {
         }
         let mut query = self
             .world
-            .try_query_filtered::<(Entity, &SimName, &Needs), With<Agent>>()?;
+            .try_query_filtered::<(Entity, &SimName, &Needs), (With<Agent>, Without<terri_core::Visitor>)>(
+            )?;
         let (_, name, needs) = query
             .iter(&self.world)
             .find(|(e, ..)| e.index_u32() == index)?;
@@ -54,7 +55,7 @@ impl Sim {
 /// Read final need levels after every source of recovery on this tick.
 pub(crate) fn tick(world: &mut World) {
     let mut people: Vec<_> = world
-        .query_filtered::<(Entity, &Needs, &SimId, &SimName), With<Agent>>()
+        .query_filtered::<(Entity, &Needs, &SimId, &SimName), (With<Agent>, Without<terri_core::Visitor>)>()
         .iter(world)
         .map(|(e, n, id, name)| {
             (

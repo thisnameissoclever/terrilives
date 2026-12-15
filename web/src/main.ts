@@ -121,6 +121,7 @@ import { NeedsPanel, buildNeedBars } from './ui/needs-panel.js';
 import { MoodPanel, createMoodPanelSurface } from './ui/mood-panel.js';
 import { PersonalDetailsPanel, createPersonalDetailsSurface } from './ui/personal-details.js';
 import { CardGamePanel } from './ui/card-game-panel.js';
+import { GatheringPanel } from './ui/gathering-panel.js';
 import { SkillsPanel, createSkillsPanelSurface } from './ui/skills-panel.js';
 import { AffinitiesPanel, createAffinitiesPanelSurface } from './ui/affinities-panel.js';
 import { BedAssignmentPanel, createBedAssignmentSurface } from './ui/bed-assignment.js';
@@ -1005,17 +1006,28 @@ async function main(): Promise<void> {
   const peopleCaption = document.querySelector<HTMLElement>('#people-caption');
   const peopleEmpty = document.querySelector<HTMLElement>('#people-empty');
   const peopleList = document.querySelector<HTMLElement>('#people-list');
+  const peopleNeighbors = document.querySelector<HTMLElement>('#people-neighbors');
   if (
     !(peopleRoot instanceof HTMLDetailsElement) ||
     !peopleCaption ||
     !peopleEmpty ||
-    !peopleList
+    !peopleList ||
+    !peopleNeighbors
   ) {
     throw new Error('missing people-panel markup');
   }
   const peoplePanel = new PeoplePanel(
     sim,
-    createPeoplePanelSurface(document, peopleCaption, peopleEmpty, peopleList),
+    createPeoplePanelSurface(document, peopleCaption, peopleEmpty, peopleList, {
+      neighbors: peopleNeighbors,
+      onPlanGathering: () => {
+        const host = sim.selectedIndex();
+        if (host !== null) gatheringPanel.openPlanner(host);
+      },
+      onViewGathering: () => {
+        gatheringPanel.openActive();
+      },
+    }),
     sim.needBarRefreshMs(),
   );
   const clockValue = document.querySelector<HTMLElement>('#clock-value');
@@ -1062,10 +1074,12 @@ async function main(): Promise<void> {
   const compactHud = createCompactHud(document, () => actionQueue.invalidate(), () => {
     optionsMenu.close();
     activityLogPanel.close();
+    gatheringPanel.close();
   });
   compactHud.setCompact(compactHudQuery.matches);
   const dockActivity = document.getElementById('dock-activity');
   const dockCardGame = document.getElementById('dock-card-game');
+  const dockGathering = document.getElementById('dock-gathering');
   const dockTraitsEmpty = document.getElementById('dock-traits-empty');
   const queueEmpty = document.getElementById('queue-empty');
   const dockAlert = document.getElementById('dock-alert');
@@ -1074,7 +1088,7 @@ async function main(): Promise<void> {
   const dockSickDay = document.getElementById('dock-sick-day');
   const dockDanger = document.getElementById('dock-danger');
   const dockCritical = document.getElementById('dock-critical');
-  if (!dockActivity || !dockCardGame || !dockIllness || !dockSickDay || !dockDanger || !dockCritical || !dockTraitsEmpty || !queueEmpty || !dockAlert || !dockAnnouncement) throw new Error('missing compact Sim summary');
+  if (!dockActivity || !dockCardGame || !dockGathering || !dockIllness || !dockSickDay || !dockDanger || !dockCritical || !dockTraitsEmpty || !queueEmpty || !dockAlert || !dockAnnouncement) throw new Error('missing compact Sim summary');
   // The warning box, the illness and danger statuses and the critical status
   // share one owner, because the need the box names is left out of "Critical".
   const dockStatus = new DockStatus(document, {
@@ -1082,7 +1096,26 @@ async function main(): Promise<void> {
   });
   const cardGameRoot = document.getElementById('card-game-panel');
   if (!cardGameRoot) throw new Error('missing card-game-panel');
-  const cardGamePanel = new CardGamePanel(document, cardGameRoot, sim, {
+  const gatheringRoot = document.getElementById('gathering-panel');
+  if (!gatheringRoot) throw new Error('missing gathering-panel');
+  const gatheringPanel: GatheringPanel = new GatheringPanel(document, gatheringRoot, sim, {
+    selectedHost: () => sim.selectedIndex(),
+    onFeedback: (message) => {
+      commandStatus.textContent = message;
+      commandStatus.setAttribute('data-kind', 'info');
+    },
+    onOpen: () => {
+      compactHud.close();
+      optionsMenu.close();
+      activityLogPanel.close();
+      cardGamePanel.close();
+      dockGathering.setAttribute('aria-pressed', 'true');
+    },
+    onClose: () => {
+      dockGathering.setAttribute('aria-pressed', 'false');
+    },
+  });
+  const cardGamePanel: CardGamePanel = new CardGamePanel(document, cardGameRoot, sim, {
     onInspectRelationships: (entityIndex) => {
       if (sim.select(entityIndex)) {
         compactHud.show('people');
@@ -1095,6 +1128,7 @@ async function main(): Promise<void> {
     },
     onOpen: () => {
       activityLogPanel.close();
+      gatheringPanel.close();
       dockCardGame.setAttribute('aria-pressed', 'true');
     },
     onClose: () => {
@@ -1111,7 +1145,25 @@ async function main(): Promise<void> {
     const selected = sim.selectedIndex();
     if (selected !== null) cardGamePanel.openForEntity(selected);
   });
+  dockGathering.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (gatheringPanel.isOpen()) {
+      gatheringPanel.close();
+      return;
+    }
+    if (!gatheringPanel.openActive()) {
+      const selected = sim.selectedIndex();
+      if (selected !== null) gatheringPanel.openPlanner(selected);
+    }
+  });
   document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && gatheringPanel.isOpen()) {
+      if (document.querySelector('dialog[open], dialog:popover-open') !== null) return;
+      gatheringPanel.close();
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (event.key === 'Escape' && cardGamePanel.isOpen()) {
       if (document.querySelector('dialog[open], dialog:popover-open') !== null) return;
       cardGamePanel.close();
@@ -1131,6 +1183,9 @@ async function main(): Promise<void> {
     const selectedId = sim.selectedIndex();
     dockCardGame.hidden = selectedId === null || sim.entityCardGame(selectedId) === null;
     dockCardGame.setAttribute('aria-pressed', String(!dockCardGame.hidden && cardGamePanel.isOpen()));
+    const hasActiveGathering = sim.activeGathering() !== null;
+    dockGathering.hidden = !hasActiveGathering;
+    dockGathering.setAttribute('aria-pressed', String(!dockGathering.hidden && gatheringPanel.isOpen()));
     dockStatus.setCritical(critical);
     const selected = sim.selectedIndex() !== null;
     const dock = document.getElementById('sim-dock')!;
@@ -1546,6 +1601,7 @@ async function main(): Promise<void> {
       adminPanel.close();
       careerPanel.resetAfterLoad();
       cardGamePanel.resetAfterLoad();
+      gatheringPanel.resetAfterLoad();
       syncNewHousemateButton();
       syncEditHousemateButton();
       wallTool.resetAfterLoad(lotWidth, lotHeight);
@@ -2045,7 +2101,7 @@ async function main(): Promise<void> {
   // Queue mode or the modifier held on the row: either appends, the same
   // rule the canvas click follows.
   const menuKeepouts = ['hud', 'time-controls', 'build-toggle', 'options-toggle', 'build-camera', 'sim-dock', 'dock-alert', 'builder-controls',
-    'activity-log-toggle', 'activity-log', 'sim-sheet', 'options-panel', 'builder-dock', 'card-game-panel']
+    'activity-log-toggle', 'activity-log', 'sim-sheet', 'options-panel', 'builder-dock', 'card-game-panel', 'gathering-panel']
     .map(id => document.getElementById(id)).filter((element): element is HTMLElement => element !== null);
   const menuHead = (person: number) => {
     const row = sim.ids().indexOf(person);
@@ -2134,6 +2190,17 @@ async function main(): Promise<void> {
       else if (action.entity !== undefined) cardGamePanel.openForEntity(action.entity);
       return;
     }
+    if (action.kind === 'plan-gathering') {
+      keyboardTargets.clear();
+      const host = sim.selectedIndex();
+      if (host !== null) gatheringPanel.openPlanner(host);
+      return;
+    }
+    if (action.kind === 'view-gathering') {
+      keyboardTargets.clear();
+      gatheringPanel.openActive();
+      return;
+    }
     if (builder.active) return;
     const accepted = dispatchMenuAction(sim, action, queueMode.isActive() || additive ? 'back' : 'front',
       () => clearCommandFeedback(commandStatus));
@@ -2142,7 +2209,7 @@ async function main(): Promise<void> {
   }, action => {
     if (overlayPause.suspendedExcept('builder') || roomReview.active) return false;
     if (action.kind === 'build') return !builder.pending && !buildTools.some(tool => Boolean(tool.pending));
-    return ['buy-book', 'sell-book', 'recover-book', 'play-cards', 'view-card-game'].includes(action.kind) || !builder.active;
+    return ['buy-book', 'sell-book', 'recover-book', 'play-cards', 'view-card-game', 'plan-gathering', 'view-gathering'].includes(action.kind) || !builder.active;
   }, () => hasClearablePlayerOrders(sim));
   optionsToggle.addEventListener('click', () => menu.close());
   const keyboardStatus = document.querySelector<HTMLElement>('#keyboard-target');
@@ -2901,6 +2968,7 @@ async function main(): Promise<void> {
     },
     // [AP-web-touch]: a long press on the lot's bottom tile opens the admin panel. Build mode never arms it.
     { open: () => { adminPanel.open(); }, lotSize: () => [lotWidth, lotHeight] as const },
+    () => { gatheringPanel.openActive(); },
   );
   function openBookCopy(copy: number): void {
     const rect = stage.getBoundingClientRect();
@@ -3167,6 +3235,7 @@ async function main(): Promise<void> {
     bedAssignmentPanel.update(nowMs);
     careerPanel.update(nowMs);
     cardGamePanel.update();
+    gatheringPanel.update();
     if (activityLogSamplerTimer === null) {
       activityLogPanel.update();
     } else {

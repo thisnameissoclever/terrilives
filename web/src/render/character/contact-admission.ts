@@ -50,17 +50,39 @@ interface LiveContact {key:string;lease:CharacterPreparationLease}
 export class CharacterContactRoster {
   private readonly scope='character-roster:'+nextOwner++;
   private readonly live=new Map<number,LiveContact>();
+  private readonly visitors=new Map<number,LiveContact>();
   private readonly queued=new Map<string,CharacterPreparationLease>();
   private stageNumber=0;
   private activeStage:ContactStage|null=null;
   private liveMode:CharacterPreparationMode='pool-required';
   private closed=false;
-  constructor(private readonly service:ContactService,private readonly pendingLimit=6,private readonly preparePoolRigs?:()=>Promise<void>){}
+  constructor(private readonly service:ContactService,private readonly pendingLimit=12,private readonly preparePoolRigs?:()=>Promise<void>){}
   get mode():CharacterPreparationMode{return this.liveMode;}
   private owner(entity:number):string{return this.scope+':live:'+entity;}
+  private visitorOwner(entity:number):string{return this.scope+':visitor:'+entity;}
+  hasReady(entity:number,appearance:CharacterAppearanceV1,mode=this.liveMode):boolean {
+    try { this.require(entity,appearance,mode); return true; } catch { return false; }
+  }
   require(entity:number,appearance:CharacterAppearanceV1,mode=this.liveMode):CharacterPreparation {
     if(this.closed)throw new Error('Character contact ownership is closed.');
+    if(this.visitors.has(entity)&&!this.live.has(entity)) {
+      return this.service.require(this.visitorOwner(entity),appearance,mode);
+    }
     return this.service.require(this.owner(entity),appearance,mode);
+  }
+  syncVisitors(rows:readonly ContactAppearance[],mode=this.liveMode):void {
+    if(this.closed)return;
+    const next=new Map<number,LiveContact>();
+    for(const row of rows){
+      const key=characterPreparationKey(row.appearance,mode),prev=this.visitors.get(row.entity);
+      if(prev?.key===key){next.set(row.entity,prev);continue;}
+      const lease=this.service.acquire(this.visitorOwner(row.entity),row.appearance,mode);
+      void lease.ready.catch(()=>{});
+      next.set(row.entity,{key,lease});
+    }
+    for(const [entity,entry] of this.visitors)if(next.get(entity)!==entry)entry.lease.release();
+    this.visitors.clear();
+    for(const [entity,entry] of next)this.visitors.set(entity,entry);
   }
   stage(rows:readonly ContactAppearance[],afterCommands?:readonly ContactAppearance[],modes:ContactStageModes={current:this.liveMode}):ContactStage {
     if(this.closed)throw new Error('Character contact ownership is closed.');
@@ -83,6 +105,8 @@ export class CharacterContactRoster {
         for(const [index,{appearance,mode}] of requested.entries())this.service.require(leases[index].owner,appearance,mode);
         if(adopt&&!adopt())return false;
         this.replaceLive(current,currentMode);
+        for(const entry of this.visitors.values())entry.lease.release();
+        this.visitors.clear();
         if(afterCommands){
           this.releaseQueued();const liveKeys=new Set([...this.live.values()].map(entry=>entry.key));
           for(const row of future){const key=characterPreparationKey(row.appearance,futureMode);if(!liveKeys.has(key))this.pinReady(row.appearance,futureMode);}
@@ -128,5 +152,5 @@ export class CharacterContactRoster {
   private releaseQueued():void {for(const lease of this.queued.values())lease.release();this.queued.clear();}
   get hasQueued():boolean{return this.queued.size>0;}
   diagnostics(){return {live:this.live.size,queued:this.queued.size,staging:this.activeStage!==null};}
-  dispose():void {if(this.closed)return;this.closed=true;this.activeStage?.release();this.releaseQueued();for(const entry of this.live.values())entry.lease.release();this.live.clear();}
+  dispose():void {if(this.closed)return;this.closed=true;this.activeStage?.release();this.releaseQueued();for(const entry of this.live.values())entry.lease.release();this.live.clear();for(const entry of this.visitors.values())entry.lease.release();this.visitors.clear();}
 }

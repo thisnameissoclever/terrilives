@@ -1,5 +1,5 @@
 use super::*;
-use terri_core::{Facing, Honesty, Position, SaveSnapshotV39, SimCommand, SimRng, SmartObject};
+use terri_core::{Facing, Honesty, Position, SaveSnapshotV40, SimCommand, SimRng, SmartObject};
 use terri_sim::Content;
 
 fn table_and_people(handle: &mut SimHandle) -> (u32, Vec<(u32, terri_core::Entity)>) {
@@ -69,7 +69,7 @@ fn honesty_setup_start_end_and_v39_save_roundtrip_work_across_wasm_boundary() {
     assert!(!host_bytes.is_empty());
     assert!(handle.entity_card_game(u32::MAX).is_empty());
 
-    // Roundtrip V39 save preserves active card session and honesty edits.
+    // Roundtrip V40 save preserves active card session and honesty edits.
     handle
         .sim
         .world_mut()
@@ -80,10 +80,10 @@ fn honesty_setup_start_end_and_v39_save_roundtrip_work_across_wasm_boundary() {
     let saved = handle.save_bytes();
     assert_eq!(
         u16::from_le_bytes([saved[SAVE_MAGIC.len()], saved[SAVE_MAGIC.len() + 1]]),
-        39
+        terri_core::SAVE_SCHEMA_VERSION
     );
     let (decoded, tail) =
-        postcard::take_from_bytes::<SaveSnapshotV39>(&saved[SAVE_HEADER_BYTES..]).unwrap();
+        postcard::take_from_bytes::<SaveSnapshotV40>(&saved[SAVE_HEADER_BYTES..]).unwrap();
     assert!(tail.is_empty());
     assert_eq!(decoded.honesty.len(), 1);
     let session = decoded
@@ -93,7 +93,7 @@ fn honesty_setup_start_end_and_v39_save_roundtrip_work_across_wasm_boundary() {
         .expect("saved session present");
     let session_id = session.session_id;
 
-    // Truncated V39 tail and trailing byte are refused cleanly.
+    // Truncated V40 tail and trailing byte are refused cleanly.
     let mut restored = SimHandle::from_lot();
     let baseline = restored.save_bytes();
     let mut truncated = saved.clone();

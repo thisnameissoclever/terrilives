@@ -845,7 +845,10 @@ fn every_relationship_cause_is_logged_or_excluded() {
             Cause::Nuisance => Expect::Episode,
             Cause::Conversation | Cause::Fight => Expect::Held,
             Cause::ChoreFulfilled | Cause::ChoreNeglected => Expect::Feeling,
-            Cause::MealShared | Cause::CardGame => Expect::Appreciation,
+            Cause::MealShared
+            | Cause::CardGame
+            | Cause::GatheringIntroduction
+            | Cause::GatheringDinner => Expect::Appreciation,
             Cause::Proximity | Cause::SharedActivity | Cause::Incompatibility | Cause::Decay => {
                 Expect::Excluded
             }

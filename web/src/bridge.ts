@@ -30,6 +30,26 @@ import {
   type CardGameSessionView,
   type CardGameSetupView,
 } from './card-games/codec.js';
+import {
+  decodeActiveGathering,
+  decodeGatheringPlanner,
+  decodeNeighborhoodOverview,
+  type ActiveGatheringView,
+  type GatheringGuestView,
+  type GatheringNeighborOptionView,
+  type GatheringPlannerView,
+  type NeighborhoodNeighborView,
+  type NeighborhoodOverview,
+} from './gatherings/codec.js';
+
+export type {
+  ActiveGatheringView,
+  GatheringGuestView,
+  GatheringNeighborOptionView,
+  GatheringPlannerView,
+  NeighborhoodNeighborView,
+  NeighborhoodOverview,
+};
 
 /**
  * The simulation refused to save: a queue that holds an admin command cannot
@@ -2644,6 +2664,62 @@ export class SimBridge {
 
   takeCardGameFeedback(): string | null {
     const message = this.handle.take_card_game_feedback();
+    return message === '' ? null : message;
+  }
+
+  isVisitor(entityIndex: number): boolean {
+    if (!isU32(entityIndex)) return false;
+    return this.handle.is_visitor(entityIndex);
+  }
+
+  scheduleGathering(
+    hostEntity: number,
+    startHour: number,
+    guestSimIds: readonly number[],
+    includePlusOnes: readonly number[] = [],
+  ): boolean {
+    if (!isU32(hostEntity) || !isU32(startHour) || startHour > 23) return false;
+    if (guestSimIds.length === 0 || !guestSimIds.every(isU32) || !includePlusOnes.every(isU32)) {
+      return false;
+    }
+    return this.handle.schedule_gathering(
+      hostEntity,
+      startHour,
+      new Uint32Array(guestSimIds),
+      new Uint32Array(includePlusOnes),
+    );
+  }
+
+  introduceGatheringGuest(actorEntity: number, guestSimId: number, targetSimId: number): boolean {
+    if (!isU32(actorEntity) || !isU32(guestSimId) || !isU32(targetSimId)) return false;
+    return this.handle.introduce_gathering_guest(actorEntity, guestSimId, targetSimId);
+  }
+
+  callGatheringDinner(actorEntity: number): boolean {
+    if (!isU32(actorEntity)) return false;
+    return this.handle.call_gathering_dinner(actorEntity);
+  }
+
+  endGathering(cancel = false): boolean {
+    return this.handle.end_gathering(cancel);
+  }
+
+  gatheringPlanner(hostEntity: number, startHour: number): GatheringPlannerView | null {
+    if (!isU32(hostEntity) || !isU32(startHour) || startHour > 23) return null;
+    return decodeGatheringPlanner(this.handle.gathering_planner(hostEntity, startHour));
+  }
+
+  activeGathering(): ActiveGatheringView | null {
+    return decodeActiveGathering(this.handle.active_gathering());
+  }
+
+  neighborhoodOverview(selectedSimId: number | null): NeighborhoodOverview | null {
+    const simId = selectedSimId !== null && isU32(selectedSimId) ? selectedSimId : undefined;
+    return decodeNeighborhoodOverview(this.handle.neighborhood_overview(simId));
+  }
+
+  takeGatheringFeedback(): string | null {
+    const message = this.handle.take_gathering_feedback();
     return message === '' ? null : message;
   }
 

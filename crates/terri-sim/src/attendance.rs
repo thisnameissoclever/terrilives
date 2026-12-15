@@ -71,7 +71,7 @@ fn ensure(world: &mut World) {
 }
 fn entity_of(world: &mut World, sim: SimId) -> Option<Entity> {
     world
-        .query_filtered::<Entity, With<Agent>>()
+        .query_filtered::<Entity, (With<Agent>, Without<terri_core::Visitor>)>()
         .iter(world)
         .find(|e| identity(world, *e) == sim)
 }
@@ -89,7 +89,7 @@ pub fn work_conflicts(world: &World, agents: &[u32]) -> WorkPreflight {
     for agent in agents {
         hash.write_u64(u64::from(agent));
         let Some(actor) = crate::family::sim_id_at(world, agent)
-            .and_then(|id| crate::edit::living_entity(world, id))
+            .and_then(|id| crate::edit::living_resident(world, id))
         else {
             continue;
         };

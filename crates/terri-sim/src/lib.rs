@@ -80,6 +80,7 @@ pub mod edit;
 #[cfg(test)]
 mod facing_tests;
 pub mod family;
+pub mod gatherings;
 mod hobby_mood;
 mod honesty;
 pub mod household;
@@ -90,6 +91,7 @@ pub mod mortality;
 mod need_interactions;
 pub mod need_mood;
 pub(crate) mod neglect;
+pub mod neighborhood;
 pub mod placement;
 pub mod portals;
 pub mod presence_fade;
@@ -1713,17 +1715,24 @@ impl Sim {
         snapshot
     }
 
+    /// Published V40 carries persistent neighbors, on-lot visitors, and get-togethers.
+    pub fn save_snapshot_v40(&self) -> terri_core::SaveSnapshotV40 {
+        build_transaction::committed(&self.world)
+            .cloned()
+            .unwrap_or_else(|| save::v40::capture(self))
+    }
+
     /// The current household, including sick days (illness slice 2).
     /// Published V39 carries personal honesty, card-game state, and queued card commands.
     pub fn save_snapshot_v39(&self) -> terri_core::SaveSnapshotV39 {
         build_transaction::committed(&self.world)
-            .cloned()
+            .map(|snapshot| snapshot.previous.clone())
             .unwrap_or_else(|| save::v39::capture(self))
     }
 
     pub fn save_snapshot_v38(&self) -> terri_core::SaveSnapshotV38 {
         build_transaction::committed(&self.world)
-            .map(|snapshot| snapshot.previous.clone())
+            .map(|snapshot| snapshot.previous.previous.clone())
             .unwrap_or_else(|| save::v38::capture(self))
     }
 
@@ -1731,7 +1740,7 @@ impl Sim {
     /// setting. It has no place for sick days.
     pub fn save_snapshot_v37(&self) -> terri_core::SaveSnapshotV37 {
         build_transaction::committed(&self.world)
-            .map(|snapshot| snapshot.previous.previous.clone())
+            .map(|snapshot| snapshot.previous.previous.previous.clone())
             .unwrap_or_else(|| save::v37::capture(self))
     }
 
@@ -1740,7 +1749,7 @@ impl Sim {
     /// waiting illness setting.
     pub fn save_snapshot_v36(&self) -> terri_core::SaveSnapshotV36 {
         build_transaction::committed(&self.world)
-            .map(|snapshot| snapshot.previous.previous.previous.clone())
+            .map(|snapshot| snapshot.previous.previous.previous.previous.clone())
             .unwrap_or_else(|| save::v36::capture(self))
     }
 
@@ -1748,7 +1757,15 @@ impl Sim {
     /// walker steps.
     pub fn save_snapshot_v35(&self) -> terri_core::SaveSnapshotV35 {
         build_transaction::committed(&self.world)
-            .map(|snapshot| snapshot.previous.previous.previous.previous.clone())
+            .map(|snapshot| {
+                snapshot
+                    .previous
+                    .previous
+                    .previous
+                    .previous
+                    .previous
+                    .clone()
+            })
             .unwrap_or_else(|| save::v35::capture(self))
     }
 
@@ -1757,6 +1774,7 @@ impl Sim {
         build_transaction::committed(&self.world)
             .map(|snapshot| {
                 snapshot
+                    .previous
                     .previous
                     .previous
                     .previous
@@ -1772,6 +1790,7 @@ impl Sim {
         build_transaction::committed(&self.world)
             .map(|snapshot| {
                 snapshot
+                    .previous
                     .previous
                     .previous
                     .previous
@@ -1800,12 +1819,16 @@ impl Sim {
         pool::EXIT_TICKS
     }
 
-    pub fn try_save_snapshot_v39(&self) -> Result<terri_core::SaveSnapshotV39, SaveError> {
+    pub fn try_save_snapshot_v40(&self) -> Result<terri_core::SaveSnapshotV40, SaveError> {
         save::refuse_queued_admin(&self.world)?;
         if admin::world_broken(&self.world) {
             return Err(SaveError::AdminSessionBroken);
         }
-        Ok(self.save_snapshot_v39())
+        Ok(self.save_snapshot_v40())
+    }
+
+    pub fn try_save_snapshot_v39(&self) -> Result<terri_core::SaveSnapshotV39, SaveError> {
+        Ok(self.try_save_snapshot_v40()?.previous)
     }
 
     /// [`Sim::save_snapshot_v38`], refusing a queue that
@@ -1961,6 +1984,18 @@ impl Sim {
             save::Carried::for_load(&self.world),
         )?;
         self.adopt_complete_activity_state(candidate)
+    }
+
+    pub fn load_snapshot_v40(
+        &mut self,
+        snapshot: terri_core::SaveSnapshotV40,
+    ) -> Result<(), SaveError> {
+        let candidate = save::v40::restore(
+            snapshot,
+            self.world.resource::<Content>().0,
+            save::Carried::for_load(&self.world),
+        )?;
+        self.adopt_with_activity_policy(candidate, false, false, false, false)
     }
 
     pub fn load_snapshot_v39(
@@ -2534,6 +2569,7 @@ impl Sim {
         // nothing. Later tasks must add their components here too.
         world.register_component::<terri_core::Position>();
         world.register_component::<terri_core::Agent>();
+        world.register_component::<terri_core::Visitor>();
         world.register_component::<terri_core::SelfPreservation>();
         world.register_component::<terri_core::Needs>();
         world.register_component::<terri_core::SmartObject>();
@@ -2797,6 +2833,7 @@ impl Sim {
                     reading::tick,
                     card_games::maintain,
                     card_games::tick,
+                    gatherings::tick,
                     domestic::gather_diners,
                     social_company::tick_meals,
                     need_interactions::tick,
@@ -5352,6 +5389,37 @@ impl Sim {
         card_games::take_feedback(&mut self.world)
     }
 
+    /// True when `entity` is a visiting neighbor temporarily promoted onto the active lot.
+    pub fn is_visitor(&self, entity: u32) -> bool {
+        bevy_ecs::entity::EntityIndex::from_raw_u32(entity)
+            .map(|idx| self.world.entities().resolve_from_index(idx))
+            .filter(|e| self.world.get_entity(*e).is_ok())
+            .is_some_and(|e| self.world.get::<terri_core::Visitor>(e).is_some())
+    }
+
+    pub fn gathering_planner(
+        &self,
+        host: u32,
+        start_hour: u32,
+    ) -> Option<gatherings::GatheringPlannerView> {
+        gatherings::planner_view(&self.world, host, start_hour)
+    }
+
+    pub fn active_gathering(&self) -> Option<gatherings::ActiveGatheringView> {
+        gatherings::active_view(&self.world)
+    }
+
+    pub fn neighborhood_overview(
+        &self,
+        selected_sim: Option<u32>,
+    ) -> gatherings::NeighborhoodOverview {
+        gatherings::neighborhood_overview(&self.world, selected_sim)
+    }
+
+    pub fn take_gathering_feedback(&mut self) -> Option<String> {
+        gatherings::take_feedback(&mut self.world)
+    }
+
     /// The archetype the editor may preselect for the person at this entity
     /// index, or `None` for "Keep current personality".
     pub fn personality_archetype_of(&self, index: u32) -> Option<u32> {
@@ -5809,6 +5877,35 @@ impl Sim {
                         fields
                     }
                     EndCardGame { session_id } => vec![44, *session_id],
+                    ScheduleGathering {
+                        host,
+                        start_hour,
+                        guest_sim_ids,
+                        include_plus_ones,
+                    } => {
+                        let mut fields = vec![
+                            45,
+                            u64::from(*host),
+                            u64::from(*start_hour),
+                            guest_sim_ids.len() as u64,
+                            include_plus_ones.len() as u64,
+                        ];
+                        fields.extend(guest_sim_ids.iter().copied().map(u64::from));
+                        fields.extend(include_plus_ones.iter().copied().map(u64::from));
+                        fields
+                    }
+                    IntroduceGatheringGuest {
+                        actor,
+                        guest_sim_id,
+                        target_sim_id,
+                    } => vec![
+                        46,
+                        u64::from(*actor),
+                        u64::from(*guest_sim_id),
+                        u64::from(*target_sim_id),
+                    ],
+                    CallGatheringDinner { actor } => vec![47, u64::from(*actor)],
+                    EndGathering { cancel } => vec![48, u64::from(*cancel)],
                     // [AP-cmd-wire] item 3: unreachable in practice, as no
                     // admin command outlives the call that staged it, but
                     // the match is exhaustive and a test pins the arm.
@@ -6292,6 +6389,8 @@ impl Sim {
         careers::hash(&self.world, &mut hasher);
         honesty::hash(&self.world, &mut hasher);
         card_games::hash(&self.world, &mut hasher);
+        neighborhood::hash(&self.world, &mut hasher);
+        gatherings::hash(&self.world, &mut hasher);
         attendance::hash(&self.world, &mut hasher);
         player_actions::hash(&self.world, &mut hasher);
         recipe_actions::hash_activity(&self.world, &mut hasher);

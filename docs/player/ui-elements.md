@@ -12,7 +12,7 @@ The paths below use the actual button and panel names. Desktop uses clicks and r
 
 Desktop: choose a name under Household in the bottom dock. Phone: use the Household name buttons along the bottom; expand the dock with the up-chevron if needed. Selecting a person changes the name, current activity, mood, satisfaction and all Sim details to that person's information.
 
-Edit sits beside the selected name and opens that person's character draft. It is hidden without a selected person. Critical needs appear after the current activity and remain visible when the dock is collapsed. When the selected person is ill, Ill: cold or Ill: flu appears between the activity and the critical needs. While their open shift is a [sick day](the-world/#sick-days), Sick day appears after the Ill tag, or on its own once they have recovered, and it goes when the person works their first minute of the shift or when the shift ends, whichever comes first. While the selected person is in a [card game](activities/#card-games), View game appears at the end of the activity line to open the live card game panel.
+Edit sits beside the selected name and opens that person's character draft. It is hidden without a selected person. Critical needs appear after the current activity and remain visible when the dock is collapsed. When the selected person is ill, Ill: cold or Ill: flu appears between the activity and the critical needs. While their open shift is a [sick day](the-world/#sick-days), Sick day appears after the Ill tag, or on its own once they have recovered, and it goes when the person works their first minute of the shift or when the shift ends, whichever comes first. While the selected person is in a [card game](activities/#card-games), View game appears at the end of the activity line to open the live card game panel. While a [get-together](activities/#gatherings) is scheduled or underway, View gathering appears on that line to open the live gathering card.
 
 Household buttons show only names, plus marks that help you spot someone who needs attention. A thermometer after a name means that person is ill. Hovering over the name reads, for example, Bill has a cold, and selecting the person adds Ill: cold to the status line under their name. A red outline and a warning triangle mean that person will die if a need stays empty. A person who is ill and in danger shows both marks, and hovering reads, for example, Bill is in danger and has a cold. The marks are not buttons of their own: choose the name to select the person.
 
@@ -104,7 +104,11 @@ Open Sim details, then People. Each row is the selected person's feeling toward 
 
 Warm does not prove both people like one another. Family is separate from the opinion. [Relationships](relationships/#directional-feelings) explains what changes each direction.
 
+Below household relationships, **Neighbors** lists persistent neighborhood residents along with their career and hours, current location and home street, recurring habit (when they have one), and whether your selected housemate has met them yet. Choose **Plan get-together** (or **View get-together** during a live gathering) from this header or from a visiting neighbor's card to open the gathering panel.
+
 :::illustration sim-people
+
+:::illustration people-neighbors
 
 ## Traits {#traits}
 
@@ -204,9 +208,9 @@ The object type appears above the model name. Click or tap the name, or focus it
 
 :::illustration object-description
 
-Enter build mode selects that exact object in Furniture, including objects without ordinary Sim actions. Bookcases offer automatic reading, buying, and selling. Buy book and Sell book show the quoted title and price when a book is available. Clean, idle dining tables offer Play cards, while dirty idle tables show Clean up until dishes are cleared; an active dining table or any participating person offers View card game. Clear orders appears when the selected person has a player-directed commitment or waiting orders to cancel. Autonomous activity can continue after cancellation.
+Enter build mode selects that exact object in Furniture, including objects without ordinary Sim actions. Bookcases offer automatic reading, buying, and selling. Buy book and Sell book show the quoted title and price when a book is available. Clean, idle dining tables offer Play cards and Plan get-together, while dirty idle tables show Clean up until dishes are cleared; an active dining table or any participating person offers View card game, and a clean or active table offers View get-together while a gathering is scheduled or live. Clear orders appears when the selected person has a player-directed commitment or waiting orders to cancel. Autonomous activity can continue after cancellation.
 
-Person menus offer Chat and Fight, plus View card game while that person is playing cards.
+Person menus offer Chat and Fight, plus View card game while that person is playing cards, or View get-together on a visiting neighbor. Clicking or tapping a visiting neighbor directly also opens **View get-together** without switching your selected housemate.
 
 :::illustration person-menu
 
@@ -215,6 +219,16 @@ Person menus offer Chat and Fight, plus View card game while that person is play
 The floating card game panel opens from Play cards or View card game on a dining table, View card game on any participating housemate, or View game beside the active dock status. Opening or closing it does not pause household time. Choose Close or Escape to dismiss the panel while leaving an active game running, or choose End game to stop the session. During setup, choose a 1 to 3 game hour duration and companions whose schedules and chairs are free; during play, inspect hands won, friendship progress, or any witnesses and missed housemates after a cheat is caught. See [card games and cheating](relationships/#card-games).
 
 :::illustration card-game
+
+### Gatherings and Invite neighbors {#gathering-panel}
+
+Choose **Plan get-together** in [People](#people) or on a clean dining table's menu to open **Invite neighbors** without pausing household time. Select **Now** or a later start hour, check any available neighbors (and any available sibling as an optional plus-one), verify the headcount breakdown and upfront $9-per-diner meal preparation bill, and choose **Pay and send invitations**. Unavailable neighbors show their shift conflict or card-game cheat distrust directly inside their row and stay disabled.
+
+Once invitations are sent, **Dinner at ...** tracks arrived and traveling guests along with each person's goal and any acted habit. Reopen it anytime from **View gathering** beside the dock status line, **View get-together** on a visiting guest or table, or **View get-together** in People. Choose **Greet** or **Introduce** when an arrived guest has unmet housemates, **Call everyone to dinner** once a guest is on the lot, **Cancel get-together** before guests arrive to refund meal prep, or **End gathering** to dismiss guests early. See [get-togethers and neighbors](relationships/#gatherings).
+
+:::illustration gathering-planner
+
+:::illustration gathering
 
 ## Build mode and Furniture {#build}
 

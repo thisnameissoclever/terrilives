@@ -17,9 +17,9 @@ use terri_core::{
 };
 use terri_data::{CompiledTraitKind, ObjectDefId};
 
-/// The living person with this `SimId`.
+/// The living resident person with this `SimId` (excludes temporary visitors).
 pub(super) fn person(world: &World, sim: u32) -> Result<Entity, AdminRefusal> {
-    edit::living_entity(world, sim).ok_or(AdminRefusal::NotAPerson)
+    edit::living_resident(world, sim).ok_or(AdminRefusal::NotAPerson)
 }
 
 /// The tick now: a timed moodlet is running while it has not yet ended.

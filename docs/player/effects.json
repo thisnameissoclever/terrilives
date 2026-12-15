@@ -1073,6 +1073,31 @@
       "review": {
         "basis": "Each other seated player independently checks whether they spot a cheat attempt (0.28 probability); only witnesses lose opinion (-0.55 to -0.85 before family scaling) and refuse another game with the cheater until feeling reaches TRUST_RECOVERY_FEELING (0.10), while players who missed it keep their current feeling."
       }
+    },
+    {
+      "id": "GatheringIntroduction",
+      "article": "relationships",
+      "section": "gatherings",
+      "sources": [
+        "crates/terri-sim/src/gatherings.rs",
+        "crates/terri-sim/src/neighborhood.rs",
+        "crates/terri-sim/src/relationship_effects.rs"
+      ],
+      "review": {
+        "basis": "Introducing an on-lot visiting guest and an on-lot resident marks both as met across MetRegistry and SavedNeighborhood and records INTRO_OPINION_LIFT (0.12, family-scaled) symmetrically between guest and resident."
+      }
+    },
+    {
+      "id": "GatheringDinner",
+      "article": "relationships",
+      "section": "gatherings",
+      "sources": [
+        "crates/terri-sim/src/gatherings.rs",
+        "crates/terri-sim/src/relationship_effects.rs"
+      ],
+      "review": {
+        "basis": "Calling everyone to dinner restores 42 Hunger for on-lot guests and at-home residents regardless of chair slots, recording DINNER_OPINION_LIFT (0.10, family-scaled) from host toward each other diner and half (0.05) back toward the host."
+      }
     }
   ],
   "systems": [
@@ -1284,6 +1309,23 @@
       ],
       "review": {
         "basis": "When a shift starts, a worker at home who is not at work or walking to work stays home if the illness severity is at least the kind's stay-home level: a cold at its worst, the flu from half its peak. The decision is made once, in the start minute, and holds if the illness ends. A sick day pays nothing, adds no trip fare and counts half the score of the same shift fully worked, where a missed shift counts zero. Go to work still sends the worker, and a worker sent and turned back before working any minute is still on a sick day. Orders for a worker home sick raise no work-conflict confirmation and the worker is not late. Sick days have no limit."
+      }
+    },
+    {
+      "id": "gatherings",
+      "article": "relationships",
+      "section": "gatherings",
+      "sources": [
+        "crates/terri-core/src/neighborhood.rs",
+        "crates/terri-sim/src/neighborhood.rs",
+        "crates/terri-sim/src/neighborhood/generator.rs",
+        "crates/terri-sim/src/gatherings.rs",
+        "web/src/ui/gathering-panel.ts",
+        "web/src/ui/people-panel.ts",
+        "web/src/render/character/contact-admission.ts"
+      ],
+      "review": {
+        "basis": "A deterministic seed builds six persistent neighbors across three nearby residences with individual careers, shifts, traits, relationships, and recurring habits updated hourly without perturbing lot simulation randomness. Scheduling a four-hour dinner charges $9 per planned diner upfront (residents plus non-declining guests) and refunds 100% if canceled before visitors arrive. Neighbors decline if shift-conflicted in the three-hour arrival window, Energy is below 18, or unrecovered card-game cheat distrust targets the host. Promoted on-lot visitors stay isolated from household funds, chores, beds, careers, and active selection, run optional habits, accept Greet/Introduce and Call everyone to dinner, and demote back to persistent story state when leaving."
       }
     }
   ],

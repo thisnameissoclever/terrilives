@@ -102,6 +102,7 @@ pub struct BedState<'w, 's> {
     talks: Query<'w, 's, &'static Socialising>,
     meal_orders: Query<'w, 's, &'static crate::player_actions::DirectedMealOrder>,
     card_games: Option<Res<'w, crate::card_games::CardGames>>,
+    gatherings: Option<Res<'w, crate::gatherings::Gatherings>>,
     agent_sims: Query<'w, 's, (Entity, &'static SimId), With<Agent>>,
 }
 
@@ -1565,11 +1566,12 @@ pub fn select_action(
     // Paired, so the held shift's sleep rhythm (issue 296, [WS-sleep])
     // joins without a seventeenth parameter, and with it each housemate's
     // illness (illness slice 2, [IL-effects]).
-    (clock, rhythm, illnesses, sim_ids): (
+    (clock, rhythm, illnesses, sim_ids, visitors): (
         Res<SimClock>,
         crate::shifts::ShiftRhythm,
         Option<Res<crate::illness::Illnesses>>,
         Query<&SimId>,
+        Query<(), With<terri_core::Visitor>>,
     ),
     mut rng: ResMut<SimRng>,
     mortality: Res<terri_core::save::SavedMortality>,
@@ -1754,13 +1756,25 @@ pub fn select_action(
         .iter()
         .map(
             |(e, pos, id, reserved, needs, eating, talking, chain, reading, chore, commuting)| {
+                let leaving_visitor = beds.gatherings.as_deref().is_some_and(|g| {
+                    g.state
+                        .on_lot_visitors
+                        .iter()
+                        .any(|v| v.sim == *id && v.leaving)
+                });
                 (
                     e,
                     *pos,
                     *id,
                     reserved,
                     *needs,
-                    eating.is_some() || talking || chain || reading || chore || commuting,
+                    eating.is_some()
+                        || talking
+                        || chain
+                        || reading
+                        || chore
+                        || commuting
+                        || leaving_visitor,
                     super::circadian::is_asleep(content.0, eating),
                 )
             },
@@ -1822,10 +1836,18 @@ pub fn select_action(
         {
             continue;
         }
+        let sim_id = sim_ids.get(agent).ok().copied();
+        let leaving_visitor = sim_id.is_some_and(|id| {
+            beds.gatherings.as_deref().is_some_and(|g| {
+                g.state
+                    .on_lot_visitors
+                    .iter()
+                    .any(|v| v.sim == id && v.leaving)
+            })
+        });
         if claimed.contains(&agent)
-            || sim_ids
-                .get(agent)
-                .is_ok_and(|id| beds.card_games.as_deref().is_some_and(|cg| cg.has_sim(*id)))
+            || leaving_visitor
+            || sim_id.is_some_and(|id| beds.card_games.as_deref().is_some_and(|cg| cg.has_sim(id)))
         {
             commands
                 .entity(agent)
@@ -1916,7 +1938,11 @@ pub fn select_action(
             let distance = distance as f32;
             let access = Access::new(definition, &content.0.sleep_tag, *facing, to, field);
             for (index, advert) in definition.interactions.iter().enumerate() {
+                let is_visitor = visitors.get(agent).is_ok();
                 if advert.book_reading {
+                    if is_visitor {
+                        continue;
+                    }
                     if let Some(choices) = reading
                         .as_ref()
                         .and_then(|r| r.0.get(&(agent, object, index as u32)))
@@ -1933,6 +1959,9 @@ pub fn select_action(
                 }
                 let sleep =
                     !content.0.sleep_tag.is_empty() && advert.tags.contains(&content.0.sleep_tag);
+                if is_visitor && sleep {
+                    continue;
+                }
                 let media_requested =
                     crate::seating::media_activity(content.0, placed.0, index as u32).is_some();
                 let media_plan = viewing.get(&(index as u32)).cloned();

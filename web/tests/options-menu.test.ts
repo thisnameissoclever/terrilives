@@ -451,8 +451,8 @@ describe('the Options flyout wired into main.ts', () => {
   });
 
   it('wires the shared compact HUD with a queue capacity refresh', () => {
-    // Opening Sim details also closes the activity log ([AL-panel] item 2).
-    expect(MAIN_TS).toContain('createCompactHud(document, () => actionQueue.invalidate(), () => {\n    optionsMenu.close();\n    activityLogPanel.close();\n  });');
+    // Opening Sim details also closes the activity log ([AL-panel] item 2) and gathering card.
+    expect(MAIN_TS).toContain('createCompactHud(document, () => actionQueue.invalidate(), () => {\n    optionsMenu.close();\n    activityLogPanel.close();\n    gatheringPanel.close();\n  });');
   });
 });
 

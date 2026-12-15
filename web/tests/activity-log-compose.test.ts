@@ -23,7 +23,7 @@ const LABELS = [
   'fight-dishes', 'Clean floor', 'radio', 'Join meal', 'cause:meal-shared', 'cause:chore-neglected', 'smalltalk',
   'Watch TV', 'cause:privacy-start', 'Shower', 'Toilet', 'Bathroom sink', 'TV stand', 'Bathtub',
   'fight', 'lounging', 'bathroom_privacy', 'socialising', 'fight-random-4', 'Cold', 'Flu',
-  'cause:card-game', 'cause:card-game-cheat',
+  'cause:card-game', 'cause:card-game-cheat', 'cause:gathering-introduction', 'cause:gathering-dinner',
 ] as const;
 const L = Object.fromEntries(LABELS.map((label, index) => [label, index])) as Record<(typeof LABELS)[number], number>;
 
@@ -513,6 +513,32 @@ describe('card game log lines', () => {
     expect(lines(store, S)).toEqual([
       'Bill: Enjoyed playing cards with Casey',
       'Bill: Caught Tim cheating at cards',
+    ]);
+  });
+
+  it('keeps gathering introductions and dinner warmth as Social entries', () => {
+    const intro = record({
+      seq: 1,
+      tick: 720,
+      kind: KIND.feeling,
+      triggers: S,
+      actor: BILL,
+      other: CASEY,
+      label: L['cause:gathering-introduction'],
+    });
+    const dinner = record({
+      seq: 2,
+      tick: 730,
+      kind: KIND.feeling,
+      triggers: S,
+      actor: CASEY,
+      other: TIM,
+      label: L['cause:gathering-dinner'],
+    });
+    const store = storeOf(intro, dinner);
+    expect(lines(store, S)).toEqual([
+      'Bill: Met Casey at a get-together',
+      'Casey: Shared dinner with Tim',
     ]);
   });
 });

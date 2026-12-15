@@ -27,6 +27,7 @@
 | Funds | Household money used for purchases and bills and increased by pay or sales. |
 | Fumble | A failed capability-linked attempt. Positive benefits and satisfaction may be reduced or absent; costs and time still matter. |
 | Game minute | The unit used for activity durations, need rates and the clock. Speed changes how many pass per real second. |
+| Get-together | A four-hour dinner gathering hosted on your lot for invited neighbors and optional sibling plus-ones, with upfront meal prep at $9 per diner. See [get-togethers and neighbors](relationships/#gatherings). |
 | Habituation | Repetition making the same activity on the same object less appealing. It fades over time without reducing ordinary need rates. |
 | Hobby | A loved activity tag that increases completion-based life satisfaction. |
 | Home shelf slot | The shelf place retained for a borrowed book until it returns. An empty-looking slot may already belong to a copy. |
@@ -39,6 +40,7 @@
 | Mood | How someone feels now, combining needs, conditions, environment, company and events. |
 | Moodlet | One named reason contributing a positive or negative amount to mood. |
 | Need | One of Hunger, Energy, Hygiene, Bladder, Social, Fun and Comfort. A fuller meter means the need is better met. |
+| Neighbor | A persistent non-household person living nearby with their own career, shift, personality, relationship history, and optional habit. See [persistent neighbors and visitors](the-world/#neighborhood). |
 | Novelty | How fresh a book feels to a particular reader. Switching physical copies does not reset it. |
 | Order | An instruction you gave a person. It has priority over their autonomous choices. |
 | Outside | The shared outdoor room name used for the yard and outdoor work. It does not make distant people passive companions. |
@@ -59,6 +61,7 @@
 | Taste | A person's lasting preference for book genres and particular titles. |
 | Title | The authored book, distinct from one owned copy. Taste, familiarity and progress follow the person and title. |
 | Type | The familiar physical kind of object, such as Armchair, Kitchen sink or Bunk bed. |
+| Visitor | A persistent neighbor temporarily on your lot during a get-together. Visitors socialize, act out personal habits, and eat without sharing household funds, beds, chores, careers, or active selection. See [persistent neighbors and visitors](the-world/#neighborhood). |
 
 ## Read more {#read-more}
 

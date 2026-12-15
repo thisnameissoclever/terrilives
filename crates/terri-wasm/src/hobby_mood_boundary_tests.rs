@@ -54,6 +54,7 @@ fn v31_payload_loads_with_empty_hobby_mood_and_rejects_a_hobby_tail() {
                 .previous
                 .previous
                 .previous
+                .previous
                 .previous,
         )
         .unwrap(),
@@ -111,6 +112,7 @@ fn private_v32_keeps_accumulated_hobby_mood_and_continues_in_current_saves() {
                 .previous
                 .previous
                 .previous
+                .previous
                 .previous,
         )
         .unwrap(),
@@ -141,6 +143,7 @@ fn v32_refuses_truncated_trailing_or_invalid_hobby_rows_without_loading_the_pref
     public_v32.extend(
         postcard::to_allocvec(
             &snapshot
+                .previous
                 .previous
                 .previous
                 .previous

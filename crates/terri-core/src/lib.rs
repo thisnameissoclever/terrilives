@@ -17,6 +17,7 @@ pub mod hash;
 pub mod ids;
 pub mod layout;
 pub mod needs;
+pub mod neighborhood;
 pub mod player_order_hash;
 pub mod rng;
 pub mod rooms;
@@ -71,6 +72,7 @@ pub mod save_v36;
 pub mod save_v37;
 pub mod save_v38;
 pub mod save_v39;
+pub mod save_v40;
 pub use save_v18::SaveSnapshotV18;
 pub use save_v19::SaveSnapshotV19;
 pub use save_v20::SaveSnapshotV20;
@@ -89,6 +91,7 @@ pub use save_v36::{SaveSnapshotV36, SavedWalkStep};
 pub use save_v37::{SaveSnapshotV37, SavedIllness};
 pub use save_v38::{SaveSnapshotV38, SavedKeptHome, SavedSickDay};
 pub use save_v39::SaveSnapshotV39;
+pub use save_v40::SaveSnapshotV40;
 pub use world_surfaces::WorldSurfaces;
 mod save_before_voice;
 pub mod windows;
@@ -108,7 +111,7 @@ pub use components::{
     Eating, Fumbled, Funds, Habituation, Hobbies, Intent, IntentQueue, Path, Personality, Position,
     Relationships, Reserved, Restless, Satisfaction, Selected, SimId, SimIdAllocator, SimName,
     Skills, SleepPlace, SleepPressure, SmartObject, Socialising, SpriteVariant, StepWork,
-    StepWorkTotal, Target, Traits, Wander,
+    StepWorkTotal, Target, Traits, Visitor, Wander,
 };
 pub use components::{Colourway, SelfPreservation};
 pub use facing::Facing;

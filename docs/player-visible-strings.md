@@ -276,3 +276,16 @@ Known gaps in what the shell can show, for the owner and the simulation work:
 - Every figure in the Go to work, on-the-way, headline and dialog lines is the simulation's own (`go_to_work_estimate_of`), so the shell works out no pay or points. When the simulation gives no estimate, the box shows its headline alone and the dialog keeps its shipped sentences.
 - The kind of illness is kept on the sick-day mark and named by the simulation's own read of a kind's label by its code (`illness_kind_label`), so a recovered or settled line names the illness after it ends and after a load. A code no kind has leaves the clause out.
 - Give {name} the flu sends the flu kind and drawn length from `flu_start_of`, and stays disabled while that read gives none.
+
+## Get-togethers and persistent neighborhood (issue 396)
+
+The neighbor and get-together text below is functional and proposed for owner review under the boundary above and [L58], reusing existing career titles, relationship band labels, and weekday names where applicable.
+
+| Surface | Strings | Source |
+| --- | --- | --- |
+| Dock control | View gathering | `web/index.html`, `web/src/main.ts` |
+| Sim details > People, Neighbors section | Neighbors; Plan get-together; View get-together; Not yet met; At home · {street}; {location} · {home street}; Visiting your house; At {workplace}; Habit: {habit label}; Unemployed | `web/src/ui/people-panel.ts`, `crates/terri-sim/src/gatherings.rs`, `crates/terri-sim/src/neighborhood.rs` |
+| Object & visitor context menus | Plan get-together; View get-together (on dining tables and visiting guests) | `web/src/ui/object-menu.ts`, `web/src/input.ts` |
+| Invite neighbors planner card | Invite neighbors; Close; Dinner at {host}'s; {Day} · Starting now (4 hours); {Day} · {hh:mm} to {hh:mm}; Now; {hh:mm}; Not yet met; {band} with host; {sponsor}'s sibling · Optional plus-one; Working {shift summary}; Working during this time; Refuses after card-game cheating; Habit: {habit label}; Food for {total} ({r} home, {g} guest/guests) · Pay now; Need ${cost} (household has ${funds}).; Pay and send invitations; Sending invitations... | `web/src/ui/gathering-panel.ts`, `crates/terri-sim/src/gatherings.rs` |
+| Active gathering card | Dinner at {host}'s; {n} guest here; {n} guests here; Starts at {hh:mm}; {n} on the way; No guests attending; Ends at {hh:mm}; Plus-one; On the way; Headed home; Eating dinner together; Declined; Declined · Work shift; Declined · Distrusts host; Declined · Too tired; Habit: {habit label}; Greet {guest}; Introduce {guest} to {resident}; Call everyone to dinner; Dinner called ({n} served); Dinner served ({n}, +{m} extra); Cancel get-together; End gathering | `web/src/ui/gathering-panel.ts`, `crates/terri-sim/src/gatherings.rs` |
+| Log & feedback lines | Introduced {guest}; Shared dinner at a get-together; Planned get-together canceled (${refund} refunded). | `web/src/ui/activity-log-words.ts`, `crates/terri-sim/src/gatherings.rs` |

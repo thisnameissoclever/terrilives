@@ -17,12 +17,13 @@ pub const SAVE_MAGIC: [u8; 8] = *b"TERRISAV";
 /// each walker whose samples differed. A load on a path corner uses that
 /// position so the walker keeps facing the way they were walking. Version 37
 /// appends illness (issue 380) to the V36 payload, version 38 appends
-/// sick days (illness slice 2) to the V37 payload, and version 39 appends
-/// personal honesty and card games (issue #394) to the V38 payload. Older
-/// schemas still load, and a save that predates a field has nothing of it
-/// to restore. V34 was used by the unpublished walk preview and stays refused:
-/// it has no public decoder.
-pub const SAVE_SCHEMA_VERSION: u16 = 39;
+/// sick days (illness slice 2) to the V37 payload, version 39 appends
+/// personal honesty and card games (issue #394) to the V38 payload, and
+/// version 40 appends persistent neighbors and get-togethers (issue #396) to
+/// the V39 payload. Older schemas still load, and a save that predates a field
+/// has nothing of it to restore. V34 was used by the unpublished walk preview
+/// and stays refused: it has no public decoder.
+pub const SAVE_SCHEMA_VERSION: u16 = 40;
 
 /// Frozen V5 envelope - [RC-save] in `docs/specs/2026-09-22-colourways.md`: the
 /// V4 envelope with each placed object's colourway appended, for the objects

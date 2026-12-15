@@ -30,6 +30,8 @@ export type MenuAction =
   | { readonly kind: 'recover-book'; readonly copy: number }
   | { readonly kind: 'play-cards'; readonly table: number }
   | { readonly kind: 'view-card-game'; readonly table?: number; readonly entity?: number }
+  | { readonly kind: 'plan-gathering' }
+  | { readonly kind: 'view-gathering' }
   | {readonly kind:'chore';readonly choreKind:number;readonly target:number}
   | { readonly kind: 'clean'; readonly surface: number; readonly dishes: readonly number[] | null }
   | { readonly kind: 'read'; readonly object: number; readonly action: string; readonly title: string }
@@ -162,6 +164,7 @@ export interface SurfaceMenuSource {
   activeCardGames?(): readonly { readonly table: number }[];
   cardGameSetup?(host: number, table: number): unknown;
   entityCardGame?(entity: number): { readonly table: number } | null;
+  activeGathering?(): unknown;
   entityName(entity: number): string;
   interactionLabels(entity: number): readonly string[];
   objectDetails?(entity: number): ObjectDetails | undefined;
@@ -175,9 +178,11 @@ export function surfaceMenuEntries(source: SurfaceMenuSource, entity: number): M
   let menu = menuEntries(source.entityName(entity), source.interactionLabels(entity), entity, source.objectDetails?.(entity));
   if (source.dishPiles?.().some((value, i) => i % 3 === 0 && value === entity)) {
     const activeGame = source.activeCardGames?.().some(game => game.table === entity) ?? false;
+    const activeGathering = source.activeGathering?.() != null;
     return { ...menu, object: entity, ...(person === null ? { needsPerson: true } : {}), entries: [
       { label: 'Clean up', enabled: person !== null, action: { kind: 'clean', surface: entity, dishes: null } },
       ...(activeGame ? [{ label: 'View card game', enabled: true, action: { kind: 'view-card-game' as const, table: entity } }] : []),
+      ...(activeGathering ? [{ label: 'View get-together', enabled: true, action: { kind: 'view-gathering' as const } }] : []),
       { label: 'Enter build mode', enabled: true, action: { kind: 'build', object: entity } },
       ...(person === null ? [] : [NOTHING]),
     ] };
@@ -200,6 +205,12 @@ export function surfaceMenuEntries(source: SurfaceMenuSource, entity: number): M
     entries.push(active
       ? { label: 'View card game', enabled: true, action: { kind: 'view-card-game', table: entity } }
       : { label: 'Play cards', enabled: person !== null, action: { kind: 'play-cards', table: entity } });
+  }
+  if (table?.length === 2 && source.activeGathering !== undefined) {
+    const activeGathering = source.activeGathering() != null;
+    entries.push(activeGathering
+      ? { label: 'View get-together', enabled: true, action: { kind: 'view-gathering' } }
+      : { label: 'Plan get-together', enabled: person !== null, action: { kind: 'plan-gathering' } });
   }
   const chores = source.choreOptions?.(entity);
   if (chores) for (let i = 0; i + 1 < chores.length; i += 2) entries.push({ ...choreEntry(chores[i], chores[i + 1]), enabled: person !== null });
@@ -244,11 +255,19 @@ export function socialMenuEntries(
   labels: readonly string[],
   target: number,
   inCardGame = false,
+  isVisitor = false,
 ): Menu {
   const entries: MenuEntry[] = labels.map((label, interaction) => ({
     label,
     action: { kind: 'talk', target, interaction },
   }));
+  if (isVisitor) {
+    entries.unshift({
+      label: 'View get-together',
+      enabled: true,
+      action: { kind: 'view-gathering' },
+    });
+  }
   if (inCardGame) {
     entries.unshift({
       label: 'View card game',

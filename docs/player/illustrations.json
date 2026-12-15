@@ -321,6 +321,21 @@
       "title": "Card game panel",
       "desktop": "images/guide/card-game-desktop.png",
       "mobile": "images/guide/card-game-mobile.png"
+    },
+    "people-neighbors": {
+      "title": "People and Neighbors list",
+      "desktop": "images/guide/people-neighbors-desktop.png",
+      "mobile": "images/guide/people-neighbors-mobile.png"
+    },
+    "gathering-planner": {
+      "title": "Invite neighbors planner",
+      "desktop": "images/guide/gathering-planner-desktop.png",
+      "mobile": "images/guide/gathering-planner-mobile.png"
+    },
+    "gathering": {
+      "title": "Active get-together panel",
+      "desktop": "images/guide/gathering-desktop.png",
+      "mobile": "images/guide/gathering-mobile.png"
     }
   },
   "crops": [
@@ -1732,6 +1747,90 @@
       "method": "Pillow crop at 1:1 size without scaling",
       "sourceSha256": "02a966e5e5abeae24bdf6dcc491e4469241bdb9d7f00b76b67183e9fe48337e1",
       "outputSha256": "02109a68bfd614276e15ba55e1a7c250e021d6af4494224d51bd0ba533cbf6c7"
+    },
+    {
+      "output": "images/guide/people-neighbors-desktop.png",
+      "source": "images/ui-people-neighbors-desktop.png",
+      "rect": {
+        "x": 600,
+        "y": 0,
+        "width": 610,
+        "height": 600
+      },
+      "sourceSnapshot": "2026-12-15-gatherings",
+      "method": "Pillow crop at 1:1 size without scaling",
+      "sourceSha256": "dcb40130a6469b9835981bfce42fd1a40ffabcba9e2ec091bf4b8767c26daa9e",
+      "outputSha256": "42b824476f42118e5504647337f2539f3493bf6d9e09a5c49228922492d66b1a"
+    },
+    {
+      "output": "images/guide/people-neighbors-mobile.png",
+      "source": "images/ui-people-neighbors-mobile.png",
+      "rect": {
+        "x": 0,
+        "y": 550,
+        "width": 780,
+        "height": 1138
+      },
+      "sourceSnapshot": "2026-12-15-gatherings",
+      "method": "Pillow crop at 1:1 size without scaling",
+      "sourceSha256": "202a03148e0bb9893635be6bc6e492e5ee9e6ff4b5ae0b28938e90dbc5859617",
+      "outputSha256": "3a6ed39c08e558baa185dfd13324b19361e7d815505aa837aedb100dd139bbd0"
+    },
+    {
+      "output": "images/guide/gathering-planner-desktop.png",
+      "source": "images/ui-gathering-planner-desktop.png",
+      "rect": {
+        "x": 420,
+        "y": 40,
+        "width": 860,
+        "height": 540
+      },
+      "sourceSnapshot": "2026-12-15-gatherings",
+      "method": "Pillow crop at 1:1 size without scaling",
+      "sourceSha256": "3f47b974607241851aef830e2dc0ac42ceee23cb7daee3682b4553b221a543d2",
+      "outputSha256": "64fb4e426aad8df50f4c0c53407342916a076a6ddc33a3ced339c549df80fc98"
+    },
+    {
+      "output": "images/guide/gathering-planner-mobile.png",
+      "source": "images/ui-gathering-planner-mobile.png",
+      "rect": {
+        "x": 0,
+        "y": 560,
+        "width": 780,
+        "height": 1128
+      },
+      "sourceSnapshot": "2026-12-15-gatherings",
+      "method": "Pillow crop at 1:1 size without scaling",
+      "sourceSha256": "5ce063eba2db3626d8df75942256c4b3a0d70a862da8a4c55bbaced07c08dd04",
+      "outputSha256": "61245dde3a27db6316354adde8661c271183a37fc0ca0a98bead348f03ca4045"
+    },
+    {
+      "output": "images/guide/gathering-desktop.png",
+      "source": "images/ui-gathering-desktop.png",
+      "rect": {
+        "x": 165,
+        "y": 40,
+        "width": 1115,
+        "height": 680
+      },
+      "sourceSnapshot": "2026-12-15-gatherings",
+      "method": "Pillow crop at 1:1 size without scaling",
+      "sourceSha256": "17c385f2c19c90c20a26e008fb686923b1e8f1b7bf8a29f41a83a177a13f0393",
+      "outputSha256": "48f163949e17d9e7f794bc7f05cf23cc4d7e530c8e4fdf1f27a1069244370bb3"
+    },
+    {
+      "output": "images/guide/gathering-mobile.png",
+      "source": "images/ui-gathering-mobile.png",
+      "rect": {
+        "x": 0,
+        "y": 560,
+        "width": 780,
+        "height": 1128
+      },
+      "sourceSnapshot": "2026-12-15-gatherings",
+      "method": "Pillow crop at 1:1 size without scaling",
+      "sourceSha256": "7c421e14b776595513b7b7f014d0db0a131c11ddfe3c88b5a8f42a6d5f238c66",
+      "outputSha256": "ffa4bb4d2880e59a0971cab8543887b15bab191ba599d52be6e3f41d8bc7c9a2"
     }
   ]
 }

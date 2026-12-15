@@ -87,6 +87,8 @@ export function appreciatedMeal(other: string): string { return `Appreciated ${o
 export function appreciatedChore(other: string): string { return `Appreciated ${other}'s chore`; }
 export function resentedNeglectedChore(other: string): string { return `Resented ${other}'s neglected chore`; }
 export function enjoyedCardGame(other: string): string { return `Enjoyed playing cards with ${other}`; }
+export function metDuringGathering(other: string): string { return `Met ${other} at a get-together`; }
+export function sharedGatheringDinner(other: string): string { return `Shared dinner with ${other}`; }
 
 /**
  * An object's type label, such as Bathroom sink, as it reads after "the" in

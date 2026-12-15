@@ -164,6 +164,42 @@ pub fn drain_commands(world: &mut World) {
                 flush_ordinary(world);
                 crate::card_games::end_from_command(world, session_id);
             }
+            SimCommand::ScheduleGathering {
+                host,
+                start_hour,
+                guest_sim_ids,
+                include_plus_ones,
+            } => {
+                flush_ordinary(world);
+                crate::gatherings::schedule_from_command(
+                    world,
+                    host,
+                    start_hour,
+                    guest_sim_ids,
+                    include_plus_ones,
+                );
+            }
+            SimCommand::IntroduceGatheringGuest {
+                actor,
+                guest_sim_id,
+                target_sim_id,
+            } => {
+                flush_ordinary(world);
+                crate::gatherings::introduce_from_command(
+                    world,
+                    actor,
+                    guest_sim_id,
+                    target_sim_id,
+                );
+            }
+            SimCommand::CallGatheringDinner { actor } => {
+                flush_ordinary(world);
+                crate::gatherings::call_dinner_from_command(world, actor);
+            }
+            SimCommand::EndGathering { cancel } => {
+                flush_ordinary(world);
+                crate::gatherings::end_from_command(world, cancel);
+            }
             SimCommand::PlaceObject {
                 object,
                 x,

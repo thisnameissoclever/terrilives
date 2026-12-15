@@ -70,8 +70,8 @@ pub struct Edit<'a> {
     pub ties: &'a [(u32, Option<Relation>)],
 }
 
-/// The living person with this permanent SimId, if there is one. The dead
-/// keep their SimId in records but have no `Agent` entity.
+/// The living person (resident or visiting neighbor) with this permanent SimId,
+/// if there is one. The dead keep their SimId in records but have no `Agent` entity.
 pub fn living_entity(world: &World, sim_id: u32) -> Option<Entity> {
     let mut query = world.try_query::<(Entity, &Agent, &SimId)>()?;
     query
@@ -80,10 +80,21 @@ pub fn living_entity(world: &World, sim_id: u32) -> Option<Entity> {
         .map(|(entity, _, _)| entity)
 }
 
+/// The living household resident (excluding temporary `Visitor` guests) with
+/// this permanent `SimId`.
+pub fn living_resident(world: &World, sim_id: u32) -> Option<Entity> {
+    let mut query = world
+        .try_query_filtered::<(Entity, &SimId), (With<Agent>, Without<terri_core::Visitor>)>()?;
+    query
+        .iter(world)
+        .find(|(_, id)| id.0 == sim_id)
+        .map(|(entity, _)| entity)
+}
+
 /// Checks the whole edit in [ES-atomic]'s order. Writes nothing.
 pub fn validate(world: &World, edit: &Edit) -> Result<(Entity, String), EditRefusal> {
     let content = world.resource::<Content>().0;
-    let entity = living_entity(world, edit.sim).ok_or(EditRefusal::UnknownPerson)?;
+    let entity = living_resident(world, edit.sim).ok_or(EditRefusal::UnknownPerson)?;
     let name = validate_name(content, edit.name)?;
     if let Some(personality) = edit.personality {
         if personality as usize >= content.personalities.len() {
@@ -95,7 +106,7 @@ pub fn validate(world: &World, edit: &Edit) -> Result<(Entity, String), EditRefu
         if *relative == edit.sim {
             return Err(EditRefusal::SelfTie);
         }
-        if living_entity(world, *relative).is_none() {
+        if living_resident(world, *relative).is_none() {
             return Err(EditRefusal::UnknownRelative);
         }
         if edit.ties[..at]

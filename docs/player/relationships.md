@@ -161,6 +161,18 @@ Each other seated player checks independently to spot a cheat when it happens. A
 Each completed hand adds a 0.025 baseline opinion lift before compatibility and family multipliers. Honesty runs from 1 to 100, scaling the once-per-game cheat attempt chance from 0.5% at 100 to roughly 25% at 1. Each other seated player rolls an independent 28% chance to spot that cheat when it occurs. Catching a cheat subtracts from 0.55 to 0.85 opinion points before family scaling, and distrust clears once feeling reaches at least 0.10.
 :::
 
+## Get-togethers and neighbors {#gatherings}
+
+Persistent neighbors live in separate nearby households with their own careers, shifts, traits, relationships, and recurring habits. Open [People](ui-elements/#people) inside Sim details or right-click a clean dining table to open Invite neighbors and schedule a four-hour dinner get-together for today or a later hour.
+
+Available neighbors accept invitations when they are rested and not working during that window. Siblings in the same neighbor household can be invited together as an optional plus-one when available. Neighbors whose card-game trust toward the host has not yet recovered above the threshold decline to attend that host's gathering. Declined guests do not add to the upfront $9-per-diner meal preparation bill, and canceling a planned gathering before any visitor arrives refunds that bill.
+
+While guests are on your lot, visitors socialize autonomously, act out personal habits, and share meals, while remaining outside household funds, chores, bed claims, career assignments, and active selection. Choosing **Introduce** marks an unmet resident and visiting guest as introduced and gives both sides a mutual opinion lift (scaled by family ties if related). Calling **everyone to dinner** refills Hunger for attending guests and at-home residents regardless of whether total diners exceed dining chair slots, warming the host toward each diner and guests halfway back toward the host.
+
+:::numbers Numbers and limits
+Food preparation costs $9 per planned diner (residents plus attending guests) and refunds 100% if canceled before any guest arrives. Invitations decline on a shift overlapping the three-hour arrival window, Energy below 18, or unrecovered card-game cheat distrust toward the host. Each introduction grants a 0.12 mutual opinion baseline before family scaling. Calling everyone to dinner restores 42 Hunger and grants a 0.10 opinion baseline from the host toward each dining guest (0.05 in return).
+:::
+
 ## Family, fading feelings and loss {#family-and-decay}
 
 Partners, parents, children and siblings have family ties separate from opinion. Family strengthens positive opinion events and softens negative ones. It also adds a separate Social-company bonus. Being related does not make an incompatible topic or privacy violation consequence-free.

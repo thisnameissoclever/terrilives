@@ -31,10 +31,14 @@ pub enum RelationshipCause {
     CardGame,
     /// Loss of respect from catching a card-game companion cheating.
     CardGameCheat,
+    /// Warmth sparked by an introduction between a resident and visitor.
+    GatheringIntroduction,
+    /// Warmth shared over a household dinner get-together.
+    GatheringDinner,
 }
 
 impl RelationshipCause {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 20] = [
         Self::Conversation,
         Self::LowNeedInterruption,
         Self::CriticalNeedInterruption,
@@ -53,6 +57,8 @@ impl RelationshipCause {
         Self::MealShared,
         Self::CardGame,
         Self::CardGameCheat,
+        Self::GatheringIntroduction,
+        Self::GatheringDinner,
     ];
 
     /// The cause's entry in the activity log's label table, which the shell
@@ -77,6 +83,8 @@ impl RelationshipCause {
             Self::MealShared => "cause:meal-shared",
             Self::CardGame => "cause:card-game",
             Self::CardGameCheat => "cause:card-game-cheat",
+            Self::GatheringIntroduction => "cause:gathering-introduction",
+            Self::GatheringDinner => "cause:gathering-dinner",
         }
     }
 }
@@ -211,10 +219,11 @@ fn forward(
         RelationshipCause::Proximity
         | RelationshipCause::Incompatibility
         | RelationshipCause::Decay => {}
-        // A child of the eater's finished meal, shown under Social, or standalone card warmth.
-        RelationshipCause::MealShared | RelationshipCause::CardGame => {
-            log.appreciation(pack, effect)
-        }
+        // A child of the eater's finished meal, shown under Social, or standalone warmth.
+        RelationshipCause::MealShared
+        | RelationshipCause::CardGame
+        | RelationshipCause::GatheringIntroduction
+        | RelationshipCause::GatheringDinner => log.appreciation(pack, effect),
     }
 }
 

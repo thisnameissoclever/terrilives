@@ -3458,6 +3458,123 @@
       },
       "htmlSha256": "5ec1207eb6e9919d8df00ae1fb96f1d485313fe93991eb7fd55a2bb1cca5bf30",
       "bundleSha256": "9ecce6630ad2bf48f07124968eb433e232ac84864840ab5f0b591c1696f3fb5e"
+    },
+    {
+      "id": "people-neighbors",
+      "section": "people",
+      "description": "The People tab in Sim details showing household relationships above the persistent Neighbors list and Plan get-together control.",
+      "access": "Select a living housemate, choose Sim details, then People.",
+      "sourceSnapshot": "2026-12-15-gatherings",
+      "desktop": "images/guide/people-neighbors-desktop.png",
+      "mobile": "images/guide/people-neighbors-mobile.png",
+      "imageSha256": {
+        "desktop": "42b824476f42118e5504647337f2539f3493bf6d9e09a5c49228922492d66b1a",
+        "mobile": "3a6ed39c08e558baa185dfd13324b19361e7d815505aa837aedb100dd139bbd0"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 610,
+          "height": 600,
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of a played household on the production build of this branch, cropped 1:1 around Sim details > People and the Neighbors list.",
+          "sourceImageSha256": "dcb40130a6469b9835981bfce42fd1a40ffabcba9e2ec091bf4b8767c26daa9e"
+        },
+        "mobile": {
+          "width": 780,
+          "height": 1138,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 2,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of a played household on the production build of this branch, cropped 1:1 around Sim details > People, the Neighbors list, and the dock.",
+          "sourceImageSha256": "202a03148e0bb9893635be6bc6e492e5ee9e6ff4b5ae0b28938e90dbc5859617"
+        }
+      },
+      "htmlSha256": "77bd6d3c1f9e198cc3522d5d13a592d87db43194b7c9e86648248d01709bfa1c",
+      "bundleSha256": "99e45b7e2305cc9559baad8a3e105eecb10c39c8982a40645955963f02414d95"
+    },
+    {
+      "id": "gathering-planner",
+      "section": "gathering-panel",
+      "description": "The floating Invite neighbors card showing start times, selectable neighbors, an optional sibling plus-one, dinner headcount breakdown, and upfront meal prep cost.",
+      "access": "Choose Plan get-together from Sim details > People or from a clean dining table menu.",
+      "sourceSnapshot": "2026-12-15-gatherings",
+      "desktop": "images/guide/gathering-planner-desktop.png",
+      "mobile": "images/guide/gathering-planner-mobile.png",
+      "imageSha256": {
+        "desktop": "64fb4e426aad8df50f4c0c53407342916a076a6ddc33a3ced339c549df80fc98",
+        "mobile": "61245dde3a27db6316354adde8661c271183a37fc0ca0a98bead348f03ca4045"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 860,
+          "height": 540,
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of the Invite neighbors planner on the production build of this branch, cropped 1:1 around the floating card and living space.",
+          "sourceImageSha256": "3f47b974607241851aef830e2dc0ac42ceee23cb7daee3682b4553b221a543d2"
+        },
+        "mobile": {
+          "width": 780,
+          "height": 1128,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 2,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of the Invite neighbors planner on the production build of this branch, cropped 1:1 around the card and bottom dock.",
+          "sourceImageSha256": "5ce063eba2db3626d8df75942256c4b3a0d70a862da8a4c55bbaced07c08dd04"
+        }
+      },
+      "htmlSha256": "77bd6d3c1f9e198cc3522d5d13a592d87db43194b7c9e86648248d01709bfa1c",
+      "bundleSha256": "99e45b7e2305cc9559baad8a3e105eecb10c39c8982a40645955963f02414d95"
+    },
+    {
+      "id": "gathering",
+      "section": "gathering-panel",
+      "description": "Live Dinner gathering panel showing arrived guests, introduction and dinner controls, an arriving visitor at the doorway, and the View gathering dock button.",
+      "access": "Send invitations from Invite neighbors or choose View gathering in the bottom dock, View get-together on a visitor, or View get-together on a dining table.",
+      "sourceSnapshot": "2026-12-15-gatherings",
+      "desktop": "images/guide/gathering-desktop.png",
+      "mobile": "images/guide/gathering-mobile.png",
+      "imageSha256": {
+        "desktop": "48f163949e17d9e7f794bc7f05cf23cc4d7e530c8e4fdf1f27a1069244370bb3",
+        "mobile": "ffa4bb4d2880e59a0971cab8543887b15bab191ba599d52be6e3f41d8bc7c9a2"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 1115,
+          "height": 680,
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of a live dinner gathering on the production build of this branch, cropped 1:1 around the arriving visitor, live panel, and View gathering dock control.",
+          "sourceImageSha256": "17c385f2c19c90c20a26e008fb686923b1e8f1b7bf8a29f41a83a177a13f0393"
+        },
+        "mobile": {
+          "width": 780,
+          "height": 1128,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 2,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of a live dinner gathering on the production build of this branch, cropped 1:1 around the live panel and View gathering dock control.",
+          "sourceImageSha256": "7c421e14b776595513b7b7f014d0db0a131c11ddfe3c88b5a8f42a6d5f238c66"
+        }
+      },
+      "htmlSha256": "77bd6d3c1f9e198cc3522d5d13a592d87db43194b7c9e86648248d01709bfa1c",
+      "bundleSha256": "99e45b7e2305cc9559baad8a3e105eecb10c39c8982a40645955963f02414d95"
     }
   ],
   "uiSections": {
