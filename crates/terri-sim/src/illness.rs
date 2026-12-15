@@ -242,7 +242,7 @@ fn roll_origins(world: &mut World) {
     }
     let stream = crate::relationship_dynamics::stream_digest(world);
     let mut people: Vec<SimId> = world
-        .query_filtered::<&SimId, With<Agent>>()
+        .query_filtered::<&SimId, (With<Agent>, Without<terri_core::Visitor>)>()
         .iter(world)
         .copied()
         .collect();

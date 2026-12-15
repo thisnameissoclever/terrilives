@@ -733,7 +733,7 @@ export class GatheringPanel {
     endBtn.type = 'button';
     endBtn.className = 'hud-button';
     const isCancel = active.phase === 'planned';
-    endBtn.textContent = isCancel ? 'Cancel get-together' : 'End gathering';
+    endBtn.textContent = isCancel ? 'Cancel get-together' : 'End get-together';
     setActionIntent(endBtn, isCancel ? 'destructive' : 'negative');
     endBtn.addEventListener('click', () => {
       if (this.source.endGathering(isCancel) && isCancel) {

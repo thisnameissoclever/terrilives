@@ -163,7 +163,9 @@ fn queued_work_commands(sim: &Sim) -> Vec<(u32, SavedQueuedWorkCommand)> {
         // Issue 380: schema thirty-seven places illness settings itself, so
         // this list's positions count the queue without them.
         .filter(|command| {
-            !super::v18::is_illness_command(command) && !super::v18::is_card_game_command(command)
+            !super::v18::is_illness_command(command)
+                && !super::v18::is_card_game_command(command)
+                && !super::v18::is_gathering_command(command)
         })
         .enumerate()
         .filter_map(|(position, command)| match *command {

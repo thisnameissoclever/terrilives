@@ -9,5 +9,9 @@ Housemates can play card games around a dining table, get to know persistent nei
 - Added an Honesty score for each housemate under Personality, habits, and bed in Sim details.
 - Added rare cheating attempts influenced by each housemate's Honesty, where witnesses who catch the cheat lose trust and refuse another game until trust recovers, while those who missed it keep their current feelings.
 - Added a persistent six-person neighborhood under Neighbors in Sim details > People, tracking each neighbor's home street, career, work shift, feelings, and recurring habit while away or visiting.
-- Added Invite neighbors and live dinner get-together cards opened from Plan get-together in People or on a clean dining table menu, plus View gathering in the bottom dock and View get-together on tables or visiting guests, without pausing household time.
-- Added optional sibling plus-ones, upfront meal preparation pricing with full cancellation refunds before arrivals, automatic shift/exhaustion/card-cheat declines, in-visit Greet and Introduce actions, and Call everyone to dinner without requiring a chair for every diner.
+- Added Invite neighbors and live dinner get-together cards opened from Plan get-together in People or on a clean dining table menu, plus View get-together in the bottom dock and on tables or visiting guests, without pausing household time.
+- Added optional sibling plus-ones when inviting neighbors to a get-together.
+- Added upfront meal preparation pricing at $9 per planned diner, with a 100% refund when you cancel a scheduled future-hour get-together before its start time.
+- Added automatic declines when an invited neighbor has an overlapping work shift, low energy, or unrecovered card-game distrust toward the host.
+- Added Greet and Introduce controls during a gathering so visiting neighbors and housemates can get to know one another.
+- Added Call everyone to dinner during a gathering to feed attending guests and at-home housemates even without a dining chair for every diner.

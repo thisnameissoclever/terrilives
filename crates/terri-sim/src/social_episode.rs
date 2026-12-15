@@ -172,6 +172,22 @@ pub(crate) fn interrupt_casual_for_card_game(world: &mut World, person: Entity) 
 }
 
 pub(crate) fn forget_person(world: &mut World, person: Entity) {
+    forget_person_with_reason(world, person, "Initiator died", "Recipient died");
+}
+
+pub(crate) fn depart_person(world: &mut World, person: Entity) {
+    forget_person_with_reason(world, person, "Visitor left", "Visitor left");
+}
+
+fn forget_person_with_reason(
+    world: &mut World,
+    person: Entity,
+    initiator_reason: &str,
+    recipient_reason: &str,
+) {
+    if !world.contains_resource::<SocialEpisodes>() {
+        return;
+    }
     requests::forget_person(world, person);
     let owned: Vec<_> = world
         .get_resource::<crate::player_actions::PlayerActions>()
@@ -191,9 +207,9 @@ pub(crate) fn forget_person(world: &mut World, person: Entity) {
             id,
             "failed",
             Some(if actor == person {
-                "Initiator died"
+                initiator_reason
             } else {
-                "Recipient died"
+                recipient_reason
             }),
         );
     }
@@ -214,6 +230,9 @@ pub(crate) fn forget_person(world: &mut World, person: Entity) {
     episodes
         .rendezvous
         .retain(|&recipient, initiator| recipient != person && *initiator != person);
+    episodes
+        .incoming
+        .retain(|&k, &mut v| k != person && v != person);
     episodes.topics.retain(|owner, _| !topics.contains(owner));
     episodes.communal.remove(&person);
     for episode in episodes.communal.values_mut() {

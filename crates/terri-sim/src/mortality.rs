@@ -107,7 +107,7 @@ pub(crate) fn tick(world: &mut World) {
     }
 }
 
-fn clear_action(world: &mut World, entity: Entity) {
+pub(crate) fn clear_action(world: &mut World, entity: Entity) {
     world.entity_mut(entity).remove::<(
         Target,
         terri_core::SleepPlace,

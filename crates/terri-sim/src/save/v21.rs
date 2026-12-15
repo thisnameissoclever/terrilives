@@ -39,6 +39,7 @@ pub(crate) fn capture(sim: &Sim) -> SaveSnapshotV21 {
             !super::v18::is_work_command(command)
                 && !super::v18::is_illness_command(command)
                 && !super::v18::is_card_game_command(command)
+                && !super::v18::is_gathering_command(command)
         })
         .enumerate()
         .filter_map(|(position, command)| saved_command(command).map(|row| (position as u32, row)))

@@ -685,25 +685,29 @@ fn repeat_visit_remembers_introductions_and_advances_habit_callbacks() {
 
 #[test]
 fn seeded_cast_is_repeatable_and_distinct_across_seeds() {
-    let mut world_a1 = Sim::new_from_shipped_lot();
-    let mut world_a2 = Sim::new_from_shipped_lot();
-    let mut world_b = Sim::new_from_shipped_lot();
+    let world_a1 = Sim::new_from_shipped_lot();
+    let world_a2 = Sim::new_from_shipped_lot();
+    let world_b = Sim::new_from_shipped_lot();
     let pack = terri_data::pack();
+    let ids_a1: Vec<u32> = resident_entities(&world_a1)
+        .into_iter()
+        .map(|(id, _)| id.0)
+        .collect();
+    let ids_a2: Vec<u32> = resident_entities(&world_a2)
+        .into_iter()
+        .map(|(id, _)| id.0)
+        .collect();
+    let ids_b: Vec<u32> = resident_entities(&world_b)
+        .into_iter()
+        .map(|(id, _)| id.0)
+        .collect();
 
-    let hood_a1 = crate::neighborhood::generator::generate_initial(
-        world_a1.world_mut(),
-        pack,
-        NEIGHBORHOOD_SEED,
-        0,
-    );
-    let hood_a2 = crate::neighborhood::generator::generate_initial(
-        world_a2.world_mut(),
-        pack,
-        NEIGHBORHOOD_SEED,
-        0,
-    );
+    let hood_a1 =
+        crate::neighborhood::generator::generate_initial(&ids_a1, pack, NEIGHBORHOOD_SEED, 0);
+    let hood_a2 =
+        crate::neighborhood::generator::generate_initial(&ids_a2, pack, NEIGHBORHOOD_SEED, 0);
     let hood_b = crate::neighborhood::generator::generate_initial(
-        world_b.world_mut(),
+        &ids_b,
         pack,
         NEIGHBORHOOD_SEED ^ 0x55AA_55AA_1234,
         0,
@@ -713,4 +717,423 @@ fn seeded_cast_is_repeatable_and_distinct_across_seeds() {
     let names_a: Vec<&str> = hood_a1.neighbors.iter().map(|n| n.name.as_str()).collect();
     let names_b: Vec<&str> = hood_b.neighbors.iter().map(|n| n.name.as_str()).collect();
     assert_ne!(names_a, names_b);
+}
+
+#[test]
+fn departing_visitor_clears_transient_state_skips_illness_and_roundtrips_v40() {
+    let mut sim = Sim::new_from_shipped_lot();
+    crate::neighborhood::ensure_initialized(sim.world_mut());
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::SetCommonIllness { enabled: true });
+    sim.flush_commands();
+
+    let res = resident_entities(&sim);
+    let (res_sim, res_entity) = res[0];
+    let visitor_sim = SimId(NEIGHBOR_SIM_ID_BASE);
+    let visitor_entity = crate::neighborhood::promote_to_active_lot(sim.world_mut(), visitor_sim)
+        .expect("visitor promoted");
+
+    // Step straight across illness.roll_minute with visitor present on lot.
+    let pack = sim.world().resource::<crate::Content>().0;
+    let day_ticks = u64::from(pack.tuning.day_ticks.max(1));
+    let target_tick = (day_ticks * 2) + u64::from(pack.illness.roll_minute);
+    sim.world_mut().resource_mut::<SimClock>().tick = target_tick.saturating_sub(1);
+    sim.tick();
+    assert!(
+        sim.world()
+            .resource::<crate::illness::Illnesses>()
+            .get(visitor_sim)
+            .is_none(),
+        "visitors must not catch household illnesses on roll_minute"
+    );
+
+    // Populate TopicMemory, PresenceFade, Fights, CompanyMood, SocialConflicts, and IntentQueue.
+    let cap = crate::save::MAX_LIST_ENTRIES;
+    let now = sim.world().resource::<SimClock>().tick;
+    sim.world_mut()
+        .resource_mut::<crate::topic_memory::TopicMemory>()
+        .remember(
+            crate::topic_memory::Memory {
+                knower: res_sim,
+                other: visitor_sim,
+                tag: "reading".into(),
+                preference: 0.6,
+                tick: now,
+            },
+            cap,
+        );
+    sim.world_mut()
+        .resource_mut::<crate::presence_fade::PresenceFade>()
+        .refresh(visitor_sim, 0, now, 60);
+    sim.world_mut()
+        .resource_mut::<crate::fights::Fights>()
+        .timers
+        .record(visitor_sim, now + 60);
+    crate::company_mood::from_validated_rows(sim.world_mut(), vec![(res_sim, visitor_sim, 100)]);
+    if let Some(mut queue) = sim
+        .world_mut()
+        .get_mut::<terri_core::IntentQueue>(res_entity)
+    {
+        queue.push(terri_core::Intent {
+            cleanup: None,
+            chore: None,
+            object: visitor_entity,
+            interaction: 0,
+        });
+    }
+
+    crate::neighborhood::demote_to_story_tier(sim.world_mut(), visitor_sim);
+
+    assert!(sim
+        .world()
+        .resource::<crate::placement::sale::RetiredIndices>()
+        .as_slice()
+        .contains(&visitor_entity.index_u32()));
+    assert!(sim
+        .world()
+        .resource::<crate::topic_memory::TopicMemory>()
+        .entries()
+        .is_empty());
+    assert!(sim
+        .world()
+        .resource::<crate::presence_fade::PresenceFade>()
+        .entries()
+        .is_empty());
+    assert!(sim
+        .world()
+        .resource::<crate::fights::Fights>()
+        .timers
+        .entries()
+        .is_empty());
+    assert!(crate::company_mood::rows(sim.world()).is_empty());
+    assert!(sim
+        .world()
+        .get::<terri_core::IntentQueue>(res_entity)
+        .is_none_or(|q| !q.names(visitor_entity)));
+
+    let snap = sim
+        .try_save_snapshot_v40()
+        .expect("V40 saves after visitor departure");
+    let mut reloaded = Sim::new_from_shipped_lot();
+    reloaded
+        .load_snapshot_v40(snap)
+        .expect("V40 loads cleanly after visitor departure");
+    assert_eq!(reloaded.world_hash(), sim.world_hash());
+}
+
+#[test]
+fn gathering_commands_before_earlier_schema_commands_preserve_queue_order() {
+    let mut sim = Sim::new_from_shipped_lot();
+    let res = resident_entities(&sim);
+    let host = res[2].1.index_u32();
+    let res0 = res[0].1.index_u32();
+    let table = dining_table_index(&sim);
+
+    let expected = vec![
+        SimCommand::ScheduleGathering {
+            host,
+            start_hour: 19,
+            guest_sim_ids: vec![NEIGHBOR_SIM_ID_BASE],
+            include_plus_ones: vec![],
+        },
+        SimCommand::SetJobSearch {
+            agent: res0,
+            search: false,
+        },
+        SimCommand::AssignCareerShift {
+            agent: res0,
+            path: 0,
+            shift: 0,
+        },
+        SimCommand::GoToWork { agent: res0 },
+        SimCommand::SetCommonIllness { enabled: true },
+        SimCommand::StartCardGame {
+            host,
+            table,
+            guests: vec![res0],
+            duration_ticks: 36,
+        },
+        SimCommand::EndGathering { cancel: true },
+    ];
+    for cmd in &expected {
+        sim.world_mut()
+            .resource_mut::<CommandQueue>()
+            .push(cmd.clone());
+    }
+
+    let snap = sim
+        .try_save_snapshot_v40()
+        .expect("saves V40 command order");
+    let mut reloaded = Sim::new_from_shipped_lot();
+    reloaded
+        .load_snapshot_v40(snap)
+        .expect("restores interleaved gathering and earlier schema commands");
+    assert_eq!(
+        reloaded.world().resource::<CommandQueue>().as_slice(),
+        expected.as_slice()
+    );
+}
+
+#[test]
+fn uninitialized_preview_and_planner_show_per_resident_met_status() {
+    let sim = Sim::new_from_shipped_lot();
+    assert!(
+        sim.world().get_resource::<Neighborhood>().is_none(),
+        "test starts before neighborhood initialization"
+    );
+    let res = resident_entities(&sim);
+    let bill_sim = res[1].0 .0;
+    let bill_entity = res[1].1.index_u32();
+    let casey_sim = res[2].0 .0;
+    let casey_entity = res[2].1.index_u32();
+
+    let casey_overview = crate::gatherings::neighborhood_overview(sim.world(), Some(casey_sim));
+    assert!(
+        casey_overview.neighbors.iter().all(|n| n.met_by_household),
+        "Casey starts having met every seeded neighbor even before initialization"
+    );
+    assert!(
+        casey_overview
+            .neighbors
+            .iter()
+            .all(|n| n.feeling_with_selected != 0.0),
+        "Casey starts with non-zero seeded feelings in preview"
+    );
+
+    let bill_overview = crate::gatherings::neighborhood_overview(sim.world(), Some(bill_sim));
+    let bill_unmet: Vec<bool> = bill_overview
+        .neighbors
+        .iter()
+        .map(|n| n.met_by_household)
+        .collect();
+    assert_eq!(bill_unmet, vec![true, false, true, true, false, false]);
+
+    let casey_plan =
+        crate::gatherings::planner_view(sim.world(), casey_entity, 19).expect("Casey planner");
+    assert!(casey_plan.neighbors.iter().all(|n| n.met_household));
+
+    let bill_plan =
+        crate::gatherings::planner_view(sim.world(), bill_entity, 19).expect("Bill planner");
+    let bill_plan_met: Vec<bool> = bill_plan
+        .neighbors
+        .iter()
+        .map(|n| n.met_household)
+        .collect();
+    assert_eq!(bill_plan_met, vec![true, false, true, true, false, false]);
+}
+
+#[test]
+fn zeroed_resident_feeling_persists_across_demote_and_repromote() {
+    let mut sim = Sim::new_from_shipped_lot();
+    crate::neighborhood::ensure_initialized(sim.world_mut());
+    let res = resident_entities(&sim);
+    let (casey_sim, casey_entity) = res[2];
+    let neighbor_sim = SimId(NEIGHBOR_SIM_ID_BASE);
+
+    assert!(
+        crate::neighborhood::feeling_between(sim.world(), casey_sim, neighbor_sim) > 0.2,
+        "Casey starts warm toward Mara"
+    );
+
+    crate::neighborhood::promote_to_active_lot(sim.world_mut(), neighbor_sim).expect("promoted");
+    sim.world_mut()
+        .entity_mut(casey_entity)
+        .get_mut::<terri_core::Relationships>()
+        .unwrap()
+        .set(neighbor_sim, 0.0);
+
+    crate::neighborhood::demote_to_story_tier(sim.world_mut(), neighbor_sim);
+    assert_eq!(
+        crate::neighborhood::feeling_between(sim.world(), casey_sim, neighbor_sim),
+        0.0,
+        "zeroed feeling must not revert to off-lot seed after departure"
+    );
+
+    crate::neighborhood::promote_to_active_lot(sim.world_mut(), neighbor_sim).expect("repromoted");
+    let live = sim
+        .world()
+        .get::<terri_core::Relationships>(casey_entity)
+        .map_or(0.0, |r| r.feeling(neighbor_sim));
+    assert_eq!(
+        live, 0.0,
+        "re-promotion must not restore overwritten initial feeling"
+    );
+}
+
+#[test]
+fn dinners_served_excludes_residents_currently_at_work() {
+    let mut sim = Sim::new_from_shipped_lot();
+    let day_ticks = u64::from(
+        sim.world()
+            .resource::<crate::Content>()
+            .0
+            .tuning
+            .day_ticks
+            .max(24),
+    );
+    sim.world_mut().resource_mut::<SimClock>().tick = (day_ticks * 18) / 24;
+    crate::neighborhood::ensure_initialized(sim.world_mut());
+
+    let res = resident_entities(&sim);
+    let casey_entity = res[2].1.index_u32();
+    let at_work_entity = res[0].1;
+    sim.world_mut()
+        .entity_mut(at_work_entity)
+        .insert(terri_core::AtWork {
+            remaining_ticks: 60,
+        });
+
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::ScheduleGathering {
+            host: casey_entity,
+            start_hour: 18,
+            guest_sim_ids: vec![NEIGHBOR_SIM_ID_BASE, NEIGHBOR_SIM_ID_BASE + 1],
+            include_plus_ones: vec![],
+        });
+    sim.flush_commands();
+    for _ in 0..20 {
+        sim.tick();
+    }
+
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::CallGatheringDinner {
+            actor: casey_entity,
+        });
+    sim.flush_commands();
+
+    let view = sim.active_gathering().expect("active gathering view");
+    // 2 guests + 2 at-home residents (Tim is AtWork).
+    assert_eq!(view.dinners_served, 4);
+}
+
+#[test]
+fn exhaustion_only_decline_names_exhaustion_without_blaming_shifts_or_distrust() {
+    let mut sim = Sim::new_from_shipped_lot();
+    crate::neighborhood::ensure_initialized(sim.world_mut());
+    {
+        let mut hood = sim.world_mut().resource_mut::<Neighborhood>();
+        let neighbor = &mut hood.state.neighbors[3];
+        neighbor.career = None;
+        neighbor.needs[terri_core::NeedId::Energy.index()] = 10.0;
+    }
+    let neighbor_id = sim.world().resource::<Neighborhood>().state.neighbors[3]
+        .sim
+        .0;
+    let host_entity = resident_entities(&sim)[2].1.index_u32();
+
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::ScheduleGathering {
+            host: host_entity,
+            start_hour: 18,
+            guest_sim_ids: vec![neighbor_id],
+            include_plus_ones: vec![],
+        });
+    sim.flush_commands();
+
+    let feedback = crate::gatherings::take_feedback(sim.world_mut()).expect("feedback set");
+    assert!(feedback.contains("exhaustion"), "got: {feedback}");
+    assert!(!feedback.contains("work shifts"), "got: {feedback}");
+    assert!(!feedback.contains("distrust"), "got: {feedback}");
+}
+
+#[test]
+fn habit_visitor_walks_toward_anchor_without_modifying_furniture_layout() {
+    let mut sim = Sim::new_from_shipped_lot();
+    let day_ticks = u64::from(
+        sim.world()
+            .resource::<crate::Content>()
+            .0
+            .tuning
+            .day_ticks
+            .max(24),
+    );
+    sim.world_mut().resource_mut::<SimClock>().tick = (day_ticks * 12) / 24;
+    crate::neighborhood::ensure_initialized(sim.world_mut());
+    {
+        let mut hood = sim.world_mut().resource_mut::<Neighborhood>();
+        hood.state.neighbors[0].career = None;
+    }
+
+    let mut initial_objects: Vec<(u32, i32, i32)> = sim
+        .world_mut()
+        .query::<(
+            terri_core::Entity,
+            &terri_core::SmartObject,
+            &terri_core::Position,
+        )>()
+        .iter(sim.world())
+        .map(|(e, _, p)| (e.index_u32(), p.x.round() as i32, p.y.round() as i32))
+        .collect();
+    initial_objects.sort_unstable();
+
+    let host_entity = resident_entities(&sim)[2].1.index_u32();
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::ScheduleGathering {
+            host: host_entity,
+            start_hour: 12,
+            guest_sim_ids: vec![NEIGHBOR_SIM_ID_BASE],
+            include_plus_ones: vec![],
+        });
+    sim.flush_commands();
+
+    let mut door_pos = None;
+    let mut observed_move = false;
+    for _ in 0..36 {
+        sim.tick();
+        if let Some(visitor) =
+            crate::neighborhood::present_sim_entity(sim.world(), SimId(NEIGHBOR_SIM_ID_BASE))
+        {
+            let pos = sim.world().get::<terri_core::Position>(visitor).copied();
+            if door_pos.is_none() {
+                door_pos = pos;
+            } else if let (Some(a), Some(b)) = (door_pos, pos) {
+                if (a.x - b.x).abs() > 0.1 || (a.y - b.y).abs() > 0.1 {
+                    observed_move = true;
+                }
+            }
+        }
+        if sim
+            .active_gathering()
+            .is_some_and(|v| v.guests.iter().any(|g| g.habit_acted))
+        {
+            break;
+        }
+    }
+
+    assert!(
+        observed_move,
+        "habit visitor should physically walk inside the household"
+    );
+    let mut after_objects: Vec<(u32, i32, i32)> = sim
+        .world_mut()
+        .query::<(
+            terri_core::Entity,
+            &terri_core::SmartObject,
+            &terri_core::Position,
+        )>()
+        .iter(sim.world())
+        .map(|(e, _, p)| (e.index_u32(), p.x.round() as i32, p.y.round() as i32))
+        .collect();
+    after_objects.sort_unstable();
+    assert_eq!(
+        initial_objects, after_objects,
+        "visitor habits must not modify furniture layout"
+    );
+}
+
+#[test]
+fn admin_reads_ignore_on_lot_visitors() {
+    let mut sim = Sim::new_from_shipped_lot();
+    crate::neighborhood::ensure_initialized(sim.world_mut());
+    let resident_sim = resident_entities(&sim)[0].0 .0;
+    let visitor_sim = SimId(NEIGHBOR_SIM_ID_BASE);
+    crate::neighborhood::promote_to_active_lot(sim.world_mut(), visitor_sim).expect("promoted");
+
+    assert!(!crate::admin::reads::person(sim.world(), resident_sim).is_empty());
+    assert!(crate::admin::reads::person(sim.world(), visitor_sim.0).is_empty());
 }

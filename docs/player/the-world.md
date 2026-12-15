@@ -92,7 +92,7 @@ Floor grime comes from actual use on eligible flooring. Grass and street do not 
 
 ## Persistent neighbors and visitors {#neighborhood}
 
-Six neighbors live in three nearby households outside your lot. Each neighbor keeps an individual name, career, work shift, personality, recurring habit, and directional feeling history toward your housemates and other neighbors. Their background schedules and locations update on the hour so someone working a day or night shift is away at their workplace while others are at home.
+Six neighbors live in four nearby households outside your lot. Each neighbor keeps an individual name, career, work shift, personality, recurring habit, and directional feeling history toward your housemates and other neighbors. Their background schedules and locations update on the hour so someone working a day or night shift is away at their workplace while others are at home.
 
 You can view every neighbor's current status under Neighbors in [People](ui-elements/#people), and invite neighbors over for a [dinner get-together](activities/#gatherings). While visiting your lot, guests arrive as live characters who can socialize, sit down, eat, and act out recurring personal habits. Visitors are kept separate from your household: they cannot be selected as your active person, do not share your household bank account beyond the host's meal prep, do not claim household beds, and do not take jobs or chores from your housemates. When a visit ends or a visitor's own work shift approaches, they walk off the lot and carry any updated friendships, habits, and memories back to their neighborhood household.
 

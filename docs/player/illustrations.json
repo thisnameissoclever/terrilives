@@ -1755,12 +1755,12 @@
         "x": 600,
         "y": 0,
         "width": 610,
-        "height": 600
+        "height": 578
       },
       "sourceSnapshot": "2026-12-15-gatherings",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "dcb40130a6469b9835981bfce42fd1a40ffabcba9e2ec091bf4b8767c26daa9e",
-      "outputSha256": "42b824476f42118e5504647337f2539f3493bf6d9e09a5c49228922492d66b1a"
+      "sourceSha256": "fd28f48706c3da60af445e980236dde980fac8dc2a6ef295f7e7b65562813350",
+      "outputSha256": "92d53945935473ee9ef705c3bd87c9ba4f88921b00573cbbd7a82305aa7dfb59"
     },
     {
       "output": "images/guide/people-neighbors-mobile.png",
@@ -1773,8 +1773,8 @@
       },
       "sourceSnapshot": "2026-12-15-gatherings",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "202a03148e0bb9893635be6bc6e492e5ee9e6ff4b5ae0b28938e90dbc5859617",
-      "outputSha256": "3a6ed39c08e558baa185dfd13324b19361e7d815505aa837aedb100dd139bbd0"
+      "sourceSha256": "42af02032573607bec7e3d4955c662e044dd62620571211cbbd9360e3d30c4d5",
+      "outputSha256": "92fdd3398f0f9e3b5a2a29f92dc38a961d4ea34badca1ba0378dd5919e4f463c"
     },
     {
       "output": "images/guide/gathering-planner-desktop.png",
@@ -1787,8 +1787,8 @@
       },
       "sourceSnapshot": "2026-12-15-gatherings",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "3f47b974607241851aef830e2dc0ac42ceee23cb7daee3682b4553b221a543d2",
-      "outputSha256": "64fb4e426aad8df50f4c0c53407342916a076a6ddc33a3ced339c549df80fc98"
+      "sourceSha256": "2d7ca964ab26b78217c154c4385d1b2ec0e9c89b52f93ed3e8ed5ac92d48d05d",
+      "outputSha256": "979a7d63d932cd819bf0c499597a7202ebb01abf3d7f1607431938657e8b019d"
     },
     {
       "output": "images/guide/gathering-planner-mobile.png",
@@ -1801,22 +1801,22 @@
       },
       "sourceSnapshot": "2026-12-15-gatherings",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "5ce063eba2db3626d8df75942256c4b3a0d70a862da8a4c55bbaced07c08dd04",
-      "outputSha256": "61245dde3a27db6316354adde8661c271183a37fc0ca0a98bead348f03ca4045"
+      "sourceSha256": "d810e0dd53c543eef0213d296a0db77caf6f5b14f676e505109689b091f3520c",
+      "outputSha256": "2be0b82353854e8388f4e40508d5c5454bc0c7ef683f39cfa75d51c2b411c204"
     },
     {
       "output": "images/guide/gathering-desktop.png",
       "source": "images/ui-gathering-desktop.png",
       "rect": {
-        "x": 165,
-        "y": 40,
-        "width": 1115,
-        "height": 680
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 720
       },
       "sourceSnapshot": "2026-12-15-gatherings",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "17c385f2c19c90c20a26e008fb686923b1e8f1b7bf8a29f41a83a177a13f0393",
-      "outputSha256": "48f163949e17d9e7f794bc7f05cf23cc4d7e530c8e4fdf1f27a1069244370bb3"
+      "sourceSha256": "d2115402ace552e60c89ba9e98f9717f54a7d84eacfe1b6a97ccb249dd14903a",
+      "outputSha256": "a0dc4d29e2a9340c9342d74ec4ecd2a1ae641694c43c5bb7e21fc243810d24d1"
     },
     {
       "output": "images/guide/gathering-mobile.png",
@@ -1829,8 +1829,8 @@
       },
       "sourceSnapshot": "2026-12-15-gatherings",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "7c421e14b776595513b7b7f014d0db0a131c11ddfe3c88b5a8f42a6d5f238c66",
-      "outputSha256": "ffa4bb4d2880e59a0971cab8543887b15bab191ba599d52be6e3f41d8bc7c9a2"
+      "sourceSha256": "60162bc42faedbcbb8e544f0f0650403c116cfdaa9e4b11c89d2518cb6c0183b",
+      "outputSha256": "e3ca1ae39ad49b4bce80c6ffae27cc2496d5a5681aae475c08411b72af3165ea"
     }
   ]
 }

@@ -59,6 +59,21 @@ pub(crate) fn align_locations_for_minute(state: &mut SavedNeighborhood, minute: 
     }
 }
 
+fn resident_sim_ids(world: &World) -> Vec<u32> {
+    let mut ids: Vec<u32> = world
+        .try_query_filtered::<&SimId, (With<Agent>, Without<Visitor>)>()
+        .map(|mut q| q.iter(world).map(|id| id.0).collect())
+        .or_else(|| {
+            world
+                .try_query_filtered::<&SimId, With<Agent>>()
+                .map(|mut q| q.iter(world).map(|id| id.0).collect())
+        })
+        .unwrap_or_default();
+    ids.sort_unstable();
+    ids.dedup();
+    ids
+}
+
 /// Initializes a fresh deterministic neighborhood from `seed` when none has been
 /// initialized yet, seeding resident met records and reciprocal ties.
 pub(crate) fn initialize_with_seed(world: &mut World, seed: u64) {
@@ -72,7 +87,8 @@ pub(crate) fn initialize_with_seed(world: &mut World, seed: u64) {
     let now = world.resource::<SimClock>().tick;
     let current_hour = now / TICKS_PER_SIM_HOUR;
     let minute = minute_of_day(world, now);
-    let mut state = generator::generate_initial(world, pack, seed, current_hour);
+    let resident_ids = resident_sim_ids(world);
+    let mut state = generator::generate_initial(&resident_ids, pack, seed, current_hour);
     align_locations_for_minute(&mut state, minute);
     let mut met = world
         .get_resource::<MetRegistry>()
@@ -124,13 +140,8 @@ pub(crate) fn preview_state(world: &World) -> SavedNeighborhood {
     let seed = world
         .get_resource::<terri_core::SimRng>()
         .map_or(pack.tuning.rng_seed, terri_core::SimRng::stream_selector);
-    let mut scratch = World::new();
-    if let Some(mut q) = world.try_query_filtered::<&SimId, (With<Agent>, Without<Visitor>)>() {
-        for id in q.iter(world) {
-            scratch.spawn((Agent, *id));
-        }
-    }
-    let mut state = generator::generate_initial(&mut scratch, pack, seed, current_hour);
+    let resident_ids = resident_sim_ids(world);
+    let mut state = generator::generate_initial(&resident_ids, pack, seed, current_hour);
     align_locations_for_minute(&mut state, minute);
     state
 }
@@ -456,9 +467,16 @@ pub(crate) fn promote_to_active_lot(world: &mut World, sim_id: SimId) -> Option<
             .iter()
             .find(|(r, n, _)| *r == res_id.0 && *n == sim_id.0)
         {
-            if let Some(mut rel_comp) = world.get_mut::<Relationships>(res_entity) {
-                if rel_comp.feeling(sim_id) == 0.0 && *initial_feeling != 0.0 {
-                    rel_comp.bump(sim_id, *initial_feeling);
+            if *initial_feeling != 0.0 {
+                if world.get::<Relationships>(res_entity).is_none() {
+                    world
+                        .entity_mut(res_entity)
+                        .insert(Relationships::default());
+                }
+                if let Some(mut rel_comp) = world.get_mut::<Relationships>(res_entity) {
+                    if rel_comp.feeling(sim_id) == 0.0 {
+                        rel_comp.bump(sim_id, *initial_feeling);
+                    }
                 }
             }
         }
@@ -562,11 +580,7 @@ pub(crate) fn demote_to_story_tier(world: &mut World, sim_id: SimId) {
         return;
     }
 
-    // Leave any active card-game session cleanly without stripping SavedCheatDistrust.
-    crate::card_games::leave_session(world, entity);
-    clear_social_and_target_links(world, entity);
-
-    // Snapshot updated feelings, satisfaction, needs, and honesty back to neighborhood storage.
+    // Snapshot updated feelings, satisfaction, needs, and honesty BEFORE teardown.
     let updated_needs = world.get::<Needs>(entity).map(|n| *n.as_slice());
     let updated_sat = world.get::<Satisfaction>(entity).map(|s| s.value());
     let updated_rels: Vec<(u32, f32)> = world
@@ -582,13 +596,76 @@ pub(crate) fn demote_to_story_tier(world: &mut World, sim_id: SimId) {
     let updated_shyness = world.get::<Shyness>(entity).map(|s| s.value());
 
     let res_feelings: Vec<(u32, f32)> = world
-        .query_filtered::<(&SimId, &Relationships), (With<Agent>, Without<Visitor>)>()
+        .query_filtered::<(&SimId, Option<&Relationships>), (With<Agent>, Without<Visitor>)>()
         .iter(world)
-        .filter_map(|(id, rel)| {
-            let val = rel.feeling(sim_id);
-            (val != 0.0).then_some((id.0, val))
-        })
+        .map(|(id, rel)| (id.0, rel.map_or(0.0, |r| r.feeling(sim_id))))
         .collect();
+
+    // Leave any active card-game session cleanly WITHOUT stripping SavedCheatDistrust.
+    crate::card_games::leave_session(world, entity);
+    if world.get::<crate::pool::PoolEpisode>(entity).is_some() {
+        crate::player_actions::cancel_all(world, entity, "Visitor left");
+    }
+    crate::social_conflicts::remove_actor(world, entity);
+    crate::social_episode::depart_person(world, entity);
+    crate::attendance::forget(world, sim_id);
+    if let Some(mut beds) = world.get_resource_mut::<crate::beds::BedAssignments>() {
+        beds.set(sim_id, None);
+    }
+    if let Some(mut burnt) = world.get_resource_mut::<crate::burnt_meals::BurntMeals>() {
+        burnt.forget(sim_id);
+    }
+    if let Some(mut fights) = world.get_resource_mut::<crate::fights::Fights>() {
+        fights.forget(sim_id);
+    }
+    if let Some(mut fade) = world.get_resource_mut::<crate::presence_fade::PresenceFade>() {
+        fade.forget(sim_id);
+    }
+    if let Some(mut memory) = world.get_resource_mut::<crate::topic_memory::TopicMemory>() {
+        memory.forget(sim_id);
+    }
+    if let Some(mut illnesses) = world.get_resource_mut::<crate::illness::Illnesses>() {
+        illnesses.forget(sim_id);
+    }
+    crate::company_mood::forget_person(world, sim_id);
+    crate::domestic::remove_person(world, entity);
+
+    let own_target = world.get::<Target>(entity).copied();
+    let partner = world.get::<Socialising>(entity).map(|talk| Target {
+        object: talk.partner,
+        interaction: talk.interaction,
+    });
+    if let Some(target) = own_target {
+        crate::reservations::release_now(world, entity, target);
+    }
+    if let Some(target) = partner {
+        crate::reservations::release_now(world, entity, target);
+    }
+    clear_social_and_target_links(world, entity);
+
+    let mut living_entities: Vec<_> = world.query::<Entity>().iter(world).collect();
+    living_entities.sort_unstable_by_key(|e| e.index_u32());
+    for other in living_entities {
+        if other == entity {
+            continue;
+        }
+        if world
+            .get::<Target>(other)
+            .is_some_and(|t| t.object == entity)
+        {
+            crate::mortality::clear_action(world, other);
+        } else if world
+            .get::<Socialising>(other)
+            .is_some_and(|s| s.partner == entity)
+        {
+            world
+                .entity_mut(other)
+                .remove::<(Socialising, terri_core::ConversationVoice, Reserved)>();
+        }
+        if let Some(mut queue) = world.get_mut::<terri_core::IntentQueue>(other) {
+            queue.retain(|order| order.intent.object != entity);
+        }
+    }
 
     let minute = minute_of_day(world, world.resource::<SimClock>().tick);
     if let Some(mut hood) = world.get_resource_mut::<Neighborhood>() {
@@ -598,11 +675,20 @@ pub(crate) fn demote_to_story_tier(world: &mut World, sim_id: SimId) {
                 .resident_relationships
                 .binary_search_by_key(&(res_id, sim_id.0), |(r, n, _)| (*r, *n))
             {
-                Ok(pos) => hood.state.resident_relationships[pos].2 = feeling,
-                Err(pos) => hood
-                    .state
-                    .resident_relationships
-                    .insert(pos, (res_id, sim_id.0, feeling)),
+                Ok(pos) => {
+                    if feeling == 0.0 {
+                        hood.state.resident_relationships.remove(pos);
+                    } else {
+                        hood.state.resident_relationships[pos].2 = feeling;
+                    }
+                }
+                Err(pos) => {
+                    if feeling != 0.0 {
+                        hood.state
+                            .resident_relationships
+                            .insert(pos, (res_id, sim_id.0, feeling));
+                    }
+                }
             }
         }
         let lot_names: Vec<_> = hood
@@ -650,7 +736,11 @@ pub(crate) fn demote_to_story_tier(world: &mut World, sim_id: SimId) {
         }
     }
 
-    let _ = world.despawn(entity);
+    if world.despawn_no_free(entity).is_some() {
+        world
+            .get_resource_or_insert_with(crate::placement::sale::RetiredIndices::default)
+            .retire(entity.index_u32());
+    }
 }
 
 /// True if sims `a` and `b` have already met. Household residents automatically
@@ -721,9 +811,11 @@ pub(crate) fn feeling_between(world: &World, from: SimId, to: SimId) -> f32 {
     if let Some(entity) = present_sim_entity(world, from) {
         if let Some(rels) = world.get::<Relationships>(entity) {
             let live = rels.feeling(to);
-            if live != 0.0 {
+            if live != 0.0 || present_sim_entity(world, to).is_some() {
                 return live;
             }
+        } else if present_sim_entity(world, to).is_some() {
+            return 0.0;
         }
     }
     if let Some(hood) = world.get_resource::<Neighborhood>() {

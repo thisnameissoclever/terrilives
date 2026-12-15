@@ -1,7 +1,6 @@
 //! Deterministic generator for the persistent neighborhood cast, households,
 //! workplaces, unusual habits, and sibling ties (issue #396).
 
-use bevy_ecs::prelude::World;
 use terri_core::appearance::{AppearanceColors, BodyShape, CharacterAppearanceV1, FaceShape};
 use terri_core::layout::{FamilyTies, Relation};
 use terri_core::neighborhood::{
@@ -10,8 +9,7 @@ use terri_core::neighborhood::{
     SavedWorkplace, WorkplaceId, NEIGHBORHOOD_SEED, NEIGHBOR_SIM_ID_BASE,
 };
 use terri_core::{
-    Agent, SavedHabituation, SavedPersonality, SavedTraitState, SimId, SimRng, Visitor, NEED_COUNT,
-    NEED_MAX,
+    SavedHabituation, SavedPersonality, SavedTraitState, SimId, SimRng, NEED_COUNT, NEED_MAX,
 };
 use terri_data::{
     CompiledCareer, CompiledTraitKind, ContentPack, SHIFT_DAY, SHIFT_EARLY, SHIFT_LATE, SHIFT_NIGHT,
@@ -474,7 +472,7 @@ fn collect_hobby_pool(pack: &ContentPack) -> Vec<String> {
 /// Generates the deterministic persistent neighborhood cast, households,
 /// workplaces, sibling family tie, and initial relationships from `seed`.
 pub(crate) fn generate_initial(
-    world: &mut World,
+    resident_ids: &[u32],
     pack: &ContentPack,
     seed: u64,
     current_hour: u64,
@@ -608,12 +606,7 @@ pub(crate) fn generate_initial(
     });
 
     // Collect existing residents (without touching SimIdAllocator).
-    let mut resident_ids: Vec<u32> = world
-        .try_query_filtered::<&SimId, (
-            bevy_ecs::prelude::With<Agent>,
-            bevy_ecs::prelude::Without<Visitor>,
-        )>()
-        .map_or_else(Vec::new, |mut q| q.iter(world).map(|id| id.0).collect());
+    let mut resident_ids: Vec<u32> = resident_ids.to_vec();
     resident_ids.sort_unstable();
     resident_ids.dedup();
 

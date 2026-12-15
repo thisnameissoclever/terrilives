@@ -388,6 +388,7 @@ pub struct SavedGathering {
     pub end_tick: u64,
     pub food_cost_cents: i64,
     pub dinner_called_tick: Option<u64>,
+    pub dinners_served: u16,
     pub extra_dinners_served: u16,
     pub guests: Vec<SavedGatheringGuest>,
     pub activity_notes: Vec<String>,

@@ -103,6 +103,7 @@ pub(crate) fn capture(sim: &Sim) -> SaveSnapshotV18 {
                 && !is_work_command(command)
                 && !is_illness_command(command)
                 && !is_card_game_command(command)
+                && !is_gathering_command(command)
         })
         .enumerate()
         .filter_map(|(position, command)| {

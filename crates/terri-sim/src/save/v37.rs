@@ -35,7 +35,9 @@ fn queued(sim: &Sim) -> Vec<(u32, bool)> {
         .resource::<CommandQueue>()
         .as_slice()
         .iter()
-        .filter(|command| !v18::is_card_game_command(command))
+        .filter(|command| {
+            !v18::is_card_game_command(command) && !v18::is_gathering_command(command)
+        })
         .enumerate()
         .filter_map(|(position, command)| match *command {
             SimCommand::SetCommonIllness { enabled } => Some((position as u32, enabled)),

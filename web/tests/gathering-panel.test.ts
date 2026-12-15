@@ -466,7 +466,7 @@ describe('GatheringPanel and PeoplePanel neighbors', () => {
     panel.update();
     expect(root.textJoined()).toContain('Dinner served (4, +1 extra)');
 
-    const end = root.findAll((n) => n.tag === 'button' && n.textContent === 'End gathering')[0];
+    const end = root.findAll((n) => n.tag === 'button' && n.textContent === 'End get-together')[0];
     end.dispatch('click');
     expect(endGathering).toHaveBeenCalledWith(false);
   });

@@ -10,13 +10,14 @@ use bevy_ecs::prelude::*;
 use std::collections::BTreeSet;
 use terri_core::neighborhood::{
     gathering_food_cost_cents, GatheringDeclineReason, GatheringGuestStatus, GatheringPhase,
-    GuestGoalKind, PersonLocation, SavedGathering, SavedGatheringGuest, SavedGatheringHistory,
-    SavedGatherings, SavedNeighbor, SavedNeighborhood, SavedOnLotVisitor,
+    GuestGoalKind, NeighborHabitKind, PersonLocation, SavedGathering, SavedGatheringGuest,
+    SavedGatheringHistory, SavedGatherings, SavedNeighbor, SavedNeighborhood, SavedOnLotVisitor,
     GATHERING_FOOD_CENTS_PER_DINER,
 };
 use terri_core::{
-    Agent, AtWork, Commuting, FnvHasher, Funds, NeedId, Needs, Path, Position, SimClock, SimId,
-    SimName, TileGrid, Visitor, TICKS_PER_SIM_HOUR,
+    Agent, AtWork, Commuting, Eating, FnvHasher, Funds, NeedId, Needs, Path, Position, Reserved,
+    SimClock, SimId, SimName, SmartObject, Socialising, Target, TileGrid, Visitor,
+    TICKS_PER_SIM_HOUR,
 };
 
 const DEPARTURE_SAFETY_TICKS: u64 = 45;
@@ -44,6 +45,7 @@ pub struct GatheringNeighborOptionView {
     pub work_conflict: bool,
     pub distrust_refusal: bool,
     pub feeling_with_host: f32,
+    /// Whether the chosen host has already met this neighbor.
     pub met_household: bool,
     pub habit_label: Option<String>,
     pub habit_detail: Option<String>,
@@ -118,6 +120,7 @@ pub struct NeighborhoodNeighborView {
     pub habit_label: Option<String>,
     pub habit_count: u16,
     pub feeling_with_selected: f32,
+    /// Whether the selected resident has already met this neighbor.
     pub met_by_household: bool,
     pub last_story_summary: String,
     pub on_lot_entity: Option<u32>,
@@ -204,12 +207,44 @@ fn push_note(notes: &mut Vec<String>, text: impl Into<String>) {
     }
 }
 
+fn format_decline_reasons(guests: &[SavedGatheringGuest]) -> String {
+    let mut labels = Vec::new();
+    if guests
+        .iter()
+        .any(|g| g.decline_reason == GatheringDeclineReason::WorkShiftConflict)
+    {
+        labels.push("work shifts");
+    }
+    if guests
+        .iter()
+        .any(|g| g.decline_reason == GatheringDeclineReason::Exhausted)
+    {
+        labels.push("exhaustion");
+    }
+    if guests
+        .iter()
+        .any(|g| g.decline_reason == GatheringDeclineReason::CardCheatDistrust)
+    {
+        labels.push("distrust");
+    }
+    match labels.as_slice() {
+        [] => "unavailable guests".into(),
+        [only] => (*only).into(),
+        [first, second] => format!("{first} or {second}"),
+        [first, second, third] => format!("{first}, {second}, or {third}"),
+        _ => labels.join(", "),
+    }
+}
+
 pub(crate) fn planner_view(
     world: &World,
     host_index: u32,
     start_hour: u32,
 ) -> Option<GatheringPlannerView> {
     let hood = neighborhood::preview_state(world);
+    let hood_initialized = world
+        .get_resource::<Neighborhood>()
+        .is_some_and(|n| n.state.initialized);
     let residents = resident_entities_and_ids(world);
     let (_, host_sim, host_name) =
         living_resident_by_index(world, host_index).or_else(|| residents.first().cloned())?;
@@ -248,20 +283,15 @@ pub(crate) fn planner_view(
                 .as_ref()
                 .is_some_and(|c| neighborhood::shift_overlaps_window(c, window_start, 180));
             let distrust_refusal = has_distrust_against_host(world, n.sim, host_sim);
-            let met_household = residents.iter().any(|(_, res_id, _)| {
-                neighborhood::have_met(world, *res_id, n.sim)
-                    || n.met_sims.binary_search(&res_id.0).is_ok()
-            });
-            let feeling_with_host = {
-                let direct = neighborhood::feeling_between(world, host_sim, n.sim);
-                if direct != 0.0 {
-                    direct
-                } else {
-                    hood.resident_relationships
-                        .binary_search_by_key(&(host_sim.0, n.sim.0), |(r, k, _)| (*r, *k))
-                        .ok()
-                        .map_or(0.0, |pos| hood.resident_relationships[pos].2)
-                }
+            let met_household = neighborhood::have_met(world, host_sim, n.sim)
+                || n.met_sims.binary_search(&host_sim.0).is_ok();
+            let feeling_with_host = if hood_initialized {
+                neighborhood::feeling_between(world, host_sim, n.sim)
+            } else {
+                hood.resident_relationships
+                    .binary_search_by_key(&(host_sim.0, n.sim.0), |(r, k, _)| (*r, *k))
+                    .ok()
+                    .map_or(0.0, |pos| hood.resident_relationships[pos].2)
             };
             let plus_one = plus_one_candidate(&hood, n);
             let habit = n.habits.first();
@@ -312,7 +342,6 @@ pub(crate) fn active_view(world: &World) -> Option<ActiveGatheringView> {
         .map_or_else(|| format!("Host {}", active.host.0), |(_, _, n)| n.clone());
 
     let mut on_lot_count = 0usize;
-    let mut dinners_served = 0u16;
     let guests = active
         .guests
         .iter()
@@ -328,9 +357,6 @@ pub(crate) fn active_view(world: &World) -> Option<ActiveGatheringView> {
             let entity = neighborhood::present_sim_entity(world, g.sim).map(|e| e.index_u32());
             if g.status == GatheringGuestStatus::OnLot {
                 on_lot_count += 1;
-            }
-            if g.ate_dinner {
-                dinners_served += 1;
             }
             let unmet_residents = if g.status == GatheringGuestStatus::OnLot {
                 residents
@@ -360,10 +386,6 @@ pub(crate) fn active_view(world: &World) -> Option<ActiveGatheringView> {
         })
         .collect();
 
-    if active.dinner_called_tick.is_some() {
-        dinners_served = dinners_served.saturating_add(residents.len() as u16);
-    }
-
     Some(ActiveGatheringView {
         id: active.id,
         title: active.title.clone(),
@@ -374,7 +396,7 @@ pub(crate) fn active_view(world: &World) -> Option<ActiveGatheringView> {
         end_tick: active.end_tick,
         food_cost_cents: active.food_cost_cents,
         dinner_called: active.dinner_called_tick.is_some(),
-        dinners_served,
+        dinners_served: active.dinners_served,
         extra_dinners_served: active.extra_dinners_served,
         guests,
         activity_notes: active.activity_notes.clone(),
@@ -392,6 +414,9 @@ pub(crate) fn neighborhood_overview(
     selected_sim: Option<u32>,
 ) -> NeighborhoodOverview {
     let hood = neighborhood::preview_state(world);
+    let hood_initialized = world
+        .get_resource::<Neighborhood>()
+        .is_some_and(|n| n.state.initialized);
     let residents = resident_entities_and_ids(world);
     let focus_sim = selected_sim
         .map(SimId)
@@ -440,21 +465,16 @@ pub(crate) fn neighborhood_overview(
                     "StoryNeighbor".into(),
                 ),
             };
-            let feeling_with_selected = {
-                let live = neighborhood::feeling_between(world, focus_sim, n.sim);
-                if live != 0.0 {
-                    live
-                } else {
-                    hood.resident_relationships
-                        .binary_search_by_key(&(focus_sim.0, n.sim.0), |(r, k, _)| (*r, *k))
-                        .ok()
-                        .map_or(0.0, |pos| hood.resident_relationships[pos].2)
-                }
+            let feeling_with_selected = if hood_initialized {
+                neighborhood::feeling_between(world, focus_sim, n.sim)
+            } else {
+                hood.resident_relationships
+                    .binary_search_by_key(&(focus_sim.0, n.sim.0), |(r, k, _)| (*r, *k))
+                    .ok()
+                    .map_or(0.0, |pos| hood.resident_relationships[pos].2)
             };
-            let met_by_household = residents.iter().any(|(_, res_id, _)| {
-                neighborhood::have_met(world, *res_id, n.sim)
-                    || n.met_sims.binary_search(&res_id.0).is_ok()
-            });
+            let met_by_household = neighborhood::have_met(world, focus_sim, n.sim)
+                || n.met_sims.binary_search(&focus_sim.0).is_ok();
             let habit = n.habits.first();
             NeighborhoodNeighborView {
                 sim_id: n.sim.0,
@@ -639,9 +659,10 @@ pub(crate) fn schedule_from_command(
     }
 
     if attending_count == 0 {
+        let joined = format_decline_reasons(&guest_rows);
         set_feedback(
             world,
-            "Every invited neighbor declined because of work shifts or distrust. No money was spent.",
+            format!("Every invited neighbor declined because of {joined}. No money was spent."),
         );
         return false;
     }
@@ -713,6 +734,7 @@ pub(crate) fn schedule_from_command(
         end_tick,
         food_cost_cents,
         dinner_called_tick: None,
+        dinners_served: 0,
         extra_dinners_served: 0,
         guests: guest_rows,
         activity_notes: notes,
@@ -889,6 +911,7 @@ pub(crate) fn call_dinner_from_command(world: &mut World, actor: u32) -> bool {
     if let Some(active) = &mut gatherings.state.active {
         active.phase = GatheringPhase::DinnerCalled;
         active.dinner_called_tick = Some(now);
+        active.dinners_served = total_diners as u16;
         active.extra_dinners_served = extra_served;
         for g in &mut active.guests {
             if g.status == GatheringGuestStatus::OnLot {
@@ -984,7 +1007,7 @@ fn finish_and_archive(world: &mut World) {
         })
         .map(|g| g.sim)
         .collect();
-    let dinners_served = active.guests.iter().filter(|g| g.ate_dinner).count() as u16;
+    let dinners_served = active.dinners_served;
     let introductions_made = active
         .guests
         .iter()
@@ -1023,6 +1046,167 @@ fn send_visitor_to_exit(world: &mut World, entity: Entity) {
         .unwrap_or_default();
     if !steps.is_empty() {
         world.entity_mut(entity).insert(Path { steps, cursor: 0 });
+    }
+}
+
+fn visitor_tile(world: &World, entity: Entity) -> Option<(i32, i32)> {
+    world
+        .get::<Position>(entity)
+        .map(|pos| (pos.x.round() as i32, pos.y.round() as i32))
+}
+
+fn is_visitor_idle(world: &World, entity: Entity) -> bool {
+    world.get::<Path>(entity).is_none()
+        && world.get::<Target>(entity).is_none()
+        && world.get::<Socialising>(entity).is_none()
+        && world.get::<Eating>(entity).is_none()
+        && world.get::<Reserved>(entity).is_none()
+}
+
+fn is_near_footprint(
+    tile: (i32, i32),
+    anchor: (i32, i32),
+    footprint: terri_core::Footprint,
+) -> bool {
+    let max_x = anchor.0 + footprint.width.max(1) as i32 - 1;
+    let max_y = anchor.1 + footprint.depth.max(1) as i32 - 1;
+    let dx = if tile.0 < anchor.0 {
+        anchor.0 - tile.0
+    } else if tile.0 > max_x {
+        tile.0 - max_x
+    } else {
+        0
+    };
+    let dy = if tile.1 < anchor.1 {
+        anchor.1 - tile.1
+    } else if tile.1 > max_y {
+        tile.1 - max_y
+    } else {
+        0
+    };
+    dx + dy <= 2
+}
+
+fn send_visitor_adjacent_to(
+    world: &mut World,
+    entity: Entity,
+    anchor: (i32, i32),
+    footprint: terri_core::Footprint,
+) -> bool {
+    let Some(from) = visitor_tile(world, entity) else {
+        return false;
+    };
+    if is_near_footprint(from, anchor, footprint) {
+        return false;
+    }
+    let Some(steps) = world
+        .resource::<TileGrid>()
+        .find_path_adjacent(from, anchor, footprint)
+    else {
+        return false;
+    };
+    if steps.is_empty() {
+        return false;
+    }
+    world.entity_mut(entity).insert(Path { steps, cursor: 0 });
+    true
+}
+
+fn object_matches_habit(
+    pack: &terri_data::ContentPack,
+    world: &World,
+    entity: Entity,
+    obj_id: terri_core::ObjectDefId,
+    kind: NeighborHabitKind,
+    tier: usize,
+) -> bool {
+    let id = pack.object(obj_id).id.as_str();
+    match (kind, tier) {
+        (NeighborHabitKind::DipBringer, 0) => {
+            matches!(id, "fridge" | "kitchen_counter" | "stove")
+        }
+        (NeighborHabitKind::CupAligner, 0) => {
+            matches!(id, "kitchen_sink" | "kitchen_counter")
+        }
+        (NeighborHabitKind::CoasterKeeper | NeighborHabitKind::ChairPairer, 0) => {
+            crate::dining::table_role(world, entity) || id == "dining_table"
+        }
+        (_, 1) => crate::dining::table_role(world, entity) || id == "dining_table",
+        (_, 2) => matches!(id, "dining_chair" | "sofa" | "armchair" | "reading_chair"),
+        _ => false,
+    }
+}
+
+fn habit_anchor_for(
+    world: &World,
+    kind: NeighborHabitKind,
+    from: (i32, i32),
+) -> Option<((i32, i32), terri_core::Footprint)> {
+    let pack = world.resource::<Content>().0;
+    let mut objects = world.try_query::<(Entity, &SmartObject, &Position)>()?;
+    for tier in 0..=2 {
+        let mut best: Option<(i32, i32, i32, u32, terri_core::Footprint)> = None;
+        for (entity, smart, pos) in objects.iter(world) {
+            if !object_matches_habit(pack, world, entity, smart.0, kind, tier) {
+                continue;
+            }
+            let tx = pos.x.round() as i32;
+            let ty = pos.y.round() as i32;
+            let dist = (tx - from.0).abs() + (ty - from.1).abs();
+            let key = (dist, tx, ty, entity.index_u32());
+            if best.is_none_or(|(bd, bx, by, be, _)| key < (bd, bx, by, be)) {
+                best = Some((
+                    dist,
+                    tx,
+                    ty,
+                    entity.index_u32(),
+                    pack.object(smart.0).footprint,
+                ));
+            }
+        }
+        if let Some((_, tx, ty, _, footprint)) = best {
+            return Some(((tx, ty), footprint));
+        }
+    }
+    None
+}
+
+fn goal_anchor_for(
+    world: &World,
+    host_sim: SimId,
+    guest_sim: SimId,
+    goal: GuestGoalKind,
+    from: (i32, i32),
+) -> Option<((i32, i32), terri_core::Footprint)> {
+    match goal {
+        GuestGoalKind::TryHostsCooking => {
+            habit_anchor_for(world, NeighborHabitKind::DipBringer, from)
+        }
+        GuestGoalKind::CatchUpWithHost => {
+            let host_entity = neighborhood::present_sim_entity(world, host_sim)?;
+            if world.get::<AtWork>(host_entity).is_some()
+                || world.get::<Commuting>(host_entity).is_some()
+            {
+                return None;
+            }
+            visitor_tile(world, host_entity).map(|tile| (tile, terri_core::Footprint::SINGLE))
+        }
+        GuestGoalKind::MeetSomeoneNew => {
+            let residents = resident_entities_and_ids(world);
+            for (res_entity, res_id, _) in residents {
+                if world.get::<AtWork>(res_entity).is_some()
+                    || world.get::<Commuting>(res_entity).is_some()
+                    || neighborhood::have_met(world, res_id, guest_sim)
+                {
+                    continue;
+                }
+                if let Some(tile) = visitor_tile(world, res_entity) {
+                    return Some((tile, terri_core::Footprint::SINGLE));
+                }
+            }
+            None
+        }
+        GuestGoalKind::BringUsualHabit => None,
     }
 }
 
@@ -1115,33 +1299,102 @@ pub(crate) fn tick(world: &mut World) {
         }
     }
 
-    // 3. Trigger recurring neighbor habits on-lot (once per visit, without touching layout).
-    let habit_candidates: Vec<SimId> = world
-        .resource::<Gatherings>()
-        .state
-        .active
-        .as_ref()
-        .filter(|a| {
-            matches!(
-                a.phase,
-                GatheringPhase::Active | GatheringPhase::DinnerCalled
-            )
-        })
-        .map(|a| {
-            a.guests
-                .iter()
-                .filter(|g| {
-                    g.status == GatheringGuestStatus::OnLot
-                        && !g.habit_acted
-                        && g.arrived_tick
-                            .is_some_and(|arrived| now >= arrived.saturating_add(HABIT_DELAY_TICKS))
-                })
-                .map(|g| g.sim)
-                .collect()
-        })
-        .unwrap_or_default();
+    // 3. Approach habit anchors and trigger recurring neighbor habits on-lot without modifying layout.
+    let (host_sim_for_goals, can_trigger_habits, on_lot_guest_rows) = {
+        let g = world.resource::<Gatherings>();
+        let leaving_sims: BTreeSet<SimId> = g
+            .state
+            .on_lot_visitors
+            .iter()
+            .filter(|v| v.leaving)
+            .map(|v| v.sim)
+            .collect();
+        let hood = &world.resource::<Neighborhood>().state;
+        match g.state.active.as_ref() {
+            Some(a) => {
+                let trigger_ok = matches!(
+                    a.phase,
+                    GatheringPhase::Active | GatheringPhase::DinnerCalled
+                );
+                let rows: Vec<_> = a
+                    .guests
+                    .iter()
+                    .filter(|guest| {
+                        guest.status == GatheringGuestStatus::OnLot
+                            && !leaving_sims.contains(&guest.sim)
+                    })
+                    .filter_map(|guest| {
+                        let arrived = guest.arrived_tick?;
+                        let habit_kind = hood
+                            .neighbors
+                            .iter()
+                            .find(|n| n.sim == guest.sim)
+                            .and_then(|n| n.habits.first())
+                            .map(|h| h.kind);
+                        Some((
+                            guest.sim,
+                            guest.goal,
+                            guest.habit_acted,
+                            arrived,
+                            habit_kind,
+                        ))
+                    })
+                    .collect();
+                (a.host, trigger_ok, rows)
+            }
+            None => (SimId(0), false, Vec::new()),
+        }
+    };
 
-    for sim_id in habit_candidates {
+    let mut habit_triggers = Vec::new();
+    let mut habit_mark_only = Vec::new();
+    for (sim_id, goal, habit_acted, arrived, habit_kind) in on_lot_guest_rows {
+        let Some(entity) = neighborhood::present_sim_entity(world, sim_id) else {
+            continue;
+        };
+        if !habit_acted {
+            if let Some(kind) = habit_kind {
+                let near_anchor = match visitor_tile(world, entity) {
+                    Some(from) => match habit_anchor_for(world, kind, from) {
+                        Some((anchor, footprint)) => {
+                            if is_near_footprint(from, anchor, footprint) {
+                                true
+                            } else {
+                                if now >= arrived.saturating_add(1)
+                                    && is_visitor_idle(world, entity)
+                                {
+                                    send_visitor_adjacent_to(world, entity, anchor, footprint);
+                                }
+                                now >= arrived.saturating_add(30)
+                            }
+                        }
+                        None => now >= arrived.saturating_add(HABIT_DELAY_TICKS),
+                    },
+                    None => now >= arrived.saturating_add(HABIT_DELAY_TICKS),
+                };
+                if can_trigger_habits && near_anchor && now >= arrived.saturating_add(12) {
+                    habit_triggers.push(sim_id);
+                }
+            } else if can_trigger_habits && now >= arrived.saturating_add(HABIT_DELAY_TICKS) {
+                habit_mark_only.push(sim_id);
+            }
+        }
+        if (habit_kind.is_none() || habit_acted)
+            && now >= arrived.saturating_add(2)
+            && now <= arrived.saturating_add(4)
+            && is_visitor_idle(world, entity)
+        {
+            if let Some(from) = visitor_tile(world, entity) {
+                if let Some((anchor, footprint)) =
+                    goal_anchor_for(world, host_sim_for_goals, sim_id, goal, from)
+                {
+                    send_visitor_adjacent_to(world, entity, anchor, footprint);
+                }
+            }
+        }
+    }
+
+    for sim_id in habit_triggers {
         if let Some((_, _, text)) = neighborhood::record_habit_triggered(world, sim_id) {
             let mut g = world.resource_mut::<Gatherings>();
             if let Some(a) = &mut g.state.active {
@@ -1151,11 +1404,14 @@ pub(crate) fn tick(world: &mut World) {
                 push_note(&mut a.activity_notes, text);
             }
         } else {
-            let mut g = world.resource_mut::<Gatherings>();
-            if let Some(a) = &mut g.state.active {
-                if let Some(row) = a.guests.iter_mut().find(|r| r.sim == sim_id) {
-                    row.habit_acted = true;
-                }
+            habit_mark_only.push(sim_id);
+        }
+    }
+    for sim_id in habit_mark_only {
+        let mut g = world.resource_mut::<Gatherings>();
+        if let Some(a) = &mut g.state.active {
+            if let Some(row) = a.guests.iter_mut().find(|r| r.sim == sim_id) {
+                row.habit_acted = true;
             }
         }
     }
@@ -1326,6 +1582,7 @@ pub(crate) fn hash(world: &World, hasher: &mut FnvHasher) {
         hasher.write_u64(a.end_tick);
         hasher.write_u64(a.food_cost_cents as u64);
         hasher.write_u64(a.dinner_called_tick.unwrap_or(u64::MAX));
+        hasher.write_u64(u64::from(a.dinners_served));
         hasher.write_u64(u64::from(a.extra_dinners_served));
         hasher.write_u64(a.guests.len() as u64);
         for guest in &a.guests {

@@ -11,6 +11,7 @@ fn queued(sim: &Sim) -> Vec<(u32, SavedCardCommand)> {
         .resource::<CommandQueue>()
         .as_slice()
         .iter()
+        .filter(|command| !v18::is_gathering_command(command))
         .enumerate()
         .filter_map(|(position, command)| match command {
             SimCommand::StartCardGame {

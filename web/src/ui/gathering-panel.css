@@ -115,12 +115,27 @@ body[data-building='true'] #gathering-panel {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-right: 2px;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hud-edge) transparent;
+}
+
+.gathering-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.gathering-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.gathering-list::-webkit-scrollbar-thumb {
+  background: var(--hud-edge);
+  border-radius: 3px;
 }
 
 .gathering-list[data-more-below='true'] {
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), rgba(0, 0, 0, 0.15) calc(100% - 10px), transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), rgba(0, 0, 0, 0.15) calc(100% - 10px), transparent 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  padding-bottom: 4px;
 }
 
 .gathering-option {
@@ -353,6 +368,11 @@ body[data-building='true'] #gathering-panel {
   .neighbor-visit-btn {
     min-height: 44px;
   }
+  #dock-gathering {
+    min-height: 36px;
+    padding: 4px 10px;
+    font-size: 12px;
+  }
 }
 
 @media (pointer: coarse) {
@@ -362,5 +382,10 @@ body[data-building='true'] #gathering-panel {
   .people-neighbors-plan,
   .neighbor-visit-btn {
     min-height: 44px;
+  }
+  #dock-gathering {
+    min-height: 36px;
+    padding: 4px 10px;
+    font-size: 12px;
   }
 }
