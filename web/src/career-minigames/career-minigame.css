@@ -413,14 +413,39 @@ body[data-building='true'] #career-minigame-toast {
   cursor: pointer;
 }
 
-.cm-pipe-tile.is-powered {
-  border-color: #5da9ff;
-  background: #172b45;
+.cm-pipe-tile .cm-pipe-glyph {
+  color: #9bb0cf;
 }
 
-.cm-pipe-tile.is-hazard {
+.cm-pipe-tile:disabled {
+  border-style: dashed;
+  border-color: #313b4d;
+  background: #121722;
+  cursor: default;
+}
+
+.cm-pipe-tile.is-powered {
+  border-color: #36567e;
+  background: #142236;
+}
+
+.cm-pipe-tile.is-powered:disabled {
+  border-color: #36567e;
+  background: #122033;
+}
+
+.cm-pipe-tile.is-powered .cm-pipe-glyph {
+  color: #67b7ff;
+}
+
+.cm-pipe-tile.is-hazard,
+.cm-pipe-tile.is-hazard:disabled {
   border-color: #e07b67;
   background: #331e22;
+}
+
+.cm-pipe-tile.is-hazard .cm-pipe-glyph {
+  color: #ffb8a8;
 }
 
 .cm-pipe-tile:focus-visible {

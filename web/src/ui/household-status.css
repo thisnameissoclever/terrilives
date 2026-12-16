@@ -344,3 +344,13 @@
 @media (max-width: 600px), (max-height: 480px) {
   #sim-dock #household-roster { margin-top: 6px; }
 }
+
+/* Phone: expand Options across the narrow viewport above the dock so it
+   covers the top-left HUD cleanly instead of slicing across HUD labels. */
+@media (max-width: 600px) {
+  #options-panel {
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    width: auto;
+  }
+}
