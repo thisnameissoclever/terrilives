@@ -631,9 +631,9 @@
         "id": "2026-12-16-career-minigames",
         "url": "http://127.0.0.1:4193/",
         "capturedAt": "2026-12-16",
-        "htmlSha256": "45f7dee90ae6e18cd5cd64e6efb9003395ca805f33abd7af90c24d2fa90e46ca",
-        "bundle": "index-DFr3a42n.js",
-        "bundleSha256": "2bdae5dcc4df94e91bd0f8e279e719bf6b18eab982487447c88642b7480afc5b",
+        "htmlSha256": "4b3018f920ec6b8ee86ab886d72598bb8b7c2f66c97f9769c6ef1f18cb7841a4",
+        "bundle": "index-C82jhz7J.js",
+        "bundleSha256": "fd3c9ed13ea6519a9e61fde8ff0c0d94c83035457b66b402461b713a321a9ae7",
         "wasm": "terri_wasm_bg-jnl3Pmuv.wasm",
         "wasmSha256": "744f5d5c6bc273fff17daf182b0bf92fbfae3c52277c947840a5402bbe48f378",
         "method": "Headless Chromium (1280x720 desktop at DPR 1 and 390x844 mobile at DPR 2) against the muted production build of this branch served locally without focus or desktop interruption. Offers came naturally from live simulated shifts (Tim as Office clerk and Bill hired to Night watch)."
@@ -3590,14 +3590,14 @@
     {
       "id": "career-minigame-offer",
       "section": "career-minigame-ui",
-      "description": "Live optional shift minigame offer card alongside the Shift game button in the selected-person dock.",
+      "description": "Live optional shift minigame offer card alongside the Open shift game button in the selected-person dock.",
       "access": "Wait for a shift minigame offer during an attended work shift while Offer optional work minigames during shifts is checked in Options.",
       "sourceSnapshot": "2026-12-16-career-minigames",
       "desktop": "images/guide/career-minigame-offer-desktop.png",
       "mobile": "images/guide/career-minigame-offer-mobile.png",
       "imageSha256": {
-        "desktop": "14d850ffb9f5f7916e837e47d1985325dd85e1fce39d29af918cc695b3f5a3d6",
-        "mobile": "254b254d3083296c468c00355ac9aa8cad12a1dc96156f4372f9fc57882e89f7"
+        "desktop": "8ec596d0101accd53fcf6c58706836396076c340ad571e17b0ec36c5271b04c2",
+        "mobile": "8c150a078fb28a9dc93f04febfa094509bbea36bc78cdb0889550332aa24608b"
       },
       "captureMetadata": {
         "desktop": {
@@ -3608,8 +3608,8 @@
             "height": 720
           },
           "devicePixelRatio": 1,
-          "captureMethod": "Headless Chromium viewport screenshot of a live Office clerk minigame offer (Surprise party email) and dock Shift game shortcut at 1:1 size.",
-          "sourceImageSha256": "54dd7b9626d68bd66644a97f906ce909cc756f17147477449cfa3a5c7257f1fc"
+          "captureMethod": "Headless Chromium viewport screenshot of a live Office clerk minigame offer (Surprise party email) and dock Open shift game shortcut at 1:1 size.",
+          "sourceImageSha256": "f59cc20f7873abd836780ba8c84562484aaad1db06026e542450934419f5538c"
         },
         "mobile": {
           "width": 780,
@@ -3619,51 +3619,51 @@
             "height": 844
           },
           "devicePixelRatio": 2,
-          "captureMethod": "Headless Chromium touch-device viewport screenshot of a live Office clerk minigame offer above the Sim dock with Shift game visible, cropped 1:1 without scaling.",
-          "sourceImageSha256": "99f0f03d32a40dc644c9d162c5ec80a84a37b588d843d1324566120eaca53ce7"
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of a live Office clerk minigame offer above the Sim dock with Open shift game visible, cropped 1:1 without scaling.",
+          "sourceImageSha256": "aa3c4c0669f5ffe4ab83b302a3cec2958e55fa3e7760d6ced29783ef3771bc0b"
         }
       },
-      "htmlSha256": "45f7dee90ae6e18cd5cd64e6efb9003395ca805f33abd7af90c24d2fa90e46ca",
-      "bundleSha256": "2bdae5dcc4df94e91bd0f8e279e719bf6b18eab982487447c88642b7480afc5b"
+      "htmlSha256": "4b3018f920ec6b8ee86ab886d72598bb8b7c2f66c97f9769c6ef1f18cb7841a4",
+      "bundleSha256": "fd3c9ed13ea6519a9e61fde8ff0c0d94c83035457b66b402461b713a321a9ae7"
     },
     {
       "id": "career-minigame-modal",
       "section": "career-minigame-ui",
-      "description": "Night watch shift minigame modal comparing Earlier and Live isometric camera feeds with timer, Leave minigame, secured bonus status, and Skip this room.",
-      "access": "Accept a shift minigame offer from the offer card, dock Shift game button, or Career tab.",
+      "description": "Night watch shift minigame modal comparing Earlier and Live isometric camera feeds with timer, Leave minigame, Kept on exit bonus status, and Skip camera ($0).",
+      "access": "Accept a shift minigame offer from the offer card, dock Open shift game button, or Career tab.",
       "sourceSnapshot": "2026-12-16-career-minigames",
       "desktop": "images/guide/career-minigame-modal-desktop.png",
       "mobile": "images/guide/career-minigame-modal-mobile.png",
       "imageSha256": {
-        "desktop": "9953ba2e94f226e212269a19db4660069619c35f3322f45f0683eaffb36081a2",
-        "mobile": "fa5445eb0edf28529ea9985b0f9416e617ed2ffd8a10bc02b6a48ab8d80bcc44"
+        "desktop": "220ea2125213d297f50068e63545913b4b20b46f3d2f9a89e1b1dde585563e63",
+        "mobile": "fcc29f6d57466d2f60868d36bfd719b27c8c77093881d6b71d343f5782159b86"
       },
       "captureMetadata": {
         "desktop": {
           "width": 968,
-          "height": 659,
+          "height": 662,
           "viewport": {
             "width": 1280,
             "height": 720
           },
           "devicePixelRatio": 1,
           "captureMethod": "Headless Chromium viewport screenshot of the Night watch career minigame modal on the production build of this branch, cropped 1:1 around the modal.",
-          "sourceImageSha256": "ad92de0a5608469b37ce87dbde1ad1200b89b45453e19030ec81ba016e6ee536"
+          "sourceImageSha256": "a8f5ff6e36942128c993829a1b7357b267cae8dacb478d6726a6217add33357f"
         },
         "mobile": {
           "width": 780,
-          "height": 1631,
+          "height": 1660,
           "viewport": {
             "width": 390,
             "height": 844
           },
           "devicePixelRatio": 2,
           "captureMethod": "Headless Chromium touch-device viewport screenshot of the stacked mobile Night watch career minigame modal, cropped 1:1 to the dialog height.",
-          "sourceImageSha256": "61ec5ce20a6b9adee3cd7c4f8d4d803368c49de7b87b41b6ecc00929af43b285"
+          "sourceImageSha256": "8e9066cb33c8da0613e5c88521fe7324998f59a34a10efb26bd9b00fa14268a5"
         }
       },
-      "htmlSha256": "45f7dee90ae6e18cd5cd64e6efb9003395ca805f33abd7af90c24d2fa90e46ca",
-      "bundleSha256": "2bdae5dcc4df94e91bd0f8e279e719bf6b18eab982487447c88642b7480afc5b"
+      "htmlSha256": "4b3018f920ec6b8ee86ab886d72598bb8b7c2f66c97f9769c6ef1f18cb7841a4",
+      "bundleSha256": "fd3c9ed13ea6519a9e61fde8ff0c0d94c83035457b66b402461b713a321a9ae7"
     }
   ],
   "uiSections": {

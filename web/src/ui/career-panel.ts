@@ -1163,7 +1163,7 @@ export function createCareerPanelSurface(
     if (hasBonus && settled) {
       setTextIfChanged(
         minigameBonus,
-        `Last shift bonus: +${formatDollars(settled.bonusCents)} (${settled.minigameTitle})`,
+        `Shift game bonus (paid to Funds): +${formatDollars(settled.bonusCents)} (${settled.minigameTitle})`,
       );
     }
     if (job) {

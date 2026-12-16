@@ -124,6 +124,7 @@ export const NIGHT_WATCH_CAMERAS_MINIGAME: MinigameDefinition = {
     let spottedCurrent = false;
 
     const topNote = createEl(ctx.doc, 'p', 'cm-feedback-banner');
+    topNote.hidden = true;
     const grid = createEl(ctx.doc, 'div', 'cm-compare-grid');
     const earlierView = createIsoRoomView(ctx.doc, {
       ariaLabel: 'Earlier camera still',
@@ -164,6 +165,7 @@ export const NIGHT_WATCH_CAMERAS_MINIGAME: MinigameDefinition = {
       const room = currentRoom();
       if (propId !== room.changedPropId) {
         const picked = room.liveProps.find((p) => p.id === propId);
+        topNote.hidden = false;
         topNote.setAttribute('data-tone', 'bad');
         topNote.textContent = `${picked?.label ?? 'That item'} matches the Earlier snapshot. Keep looking.`;
         return;
@@ -172,6 +174,7 @@ export const NIGHT_WATCH_CAMERAS_MINIGAME: MinigameDefinition = {
       spottedCurrent = true;
       foundCount += 1;
       const earned = stepBonusCents(ctx.offer.maxBonusCents, foundCount, totalRooms);
+      topNote.hidden = false;
       topNote.setAttribute('data-tone', 'good');
       topNote.textContent = `Good eye: ${room.clueText}`;
       liveView.render(buildScene(room, true));
@@ -183,7 +186,7 @@ export const NIGHT_WATCH_CAMERAS_MINIGAME: MinigameDefinition = {
         securedBonusCents: earned,
         label: `Camera ${Math.min(nextStep, totalRooms)} of ${totalRooms}`,
         canSkip: nextStep < totalRooms,
-        skipLabel: 'Skip this room',
+        skipLabel: 'Skip camera ($0)',
       });
 
       if (nextStep >= totalRooms) {
@@ -211,7 +214,7 @@ export const NIGHT_WATCH_CAMERAS_MINIGAME: MinigameDefinition = {
         securedBonusCents: stepBonusCents(ctx.offer.maxBonusCents, foundCount, totalRooms),
         label: `Camera ${roomIdx + 1} of ${totalRooms}`,
         canSkip: true,
-        skipLabel: 'Skip this room',
+        skipLabel: 'Skip camera ($0)',
       });
     }
 
@@ -231,12 +234,14 @@ export const NIGHT_WATCH_CAMERAS_MINIGAME: MinigameDefinition = {
         });
         return;
       }
+      topNote.hidden = false;
       topNote.setAttribute('data-tone', '');
       topNote.textContent = 'Moved to the next monitor.';
       renderRoom();
     }
 
-    topNote.textContent = 'Spot what changed in the Live view and click it.';
+    topNote.hidden = true;
+    topNote.textContent = '';
     renderRoom();
 
     return {

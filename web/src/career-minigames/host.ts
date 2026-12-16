@@ -300,8 +300,7 @@ export class CareerMinigameHost {
     const p = session.progress;
     this.progressEl.textContent = `${session.offer.jobTitle} \u00b7 ${p.label}`;
     const secured = this.clampBonus(session.offer, p.securedBonusCents);
-    this.bonusEl.textContent =
-      secured > 0 ? `Secured: ${formatDollars(secured)}` : 'No bonus secured yet';
+    this.bonusEl.textContent = `Kept on exit: ${formatDollars(secured)}`;
     if (secured > 0) this.bonusEl.classList.remove('is-zero');
     else this.bonusEl.classList.add('is-zero');
     this.capEl.textContent = `Up to ${formatDollars(session.offer.maxBonusCents)} extra`;

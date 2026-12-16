@@ -196,8 +196,8 @@ export function createIsoRoomView(doc: Document, options: IsoRoomViewOptions): I
     const scale = options.scale ?? Math.max(0.55, Math.min(1.35, autoScale));
     const originX = width * 0.5 + ((rows - cols) * TILE_HALF_WIDTH * scale) * 0.5;
     const floorDepth = spanTiles * TILE_HALF_HEIGHT * scale;
-    const wallTop = -90 * scale;
-    const originY = Math.round((height - (floorDepth + wallTop)) * 0.5 - wallTop + 2);
+    const wallHeight = 90 * scale;
+    const originY = Math.round((height - (floorDepth + wallHeight)) * 0.5 + wallHeight);
     return { scale, originX, originY };
   }
 

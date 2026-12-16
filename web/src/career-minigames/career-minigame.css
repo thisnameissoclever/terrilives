@@ -41,11 +41,6 @@ body[data-building='true'] #career-minigame-toast {
     right: max(8px, env(safe-area-inset-right));
     width: auto;
   }
-
-  body:has(#sim-sheet:not([hidden])) #career-minigame-toast {
-    bottom: auto;
-    top: calc(max(8px, env(safe-area-inset-top)) + 44px);
-  }
 }
 
 .cm-toast-top {
@@ -224,7 +219,7 @@ body[data-building='true'] #career-minigame-toast {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 4px 10px;
   font-size: 13px;
 }
 
@@ -460,9 +455,17 @@ body[data-building='true'] #career-minigame-toast {
   color: #d6fce2;
 }
 
-.cm-pill-btn:disabled {
-  opacity: 0.48;
+.cm-pill-btn:disabled,
+#career-minigame-modal .hud-button:disabled {
+  opacity: 1;
+  color: #93a6c4;
+  border-color: #2f3b52;
+  background: rgba(25, 33, 49, 0.72);
   cursor: not-allowed;
+}
+
+.cm-feedback-banner[hidden] {
+  display: none;
 }
 
 .cm-feedback-banner {
@@ -620,6 +623,15 @@ body[data-building='true'] #career-minigame-toast {
   .cm-footer {
     padding-top: 8px;
     gap: 8px;
+  }
+
+  .cm-footer-status {
+    font-size: 12px;
+    gap: 4px 8px;
+  }
+
+  .cm-footer-cap {
+    white-space: nowrap;
   }
 
   .cm-pipe-tile {

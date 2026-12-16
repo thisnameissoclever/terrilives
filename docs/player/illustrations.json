@@ -1853,8 +1853,8 @@
       },
       "sourceSnapshot": "2026-12-16-career-minigames",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "54dd7b9626d68bd66644a97f906ce909cc756f17147477449cfa3a5c7257f1fc",
-      "outputSha256": "14d850ffb9f5f7916e837e47d1985325dd85e1fce39d29af918cc695b3f5a3d6"
+      "sourceSha256": "f59cc20f7873abd836780ba8c84562484aaad1db06026e542450934419f5538c",
+      "outputSha256": "8ec596d0101accd53fcf6c58706836396076c340ad571e17b0ec36c5271b04c2"
     },
     {
       "output": "images/guide/career-minigame-offer-mobile.png",
@@ -1867,22 +1867,22 @@
       },
       "sourceSnapshot": "2026-12-16-career-minigames",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "99f0f03d32a40dc644c9d162c5ec80a84a37b588d843d1324566120eaca53ce7",
-      "outputSha256": "254b254d3083296c468c00355ac9aa8cad12a1dc96156f4372f9fc57882e89f7"
+      "sourceSha256": "aa3c4c0669f5ffe4ab83b302a3cec2958e55fa3e7760d6ced29783ef3771bc0b",
+      "outputSha256": "8c150a078fb28a9dc93f04febfa094509bbea36bc78cdb0889550332aa24608b"
     },
     {
       "output": "images/guide/career-minigame-modal-desktop.png",
       "source": "images/ui-career-minigame-modal-desktop.png",
       "rect": {
         "x": 156,
-        "y": 61,
+        "y": 58,
         "width": 968,
-        "height": 659
+        "height": 662
       },
       "sourceSnapshot": "2026-12-16-career-minigames",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "ad92de0a5608469b37ce87dbde1ad1200b89b45453e19030ec81ba016e6ee536",
-      "outputSha256": "9953ba2e94f226e212269a19db4660069619c35f3322f45f0683eaffb36081a2"
+      "sourceSha256": "a8f5ff6e36942128c993829a1b7357b267cae8dacb478d6726a6217add33357f",
+      "outputSha256": "220ea2125213d297f50068e63545913b4b20b46f3d2f9a89e1b1dde585563e63"
     },
     {
       "output": "images/guide/career-minigame-modal-mobile.png",
@@ -1891,12 +1891,12 @@
         "x": 0,
         "y": 0,
         "width": 780,
-        "height": 1631
+        "height": 1660
       },
       "sourceSnapshot": "2026-12-16-career-minigames",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "61ec5ce20a6b9adee3cd7c4f8d4d803368c49de7b87b41b6ecc00929af43b285",
-      "outputSha256": "fa5445eb0edf28529ea9985b0f9416e617ed2ffd8a10bc02b6a48ab8d80bcc44"
+      "sourceSha256": "8e9066cb33c8da0613e5c88521fe7324998f59a34a10efb26bd9b00fa14268a5",
+      "outputSha256": "fcc29f6d57466d2f60868d36bfd719b27c8c77093881d6b71d343f5782159b86"
     }
   ]
 }

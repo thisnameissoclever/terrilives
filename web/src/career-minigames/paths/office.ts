@@ -253,14 +253,17 @@ export const REPLY_ALL_MINIGAME: MinigameDefinition = {
 
       sendBtn.disabled = !valid;
       if (joHit) {
+        roundHint.hidden = false;
         roundHint.setAttribute('data-tone', 'bad');
         roundHint.textContent = 'Oops: Jo would see the surprise invite. Break the branch to Jo.';
       } else if (valid) {
+        roundHint.hidden = false;
         roundHint.setAttribute('data-tone', 'good');
         roundHint.textContent = 'Route looks clean. Click Send invitation to move on.';
       } else {
+        roundHint.hidden = true;
         roundHint.setAttribute('data-tone', '');
-        roundHint.textContent = 'Connect Nell and Owen while keeping Jo off the loop.';
+        roundHint.textContent = '';
       }
     }
 

@@ -377,7 +377,7 @@ describe('CareerMinigameOfferToast', () => {
     );
     expect(root.hidden).toBe(false);
     expect(root.allText()).toContain('Bill \u00b7 Night watch');
-    expect(root.allText()).toContain('Bill earned an extra $15 for this shift.');
+    expect(root.allText()).toContain('Bill earned an extra $15 (added to Funds).');
 
     now += 6000;
     root.dispatch('mouseenter');
@@ -426,7 +426,7 @@ describe('CareerMinigameHost', () => {
     expect(overlayPause.suspended).toBe(true);
 
     // Night watch calls onProgress({ canSkip: true }) synchronously inside mount().
-    const skipBtn = modal.findAll((n) => n.tag === 'button' && n.textContent === 'Skip this room')[0];
+    const skipBtn = modal.findAll((n) => n.tag === 'button' && n.textContent === 'Skip camera ($0)')[0];
     expect(skipBtn).toBeTruthy();
     expect(skipBtn.hidden).toBe(false);
 
@@ -560,7 +560,7 @@ describe('CareerPanel minigame summary box', () => {
     expect(box.hidden).toBe(false);
     expect(box.allText()).toContain('Route invitation');
     expect(box.allText()).toContain('Optional shift task: up to $15 extra.');
-    expect(box.allText()).toContain('Last shift bonus: +$21 (Stamp Deadline)');
+    expect(box.allText()).toContain('Shift game bonus (paid to Funds): +$21 (Stamp Deadline)');
 
     content.querySelector<FakeNode>('.career-minigame-cta')!.click();
     expect(openMinigame).toHaveBeenCalledTimes(1);
