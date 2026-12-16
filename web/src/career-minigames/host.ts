@@ -83,13 +83,14 @@ export class CareerMinigameHost {
     headerText.append(this.titleEl, this.instructionEl);
 
     const headerControls = createEl(doc, 'div', 'cm-header-controls');
+    const pausedEl = createEl(doc, 'span', 'cm-paused-pill', 'Game paused');
     this.timerEl = createEl(doc, 'span', 'cm-timer-pill');
     this.timerEl.setAttribute('aria-live', 'off');
-    this.leaveBtn = createEl(doc, 'button', 'hud-button', 'Leave minigame');
+    this.leaveBtn = createEl(doc, 'button', 'hud-button', 'Leave shift minigame');
     this.leaveBtn.type = 'button';
     setActionIntent(this.leaveBtn, 'negative');
     this.leaveBtn.addEventListener('click', () => this.leaveEarly());
-    headerControls.append(this.timerEl, this.leaveBtn);
+    headerControls.append(pausedEl, this.timerEl, this.leaveBtn);
     header.append(headerText, headerControls);
 
     this.stageEl = createEl(doc, 'div', 'cm-stage');

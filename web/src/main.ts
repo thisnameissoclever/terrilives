@@ -1245,6 +1245,20 @@ async function main(): Promise<void> {
     }
   }, true);
   const needMeters = Array.from(needsContent.querySelectorAll<HTMLElement>('[role="meter"]'));
+  const syncDockCareerMinigame = () => {
+    const selectedId = sim.selectedIndex();
+    const activeOffer = sim.activeCareerMinigameOffer();
+    const mobilePanelHidesToast = (window.matchMedia?.('(max-width: 720px)').matches ?? compactHudQuery.matches) && (
+      document.getElementById('sim-sheet')?.hidden === false
+      || document.getElementById('activity-log')?.hidden === false
+      || document.getElementById('options-panel')?.hidden === false
+      || document.getElementById('gathering-panel')?.hidden === false
+      || document.getElementById('card-game-panel')?.hidden === false
+    );
+    const offerToastVisible = careerMinigameToast.isShowingOffer() && !mobilePanelHidesToast;
+    dockCareerMinigame.hidden = selectedId === null || activeOffer === null || activeOffer.entity !== selectedId || careerMinigameHost.isOpen() || offerToastVisible;
+    dockCareerMinigame.setAttribute('aria-pressed', String(careerMinigameHost.isOpen()));
+  };
   const syncDockSummary = () => {
     const critical = needsContent.hidden ? [] : needMeters
       .filter(meter => meter.getAttribute('aria-valuetext')?.endsWith(', critical'))
@@ -1259,9 +1273,7 @@ async function main(): Promise<void> {
     const hasActiveGathering = sim.activeGathering() !== null;
     dockGathering.hidden = !hasActiveGathering;
     dockGathering.setAttribute('aria-pressed', String(!dockGathering.hidden && gatheringPanel.isOpen()));
-    const activeOffer = sim.activeCareerMinigameOffer();
-    dockCareerMinigame.hidden = selectedId === null || activeOffer === null || activeOffer.entity !== selectedId || careerMinigameHost.isOpen();
-    dockCareerMinigame.setAttribute('aria-pressed', String(careerMinigameHost.isOpen()));
+    syncDockCareerMinigame();
     dockStatus.setCritical(critical);
     const selected = sim.selectedIndex() !== null;
     const dock = document.getElementById('sim-dock')!;
@@ -3333,6 +3345,7 @@ async function main(): Promise<void> {
     gatheringPanel.update();
     careerMinigameHost.update(nowMs);
     careerMinigameToast.update(nowMs);
+    syncDockCareerMinigame();
     if (activityLogSamplerTimer === null) {
       activityLogPanel.update();
     } else {

@@ -66,13 +66,13 @@ You can still send a worker who is home sick with the [Career tab's Go to work b
 
 There is no limit on sick days. A worker stays home on every shift that starts while they are too ill.
 
-### Optional work minigames {#career-minigames}
+### Shift minigames {#career-minigames}
 
-All 32 jobs across the 8 career paths have an optional minigame that can appear during an attended shift. A worker's first shift in a job offers an eligible minigame near the middle of the shift, and later shifts in that job have a chance to offer one too. At most one offer is open for the household at any time, and each worker receives at most one offer per shift.
+All 32 jobs across the 8 career paths have an optional shift minigame that can appear during an attended shift. A worker's first shift in a job starts a shift minigame offer near the middle of the shift, and later shifts in that job have a chance to offer one too. At most one offer is open for the household at any time, and each worker receives at most one offer per shift.
 
-An offer appears in an offer card for 30 real-world seconds without pausing household time, alongside an **Open shift game** button in the [dock](ui-elements/#household) (while that worker is selected) and a prompt in that worker's [Career tab](ui-elements/#career-minigame-ui). Ignoring the card, choosing **Dismiss**, leaving the minigame early, or turning off **Offer optional work minigames during shifts** in [Options](ui-elements/#options) carries no penalty to pay, needs, mood, or weekly reviews.
+An offer appears in an offer card for 30 real-world seconds without pausing household time, alongside a prompt in that worker's [Career tab](ui-elements/#career-minigame-ui) (and **Open shift minigame** in the [dock](ui-elements/#household) if the card is hidden behind a phone panel while that worker is selected). Ignoring the card, choosing **Dismiss**, leaving the minigame early, or turning off **Offer shift minigames** in [Options](ui-elements/#options) carries no penalty to pay, needs, mood, or weekly reviews.
 
-Opening a minigame pauses household time until you finish or choose **Leave minigame** (or press Escape), then returns the clock to its previous speed. Finishing all steps, choosing **Leave minigame** (or pressing Escape), or letting the minigame timer run out keeps whatever bonus you already earned up to that job's shift limit ($12 to $40 depending on the job level). Any bonus earned is added directly to Funds right away and recorded in the [Log](ui-elements/#log) under Career.
+Opening a shift minigame pauses household time until you finish or choose **Leave shift minigame** (or press Escape), then returns the clock to its previous speed. Finishing all steps, choosing **Leave shift minigame** (or pressing Escape), or letting the minigame timer run out keeps whatever bonus you already earned up to that job's shift limit ($12 to $40 depending on the job level). Any bonus earned is added directly to Funds right away and recorded in the [Log](ui-elements/#log) under Career.
 
 :::illustration career-minigame-offer
 

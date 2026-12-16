@@ -186,7 +186,7 @@ export const NIGHT_WATCH_CAMERAS_MINIGAME: MinigameDefinition = {
         securedBonusCents: earned,
         label: `Camera ${Math.min(nextStep, totalRooms)} of ${totalRooms}`,
         canSkip: nextStep < totalRooms,
-        skipLabel: 'Skip camera ($0)',
+        skipLabel: 'Skip camera',
       });
 
       if (nextStep >= totalRooms) {
@@ -214,7 +214,7 @@ export const NIGHT_WATCH_CAMERAS_MINIGAME: MinigameDefinition = {
         securedBonusCents: stepBonusCents(ctx.offer.maxBonusCents, foundCount, totalRooms),
         label: `Camera ${roomIdx + 1} of ${totalRooms}`,
         canSkip: true,
-        skipLabel: 'Skip camera ($0)',
+        skipLabel: 'Skip camera',
       });
     }
 

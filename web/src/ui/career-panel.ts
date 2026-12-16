@@ -1153,17 +1153,17 @@ export function createCareerPanelSurface(
     minigameCta.hidden = !hasOffer;
     minigameOfferNote.hidden = !hasOffer;
     if (hasOffer && mg) {
-      setTextIfChanged(minigameCta, mg.activeCtaLabel ?? 'Open shift game');
+      setTextIfChanged(minigameCta, mg.activeCtaLabel ?? 'Open shift minigame');
       setTextIfChanged(
         minigameOfferNote,
-        mg.activeMaxBonusCents ? `Optional shift task: up to ${formatDollars(mg.activeMaxBonusCents)} extra.` : '',
+        mg.activeMaxBonusCents ? `Optional shift minigame: up to ${formatDollars(mg.activeMaxBonusCents)} extra.` : '',
       );
     }
     minigameBonus.hidden = !hasBonus;
     if (hasBonus && settled) {
       setTextIfChanged(
         minigameBonus,
-        `Shift game bonus (paid to Funds): +${formatDollars(settled.bonusCents)} (${settled.minigameTitle})`,
+        `Shift minigame bonus (paid to Funds): +${formatDollars(settled.bonusCents)} (${settled.minigameTitle})`,
       );
     }
     if (job) {

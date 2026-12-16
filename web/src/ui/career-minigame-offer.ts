@@ -95,7 +95,7 @@ export class CareerMinigameOfferToast {
     this.bonusEl.hidden = true;
 
     this.actionsEl = createEl(doc, 'div', 'cm-toast-actions');
-    this.acceptBtn = createEl(doc, 'button', 'hud-button', 'Open shift game');
+    this.acceptBtn = createEl(doc, 'button', 'hud-button', 'Open shift minigame');
     this.acceptBtn.type = 'button';
     setActionIntent(this.acceptBtn, 'affirmative');
     this.acceptBtn.addEventListener('click', () => {
@@ -221,6 +221,10 @@ export class CareerMinigameOfferToast {
     this.render(nowMs);
   }
 
+  isShowingOffer(): boolean {
+    return this.trackedOffer !== null && !this.root.hidden;
+  }
+
   openCurrentOffer(opener?: HTMLElement | null): boolean {
     const live = this.source.activeCareerMinigameOffer();
     if (!live) return false;
@@ -310,7 +314,7 @@ export class CareerMinigameOfferToast {
       this.eyebrowEl.textContent = `${r.simName} \u00b7 ${r.title}`;
       this.rightMetaEl.hidden = true;
       this.closeResultBtn.hidden = false;
-      this.titleEl.textContent = r.bonusCents > 0 ? 'Shift bonus earned' : 'Shift game finished';
+      this.titleEl.textContent = r.bonusCents > 0 ? 'Shift minigame bonus earned' : 'Shift minigame finished';
       this.bodyEl.textContent = r.note ? `${r.summary} ${r.note}` : r.summary;
       this.bonusEl.hidden = false;
       if (r.bonusCents > 0) {

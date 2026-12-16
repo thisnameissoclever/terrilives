@@ -1,4 +1,4 @@
-# Card games, neighborhood get-togethers, and optional work minigames
+# Card games, neighborhood get-togethers, and shift minigames
 
 Housemates can play card games around a dining table, get to know persistent neighbors, host four-hour dinner get-togethers, and play optional shift minigames for extra pay.
 
@@ -15,5 +15,5 @@ Housemates can play card games around a dining table, get to know persistent nei
 - Added automatic declines when an invited neighbor has an overlapping work shift, low energy, or unrecovered card-game distrust toward the host.
 - Added Greet and Introduce controls during a gathering so visiting neighbors and housemates can get to know one another.
 - Added Call everyone to dinner during a gathering to feed attending guests and at-home housemates even without a dining chair for every diner.
-- Added an optional work minigame for every job across all eight career paths, offered occasionally while a housemate is at work with extra cash paid straight into Funds.
-- Added non-pausing 30-second offer notifications alongside an **Open shift game** dock shortcut and a Career tab prompt; playing pauses household time until you finish or leave early, with no penalty for ignoring, dismissing, or turning off **Offer optional work minigames during shifts** in Options.
+- Added an optional shift minigame for every job across all eight career paths, offered occasionally while a housemate is at work with extra cash paid straight into Funds.
+- Added non-pausing 30-second shift minigame offers alongside a Career tab prompt and an Open shift minigame dock button when the card is hidden behind a phone panel; opening the shift minigame pauses household time until you finish or leave early, with no penalty for ignoring, dismissing, or turning off Offer shift minigames in Options.

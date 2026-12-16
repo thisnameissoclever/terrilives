@@ -55,7 +55,7 @@
 | Room association | A store grouping such as Kitchen or Yard. It does not restrict placement or grant actions. |
 | Secondary seat | A real occupied chair used during another activity, such as TV or a meal, supplying its seating Comfort. |
 | Severity | How strongly a condition is currently present. Appropriate completed activities can reduce it. |
-| Shift minigame | An optional short game offered during a housemate's shift for extra cash paid directly to Funds, with no penalty for ignoring or leaving it. See [optional work minigames](the-world/#career-minigames). |
+| Shift minigame | An optional short game offered during a housemate's shift for extra cash paid directly to Funds, with no penalty for ignoring or leaving it. See [shift minigames](the-world/#career-minigames). |
 | Shyness | A temperament value affecting privacy respect and reactions. It does not by itself establish compatibility. |
 | Sick day | A shift a worker stays home from because they are too ill when it starts. It pays nothing and counts as half the score of a full shift in the weekly review. See [sick days](the-world/#sick-days). |
 | Skill | Learned progress through completed attempts at an activity, such as Cooking, Fitness or Reading. |
