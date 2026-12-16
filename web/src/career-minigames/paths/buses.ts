@@ -242,7 +242,7 @@ export const EVERYBODY_FITS_MINIGAME: MinigameDefinition = {
       feedback.setAttribute('data-tone', ok ? 'good' : '');
       feedback.textContent = ok
         ? 'Everyone fits comfortably! Ready to roll.'
-        : 'Pick a rider on the right, then click their requested seat.';
+        : 'Pick a rider from the boarding list, then click their requested seat.';
     }
 
     departBtn.addEventListener('click', () => {

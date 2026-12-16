@@ -236,7 +236,7 @@ export const NIGHT_WATCH_CAMERAS_MINIGAME: MinigameDefinition = {
       renderRoom();
     }
 
-    topNote.textContent = 'Spot what changed in the Live view on the right and click it.';
+    topNote.textContent = 'Spot what changed in the Live view and click it.';
     renderRoom();
 
     return {

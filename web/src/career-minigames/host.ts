@@ -302,6 +302,8 @@ export class CareerMinigameHost {
     const secured = this.clampBonus(session.offer, p.securedBonusCents);
     this.bonusEl.textContent =
       secured > 0 ? `Secured: ${formatDollars(secured)}` : 'No bonus secured yet';
+    if (secured > 0) this.bonusEl.classList.remove('is-zero');
+    else this.bonusEl.classList.add('is-zero');
     this.capEl.textContent = `Up to ${formatDollars(session.offer.maxBonusCents)} extra`;
     const canSkip = Boolean(p.canSkip && session.instance?.skip);
     this.skipBtn.hidden = !canSkip;

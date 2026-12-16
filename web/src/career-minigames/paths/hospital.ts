@@ -117,7 +117,7 @@ export const TOWEL_DROP_MINIGAME: MinigameDefinition = {
       render();
     }
 
-    feedback.textContent = 'Click a bundle on the right, then click its matching basket.';
+    feedback.textContent = 'Click a bundle from the cart, then click its matching basket.';
     startBatch();
     return {
       destroy() {

@@ -120,7 +120,7 @@ export const TWO_CUPS_AHEAD_MINIGAME: MinigameDefinition = {
       render();
     });
 
-    feedback.textContent = 'Build the ticket on the right and click Serve drink.';
+    feedback.textContent = 'Build the ticket from the ingredients panel and click Serve drink.';
     ctx.onProgress({
       step: 0,
       maxSteps: totalOrders,
@@ -283,7 +283,7 @@ export const FOAM_ART_MINIGAME: MinigameDefinition = {
       startPattern();
     });
 
-    feedback.textContent = 'Match every Foam cell cleanly on the right.';
+    feedback.textContent = 'Match every Foam cell on the cup grid.';
     startPattern();
     return {
       destroy() {
@@ -419,7 +419,7 @@ export const EVERYONE_NEEDS_SINK_MINIGAME: MinigameDefinition = {
       feedback.setAttribute('data-tone', ok ? 'good' : '');
       feedback.textContent = ok
         ? 'Every station is matched cleanly. Click Run wave.'
-        : 'Select a barista on the right, then click their matching station.';
+        : 'Select a barista from the roster, then click their matching station.';
     }
 
     runBtn.addEventListener('click', () => {

@@ -1,6 +1,7 @@
 import type { ActiveCareerOfferView } from '../career-minigames/codec.js';
 import { createEl, formatDollars } from '../career-minigames/types.js';
 import { setActionIntent } from './action-intent.js';
+import { clearanceAboveDock } from './dock-clearance.js';
 
 export const OFFER_WINDOW_MS = 30_000;
 export const RESULT_DISPLAY_MS = 12_000;
@@ -65,7 +66,7 @@ export class CareerMinigameOfferToast {
   private renderedKey = '';
 
   constructor(
-    doc: Document,
+    private readonly doc: Document,
     private readonly root: HTMLElement,
     private readonly source: CareerMinigameOfferSource,
     private readonly options: CareerMinigameOfferToastOptions,
@@ -256,6 +257,16 @@ export class CareerMinigameOfferToast {
     }
   }
 
+  private syncDockClearance(): void {
+    const dock = this.doc.getElementById('sim-dock');
+    const win = this.doc.defaultView;
+    if (!dock || !win) return;
+    const alert = this.doc.getElementById('dock-alert');
+    const bottom = clearanceAboveDock(win, dock, alert);
+    if (bottom > 0) this.root.style.setProperty('--cm-toast-bottom', `${bottom}px`);
+    else this.root.style.removeProperty('--cm-toast-bottom');
+  }
+
   private hide(): void {
     if (!this.root.hidden) {
       this.root.hidden = true;
@@ -272,6 +283,7 @@ export class CareerMinigameOfferToast {
       const secs = Math.max(1, Math.ceil((OFFER_WINDOW_MS - elapsed) / 1000));
       const key = `offer:${o.offerId}:${secs}:${o.ctaLabel}:${o.headline}`;
       this.root.hidden = false;
+      this.syncDockClearance();
       if (this.renderedKey === key) return;
       this.renderedKey = key;
 
@@ -291,6 +303,7 @@ export class CareerMinigameOfferToast {
       const r = this.trackedResult.data;
       const key = `result:${r.simName}:${r.title}:${r.bonusCents}:${r.summary}:${r.note ?? ''}`;
       this.root.hidden = false;
+      this.syncDockClearance();
       if (this.renderedKey === key) return;
       this.renderedKey = key;
 

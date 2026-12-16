@@ -17,8 +17,35 @@
 }
 
 #career-minigame-toast[hidden],
+#career-minigame-toast [hidden],
+.cm-toast-actions[hidden],
 body[data-building='true'] #career-minigame-toast {
   display: none;
+}
+
+@media (min-width: 960px) {
+  body:has(#sim-sheet:not([hidden])) #career-minigame-toast,
+  body:has(#activity-log-panel:not([hidden])) #career-minigame-toast {
+    left: 176px;
+    right: auto;
+    top: max(12px, env(safe-area-inset-top));
+    width: min(344px, calc(100vw - 188px));
+  }
+}
+
+@media (max-width: 600px) {
+  #career-minigame-toast {
+    top: auto;
+    bottom: var(--cm-toast-bottom, 180px);
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    width: auto;
+  }
+
+  body:has(#sim-sheet:not([hidden])) #career-minigame-toast {
+    bottom: auto;
+    top: calc(max(8px, env(safe-area-inset-top)) + 44px);
+  }
 }
 
 .cm-toast-top {
@@ -120,6 +147,7 @@ body[data-building='true'] #career-minigame-toast {
 
 .cm-header {
   display: flex;
+  flex-shrink: 0;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
@@ -175,6 +203,7 @@ body[data-building='true'] #career-minigame-toast {
 
 .cm-stage {
   display: flex;
+  flex-shrink: 0;
   flex-direction: column;
   gap: 12px;
   min-height: 180px;
@@ -182,6 +211,7 @@ body[data-building='true'] #career-minigame-toast {
 
 .cm-footer {
   display: flex;
+  flex-shrink: 0;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
@@ -206,6 +236,11 @@ body[data-building='true'] #career-minigame-toast {
 .cm-footer-bonus {
   color: #62d28a;
   font-weight: 700;
+}
+
+.cm-footer-bonus.is-zero {
+  color: var(--hud-muted, #9fb0c8);
+  font-weight: 600;
 }
 
 .cm-footer-cap {
@@ -514,14 +549,23 @@ body[data-building='true'] #career-minigame-toast {
 }
 
 .career-minigame-box {
-  margin-top: 10px;
-  padding: 10px;
+  margin-top: 8px;
+  padding: 8px 10px;
   border-radius: 8px;
   border: 1px solid var(--hud-edge, #344156);
   background: rgba(255, 255, 255, 0.03);
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.career-minigame-box[hidden],
+.career-minigame-box [hidden] {
+  display: none;
+}
+
+#sim-career .career-minigame-box p {
+  margin: 0;
 }
 
 .career-minigame-bonus {
@@ -537,22 +581,45 @@ body[data-building='true'] #career-minigame-toast {
 }
 
 @media (max-width: 720px) {
+  #career-minigame-modal {
+    align-items: flex-start;
+  }
+
   .cm-dialog {
-    padding: 12px;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .cm-stage {
+    gap: 8px;
+    min-height: 0;
   }
 
   .cm-compare-grid,
   .cm-split-layout {
     grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .cm-compare-grid .cm-room-viewport {
+    max-width: 318px;
+    margin-inline: auto;
   }
 
   .cm-header {
     flex-direction: column;
     align-items: stretch;
+    gap: 8px;
+    padding-bottom: 8px;
   }
 
   .cm-header-controls {
     justify-content: space-between;
+  }
+
+  .cm-footer {
+    padding-top: 8px;
+    gap: 8px;
   }
 
   .cm-pipe-tile {

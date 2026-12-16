@@ -12,7 +12,7 @@ The paths below use the actual button and panel names. Desktop uses clicks and r
 
 Desktop: choose a name under Household in the bottom dock. Phone: use the Household name buttons along the bottom; expand the dock with the up-chevron if needed. Selecting a person changes the name, current activity, mood, satisfaction and all Sim details to that person's information.
 
-Edit sits beside the selected name and opens that person's character draft. It is hidden without a selected person. Critical needs appear after the current activity and remain visible when the dock is collapsed. When the selected person is ill, Ill: cold or Ill: flu appears between the activity and the critical needs. While their open shift is a [sick day](the-world/#sick-days), Sick day appears after the Ill tag, or on its own once they have recovered, and it goes when the person works their first minute of the shift or when the shift ends, whichever comes first. While the selected person is in a [card game](activities/#card-games), View game appears at the end of the activity line to open the live card game panel. While a [get-together](activities/#gatherings) is scheduled or underway, View get-together appears on that line to open the live gathering card.
+Edit sits beside the selected name and opens that person's character draft. It is hidden without a selected person. Critical needs appear after the current activity and remain visible when the dock is collapsed. When the selected person is ill, Ill: cold or Ill: flu appears between the activity and the critical needs. While their open shift is a [sick day](the-world/#sick-days), Sick day appears after the Ill tag, or on its own once they have recovered, and it goes when the person works their first minute of the shift or when the shift ends, whichever comes first. While the selected person is in a [card game](activities/#card-games), View game appears at the end of the activity line to open the live card game panel. While a [get-together](activities/#gatherings) is scheduled or underway, View get-together appears on that line to open the live gathering card. While an optional [shift minigame](the-world/#career-minigames) is currently offered for that worker, **Shift game** appears on that line to open it directly.
 
 Household buttons show only names, plus marks that help you spot someone who needs attention. A thermometer after a name means that person is ill. Hovering over the name reads, for example, Bill has a cold, and selecting the person adds Ill: cold to the status line under their name. A red outline and a warning triangle mean that person will die if a need stays empty. A person who is ill and in danger shows both marks, and hovering reads, for example, Bill is in danger and has a cold. The marks are not buttons of their own: choose the name to select the person.
 
@@ -180,6 +180,16 @@ For a week spanning jobs or pay rates, the details list the jobs and the base-pa
 
 Fit, Trait fit, Social capacity, Skill mastery, Mood on shifts and the jobs' social demands are averaged across scored shifts. Missed work adds up the missed minutes.
 
+### Shift minigames {#career-minigame-ui}
+
+When an optional [work minigame](the-world/#career-minigames) offer arrives during a shift, an offer card opens at the top right on desktop (or just above the bottom dock on a phone while Sim details is closed) with a 30-second real-world countdown, the job's action button, and **Dismiss**. Household time keeps running unless you open the minigame. You can also open an active offer from **Shift game** beside the selected worker's status in the bottom dock or from the action card inside the worker's Career tab. Offers hide while Build mode is open.
+
+:::illustration career-minigame-offer
+
+Opening the minigame opens a dialog window that pauses household time and shows the instructions, a countdown timer, **Leave minigame**, the current secured bonus footer, and **Skip step** (or a task-specific skip label such as **Skip this room**) when the active task offers skipping. Leaving with **Leave minigame**, pressing Escape, or letting time expire closes the dialog, restores your previous game speed, keeps any bonus already earned, and shows a brief result card with a **Close** button. After a bonus is earned, the worker's Career tab displays **Last shift bonus** until superseded.
+
+:::illustration career-minigame-modal
+
 ## Chores {#chores}
 
 Choose Chores in the bottom dock. The dialog pauses game time. Automatic weekly assignments enables or disables the board's assignment system. The weekly board shows each duty, owner, outcome and actual dirt. Do now sends the selected person to available work; select someone before using it.
@@ -291,11 +301,11 @@ Choose Behind the house, Left side or Right side and inspect dimensions, price a
 
 ## Options {#options}
 
-Choose Options in the top world controls. The panel contains the game version, Close Options, Light, the death checkbox, the colds and flu checkbox, automatic career changes, sound controls, New housemate, Save, Load, Export save, Import save, New game, Report bug, Help, Player guide, and Changelog. Player guide opens these longer instructions in a new tab, or a new window in the installed game.
+Choose Options in the top world controls. The panel contains the game version, Close Options, Light, the death checkbox, the colds and flu checkbox, automatic career changes, the optional shift minigames checkbox, sound controls, New housemate, Save, Load, Export save, Import save, New game, Report bug, Help, Player guide, and Changelog. Player guide opens these longer instructions in a new tab, or a new window in the installed game.
 
 Report bug opens an email draft to Tim with the game version, recorded error and newest logs that fit. Review the draft and describe the problem before sending it. To copy or download the larger retained report, open [Startup report](https://natural-causes.life/startup-report.html) in the same browser. In the installed game, that link opens the website's report, which holds none of the installed game's details. See [loading failures](start-here/#loading-failure).
 
-The checkbox named Sims can catch colds and flu, below the death checkbox, lets housemates fall ill. Untick it to end every current illness and stop new ones. Like the death checkbox, it is disabled in Build mode. Light: auto follows the clock; Light: flat removes the changing light cycle. Sound mutes all sound. Effects changes the overall effects mix; Voices adjusts conversations within that mix. Opening Options does not pause the household. Escape, Close Options or a press outside closes it.
+The checkbox named Sims can catch colds and flu, below the death checkbox, lets housemates fall ill. Untick it to end every current illness and stop new ones. Like the death checkbox, it is disabled in Build mode. Offer optional work minigames during shifts controls whether shift minigame offers appear during work shifts; untick it to stop future offers and close any pending offer without affecting pay, mood, or weekly reviews. Light: auto follows the clock; Light: flat removes the changing light cycle. Sound mutes all sound. Effects changes the overall effects mix; Voices adjusts conversations within that mix. Opening Options does not pause the household. Escape, Close Options or a press outside closes it.
 
 Queue new orders and Clear orders are in the selected person's Queue panel, not in Options. Automatic job search belongs to each person's Career panel. See [Options and accessibility](home-and-controls/#options).
 

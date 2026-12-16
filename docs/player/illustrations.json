@@ -336,6 +336,16 @@
       "title": "Active get-together panel",
       "desktop": "images/guide/gathering-desktop.png",
       "mobile": "images/guide/gathering-mobile.png"
+    },
+    "career-minigame-offer": {
+      "title": "Optional shift minigame offer",
+      "desktop": "images/guide/career-minigame-offer-desktop.png",
+      "mobile": "images/guide/career-minigame-offer-mobile.png"
+    },
+    "career-minigame-modal": {
+      "title": "Playing a shift minigame",
+      "desktop": "images/guide/career-minigame-modal-desktop.png",
+      "mobile": "images/guide/career-minigame-modal-mobile.png"
     }
   },
   "crops": [
@@ -1831,6 +1841,62 @@
       "method": "Pillow crop at 1:1 size without scaling",
       "sourceSha256": "60162bc42faedbcbb8e544f0f0650403c116cfdaa9e4b11c89d2518cb6c0183b",
       "outputSha256": "e3ca1ae39ad49b4bce80c6ffae27cc2496d5a5681aae475c08411b72af3165ea"
+    },
+    {
+      "output": "images/guide/career-minigame-offer-desktop.png",
+      "source": "images/ui-career-minigame-offer-desktop.png",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 1280,
+        "height": 720
+      },
+      "sourceSnapshot": "2026-12-16-career-minigames",
+      "method": "Pillow crop at 1:1 size without scaling",
+      "sourceSha256": "54dd7b9626d68bd66644a97f906ce909cc756f17147477449cfa3a5c7257f1fc",
+      "outputSha256": "14d850ffb9f5f7916e837e47d1985325dd85e1fce39d29af918cc695b3f5a3d6"
+    },
+    {
+      "output": "images/guide/career-minigame-offer-mobile.png",
+      "source": "images/ui-career-minigame-offer-mobile.png",
+      "rect": {
+        "x": 0,
+        "y": 932,
+        "width": 780,
+        "height": 756
+      },
+      "sourceSnapshot": "2026-12-16-career-minigames",
+      "method": "Pillow crop at 1:1 size without scaling",
+      "sourceSha256": "99f0f03d32a40dc644c9d162c5ec80a84a37b588d843d1324566120eaca53ce7",
+      "outputSha256": "254b254d3083296c468c00355ac9aa8cad12a1dc96156f4372f9fc57882e89f7"
+    },
+    {
+      "output": "images/guide/career-minigame-modal-desktop.png",
+      "source": "images/ui-career-minigame-modal-desktop.png",
+      "rect": {
+        "x": 156,
+        "y": 61,
+        "width": 968,
+        "height": 659
+      },
+      "sourceSnapshot": "2026-12-16-career-minigames",
+      "method": "Pillow crop at 1:1 size without scaling",
+      "sourceSha256": "ad92de0a5608469b37ce87dbde1ad1200b89b45453e19030ec81ba016e6ee536",
+      "outputSha256": "9953ba2e94f226e212269a19db4660069619c35f3322f45f0683eaffb36081a2"
+    },
+    {
+      "output": "images/guide/career-minigame-modal-mobile.png",
+      "source": "images/ui-career-minigame-modal-mobile.png",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 780,
+        "height": 1631
+      },
+      "sourceSnapshot": "2026-12-16-career-minigames",
+      "method": "Pillow crop at 1:1 size without scaling",
+      "sourceSha256": "61ec5ce20a6b9adee3cd7c4f8d4d803368c49de7b87b41b6ecc00929af43b285",
+      "outputSha256": "fa5445eb0edf28529ea9985b0f9416e617ed2ffd8a10bc02b6a48ab8d80bcc44"
     }
   ]
 }
