@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { CardGamePanel, type CardGamePanelSource } from '../src/ui/card-game-panel.js';
+import {
+  CardGamePanel,
+  inspectWitnessRelationships,
+  type CardGamePanelSource,
+} from '../src/ui/card-game-panel.js';
 import type { CardGameSessionView, CardGameSetupView } from '../src/card-games/codec.js';
 
 class FakeClassList {
@@ -353,5 +357,60 @@ describe('card game panel', () => {
     expect(panel.currentMode()).toBe('caught');
     expect(root.allText()).toContain('Lost trust, though still willing to play again.');
     expect(root.allText()).not.toContain('Refuses another game with Tim for now.');
+  });
+
+  it('routes visitor witnesses to the active gathering without sending select', () => {
+    const selected: number[] = [];
+    let openedGathering = 0;
+    let showedPeople = 0;
+
+    // Mimic SimBridge.select returning true for any numeric entity index.
+    inspectWitnessRelationships(9, {
+      isVisitor: (idx) => idx === 9,
+      select: (idx) => {
+        selected.push(idx);
+        return true;
+      },
+      openActiveGathering: () => {
+        openedGathering += 1;
+        return true;
+      },
+      showPeople: () => {
+        showedPeople += 1;
+      },
+    });
+    expect(selected).toEqual([]);
+    expect(openedGathering).toBe(1);
+    expect(showedPeople).toBe(0);
+
+    // If no active gathering is open, fall back to People without calling select.
+    inspectWitnessRelationships(9, {
+      isVisitor: (idx) => idx === 9,
+      select: (idx) => {
+        selected.push(idx);
+        return true;
+      },
+      openActiveGathering: () => false,
+      showPeople: () => {
+        showedPeople += 1;
+      },
+    });
+    expect(selected).toEqual([]);
+    expect(showedPeople).toBe(1);
+
+    // Residents select normally and open People.
+    inspectWitnessRelationships(5, {
+      isVisitor: (idx) => idx === 9,
+      select: (idx) => {
+        selected.push(idx);
+        return true;
+      },
+      openActiveGathering: () => true,
+      showPeople: () => {
+        showedPeople += 1;
+      },
+    });
+    expect(selected).toEqual([5]);
+    expect(showedPeople).toBe(2);
   });
 });

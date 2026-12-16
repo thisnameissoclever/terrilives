@@ -28,6 +28,27 @@ export interface CardGamePanelCallbacks {
   readonly onClose?: () => void;
 }
 
+/** Route a caught-cheating witness inspection without issuing an ignored `select` for visitors. */
+export function inspectWitnessRelationships(
+  entityIndex: number,
+  actions: {
+    readonly isVisitor: (entity: number) => boolean;
+    readonly select: (entity: number) => boolean;
+    readonly openActiveGathering: () => boolean;
+    readonly showPeople: () => void;
+  },
+): void {
+  if (actions.isVisitor(entityIndex)) {
+    if (!actions.openActiveGathering()) {
+      actions.showPeople();
+    }
+    return;
+  }
+  if (actions.select(entityIndex)) {
+    actions.showPeople();
+  }
+}
+
 type TargetState =
   | { readonly kind: 'closed' }
   | { readonly kind: 'setup'; readonly hostEntity: number; readonly tableEntity: number }

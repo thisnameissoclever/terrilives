@@ -124,7 +124,7 @@ import { DebugPanel, createDebugRoot, createStructuredDebugSurface } from './ui/
 import { NeedsPanel, buildNeedBars } from './ui/needs-panel.js';
 import { MoodPanel, createMoodPanelSurface } from './ui/mood-panel.js';
 import { PersonalDetailsPanel, createPersonalDetailsSurface } from './ui/personal-details.js';
-import { CardGamePanel } from './ui/card-game-panel.js';
+import { CardGamePanel, inspectWitnessRelationships } from './ui/card-game-panel.js';
 import { GatheringPanel } from './ui/gathering-panel.js';
 import { SkillsPanel, createSkillsPanelSurface } from './ui/skills-panel.js';
 import { AffinitiesPanel, createAffinitiesPanelSurface } from './ui/affinities-panel.js';
@@ -1178,14 +1178,15 @@ async function main(): Promise<void> {
     },
   });
   const cardGamePanel: CardGamePanel = new CardGamePanel(document, cardGameRoot, sim, {
-    onInspectRelationships: (entityIndex) => {
-      if (sim.select(entityIndex)) {
+    onInspectRelationships: (entityIndex) => inspectWitnessRelationships(entityIndex, {
+      isVisitor: (idx) => sim.isVisitor(idx),
+      select: (idx) => sim.select(idx),
+      openActiveGathering: () => gatheringPanel.openActive(),
+      showPeople: () => {
         compactHud.show('people');
         refreshHudPanels();
-      } else if (sim.isVisitor(entityIndex)) {
-        gatheringPanel.openActive();
-      }
-    },
+      },
+    }),
     onFeedback: (message) => {
       commandStatus.textContent = message;
       commandStatus.setAttribute('data-kind', 'info');
