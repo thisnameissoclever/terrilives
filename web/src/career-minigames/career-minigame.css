@@ -186,37 +186,39 @@ body[data-building='true'] #career-minigame-toast {
 .cm-header-controls {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex-shrink: 0;
 }
 
 .cm-paused-pill {
   font-size: 12px;
   font-weight: 700;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: rgba(243, 226, 181, 0.12);
-  border: 1px solid rgba(243, 226, 181, 0.35);
+  padding: 2px 0;
   color: #f3e2b5;
   white-space: nowrap;
 }
 
 .cm-timer-pill {
+  position: relative;
   font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: #20293a;
-  border: 1px solid #3c4d6b;
+  padding: 2px 0;
+  margin-left: 6px;
   color: #dce7fa;
   white-space: nowrap;
 }
 
+.cm-timer-pill::before {
+  content: '\00b7';
+  content: '\00b7' / '';
+  position: absolute;
+  left: -10px;
+  color: var(--hud-muted, #9fb0c8);
+}
+
 .cm-timer-pill.is-urgent {
-  border-color: #e07b67;
   color: #ffb8a8;
-  background: rgba(224, 123, 103, 0.16);
 }
 
 .cm-stage {
@@ -412,8 +414,8 @@ body[data-building='true'] #career-minigame-toast {
 }
 
 .cm-pipe-tile.is-powered {
-  border-color: #62d28a;
-  background: #193026;
+  border-color: #5da9ff;
+  background: #172b45;
 }
 
 .cm-pipe-tile.is-hazard {

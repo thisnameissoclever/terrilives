@@ -299,9 +299,10 @@ export class CareerMinigameHost {
 
   private renderProgress(session: ActiveSession): void {
     const p = session.progress;
-    this.progressEl.textContent = `${session.offer.jobTitle} \u00b7 ${p.label}`;
+    const sameTitle = session.offer.jobTitle.trim().toLowerCase() === session.definition.title.trim().toLowerCase();
+    this.progressEl.textContent = sameTitle ? p.label : `${session.offer.jobTitle} \u00b7 ${p.label}`;
     const secured = this.clampBonus(session.offer, p.securedBonusCents);
-    this.bonusEl.textContent = `Kept on exit: ${formatDollars(secured)}`;
+    this.bonusEl.textContent = `Kept if you leave: ${formatDollars(secured)}`;
     if (secured > 0) this.bonusEl.classList.remove('is-zero');
     else this.bonusEl.classList.add('is-zero');
     this.capEl.textContent = `Up to ${formatDollars(session.offer.maxBonusCents)} extra`;

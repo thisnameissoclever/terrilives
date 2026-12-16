@@ -1248,6 +1248,9 @@ async function main(): Promise<void> {
   const syncDockCareerMinigame = () => {
     const selectedId = sim.selectedIndex();
     const activeOffer = sim.activeCareerMinigameOffer();
+    const careerTabVisible =
+      document.getElementById('sim-sheet')?.hidden === false
+      && document.getElementById('sim-career')?.hidden === false;
     const mobilePanelHidesToast = (window.matchMedia?.('(max-width: 720px)').matches ?? compactHudQuery.matches) && (
       document.getElementById('sim-sheet')?.hidden === false
       || document.getElementById('activity-log')?.hidden === false
@@ -1256,7 +1259,17 @@ async function main(): Promise<void> {
       || document.getElementById('card-game-panel')?.hidden === false
     );
     const offerToastVisible = careerMinigameToast.isShowingOffer() && !mobilePanelHidesToast;
-    dockCareerMinigame.hidden = selectedId === null || activeOffer === null || activeOffer.entity !== selectedId || careerMinigameHost.isOpen() || offerToastVisible;
+    const nextLabel = activeOffer?.ctaLabel || 'Open shift minigame';
+    if (dockCareerMinigame.textContent !== nextLabel) {
+      dockCareerMinigame.textContent = nextLabel;
+    }
+    dockCareerMinigame.hidden =
+      selectedId === null
+      || activeOffer === null
+      || activeOffer.entity !== selectedId
+      || careerMinigameHost.isOpen()
+      || offerToastVisible
+      || careerTabVisible;
     dockCareerMinigame.setAttribute('aria-pressed', String(careerMinigameHost.isOpen()));
   };
   const syncDockSummary = () => {

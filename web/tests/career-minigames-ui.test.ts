@@ -379,7 +379,7 @@ describe('CareerMinigameOfferToast', () => {
     );
     expect(root.hidden).toBe(false);
     expect(root.allText()).toContain('Bill \u00b7 Night watch');
-    expect(root.allText()).toContain('Bill earned an extra $15 (added to Funds).');
+    expect(root.allText()).toContain('Added $15 to Funds.');
 
     now += 6000;
     root.dispatch('mouseenter');
@@ -561,7 +561,7 @@ describe('CareerPanel minigame summary box', () => {
     const box = content.querySelector<FakeNode>('.career-minigame-box')!;
     expect(box.hidden).toBe(false);
     expect(box.allText()).toContain('Route invitation');
-    expect(box.allText()).toContain('Optional shift minigame: up to $15 extra.');
+    expect(box.allText()).toContain('Reply All: optional shift minigame for up to $15 extra.');
     expect(box.allText()).toContain('Shift minigame bonus (paid to Funds): +$21 (Stamp Deadline)');
 
     content.querySelector<FakeNode>('.career-minigame-cta')!.click();

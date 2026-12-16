@@ -901,7 +901,7 @@ export function createCareerPanelSurface(
   setActionIntent(minigameCta, 'affirmative');
   const minigameOfferNote = line(doc, 'career-minigame-note');
   const minigameBonus = line(doc, 'career-minigame-bonus');
-  minigameBox.append(minigameCta, minigameOfferNote, minigameBonus);
+  minigameBox.append(minigameOfferNote, minigameCta, minigameBonus);
   const facts = doc.createElement('div');
   facts.className = 'career-facts';
   const nightNote = line(doc, 'career-night');
@@ -1154,9 +1154,10 @@ export function createCareerPanelSurface(
     minigameOfferNote.hidden = !hasOffer;
     if (hasOffer && mg) {
       setTextIfChanged(minigameCta, mg.activeCtaLabel ?? 'Open shift minigame');
+      const titlePrefix = mg.activeMinigameTitle ? `${mg.activeMinigameTitle}: ` : '';
       setTextIfChanged(
         minigameOfferNote,
-        mg.activeMaxBonusCents ? `Optional shift minigame: up to ${formatDollars(mg.activeMaxBonusCents)} extra.` : '',
+        mg.activeMaxBonusCents ? `${titlePrefix}optional shift minigame for up to ${formatDollars(mg.activeMaxBonusCents)} extra.` : '',
       );
     }
     minigameBonus.hidden = !hasBonus;

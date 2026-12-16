@@ -631,9 +631,9 @@
         "id": "2026-12-16-career-minigames",
         "url": "http://127.0.0.1/",
         "capturedAt": "2026-12-16",
-        "htmlSha256": "c18889e023f9801fcffb03b6d5da878bf71ceb96c2fca2daff0eeaaadcfe85b2",
-        "bundle": "index-BEdG6MGZ.js",
-        "bundleSha256": "62dd3f895c001d6f025e5afacafecae492dad1287cf737073f2865de1b3a8ee5",
+        "htmlSha256": "4f28faad1286f0bd318a87f201d4a0fb5863566f26f7d79d2ce777d53a4a13be",
+        "bundle": "index-BZPWuV9X.js",
+        "bundleSha256": "429652d469c1422c8963ceffe6fb85b7199ec5abc5454ba0d60ae240d5fe114a",
         "wasm": "terri_wasm_bg-jnl3Pmuv.wasm",
         "wasmSha256": "744f5d5c6bc273fff17daf182b0bf92fbfae3c52277c947840a5402bbe48f378",
         "method": "Headless Chromium (1280x720 desktop at DPR 1 and 390x844 mobile at DPR 2) against the muted production build of this branch served locally without focus or desktop interruption. Offers came naturally from live simulated shifts (Tim as Office clerk and Bill hired to Night watch)."
@@ -3591,13 +3591,13 @@
       "id": "career-minigame-offer",
       "section": "career-minigame-ui",
       "description": "Live optional shift minigame offer card with job action button, countdown timer, and Dismiss while household time keeps running.",
-      "access": "Wait for a shift minigame offer during an attended work shift while Offer shift minigames is checked in Options.",
+      "access": "Wait for a shift minigame offer during an attended work shift while Offer Sims shift minigames is checked in Options.",
       "sourceSnapshot": "2026-12-16-career-minigames",
       "desktop": "images/guide/career-minigame-offer-desktop.png",
       "mobile": "images/guide/career-minigame-offer-mobile.png",
       "imageSha256": {
-        "desktop": "22d75d9e97c777eb3c1f0df33bbf27ed932a6b3015ead07d3c7492779a6efdbc",
-        "mobile": "5151631ee5662e6313240f3fb6dc628896133d13aad5c562db5ac3118d33454a"
+        "desktop": "42549294134acf82eeed3e0b8ff076e95f6a91abbd0f70c11592d90035d0cc83",
+        "mobile": "463734df8952ccd2de9217c80b51d77b437ba35bbb2d84bc836ae8ccbdeb2ad8"
       },
       "captureMetadata": {
         "desktop": {
@@ -3609,7 +3609,7 @@
           },
           "devicePixelRatio": 1,
           "captureMethod": "Headless Chromium viewport screenshot of a live Office clerk shift minigame offer (Surprise party email) at 1:1 size.",
-          "sourceImageSha256": "3cecde3b3b466fe8e5dac14a716e908790128987c166af9b7b13772b82baa555"
+          "sourceImageSha256": "7d06b665d164c268e47c49d0d60b28c9ac1ec34ae39b7c41797fa13e28bc19fc"
         },
         "mobile": {
           "width": 780,
@@ -3620,23 +3620,23 @@
           },
           "devicePixelRatio": 2,
           "captureMethod": "Headless Chromium touch-device viewport screenshot of a live Office clerk shift minigame offer above the Sim dock, cropped 1:1 without scaling.",
-          "sourceImageSha256": "e48ef72f7bffd856e81034d5bc46713b61297f8dbb188d93a7a4c2cf05c68c0a"
+          "sourceImageSha256": "0e5cb268c95cca25b16b8f91def93c60c39497f1fc6eb63d1366748e98f37fb3"
         }
       },
-      "htmlSha256": "c18889e023f9801fcffb03b6d5da878bf71ceb96c2fca2daff0eeaaadcfe85b2",
-      "bundleSha256": "62dd3f895c001d6f025e5afacafecae492dad1287cf737073f2865de1b3a8ee5"
+      "htmlSha256": "4f28faad1286f0bd318a87f201d4a0fb5863566f26f7d79d2ce777d53a4a13be",
+      "bundleSha256": "429652d469c1422c8963ceffe6fb85b7199ec5abc5454ba0d60ae240d5fe114a"
     },
     {
       "id": "career-minigame-modal",
       "section": "career-minigame-ui",
-      "description": "Night watch shift minigame modal comparing Earlier and Live isometric camera feeds with Game paused, timer, Leave shift minigame, Kept on exit bonus status, and Skip camera.",
-      "access": "Accept a shift minigame offer from the offer card, Career tab, or dock Open shift minigame shortcut.",
+      "description": "Night watch shift minigame modal comparing Earlier and Live isometric camera feeds with Game paused, timer, Leave shift minigame, Kept if you leave bonus status, and Skip camera.",
+      "access": "Accept a shift minigame offer from the offer card, Career tab, or dock fallback shortcut.",
       "sourceSnapshot": "2026-12-16-career-minigames",
       "desktop": "images/guide/career-minigame-modal-desktop.png",
       "mobile": "images/guide/career-minigame-modal-mobile.png",
       "imageSha256": {
-        "desktop": "975b8deed17b889c82a8738ab756b0350067ad7382fb202934094a40dd5c9825",
-        "mobile": "321d42057dfcecfc6a6ffa18dcf64cb5b65407bea00cda4d523b9e62039a202e"
+        "desktop": "5e1b9070462ffb9df47890d007fb1a01bb3227d9c791a50d3f6cb1562359aa61",
+        "mobile": "a5e9d39c3adf834beeee5f8f0aadcdc83ca321be6643848f1cdc201f08ff7417"
       },
       "captureMetadata": {
         "desktop": {
@@ -3648,7 +3648,7 @@
           },
           "devicePixelRatio": 1,
           "captureMethod": "Headless Chromium viewport screenshot of the Night watch shift minigame modal on the production build of this branch, cropped 1:1 around the modal.",
-          "sourceImageSha256": "81981e252a9a834ed9992cfbd378514b5ad71bfad9fe3062c9b68d94e4c06611"
+          "sourceImageSha256": "e33567861306abbe1bd5abc73f110735432e25e37b37ddcf891dba8c1e360038"
         },
         "mobile": {
           "width": 780,
@@ -3659,11 +3659,11 @@
           },
           "devicePixelRatio": 2,
           "captureMethod": "Headless Chromium touch-device viewport screenshot of the stacked mobile Night watch shift minigame modal, cropped 1:1 to the dialog height.",
-          "sourceImageSha256": "493964dba59ddcb1a253d34a7b14faf92e445659ac789dff2c794cf8135505f0"
+          "sourceImageSha256": "f567241aad02d0f3923cc15d381533205341a7b82e0a09aa06bccb1d2000fc57"
         }
       },
-      "htmlSha256": "c18889e023f9801fcffb03b6d5da878bf71ceb96c2fca2daff0eeaaadcfe85b2",
-      "bundleSha256": "62dd3f895c001d6f025e5afacafecae492dad1287cf737073f2865de1b3a8ee5"
+      "htmlSha256": "4f28faad1286f0bd318a87f201d4a0fb5863566f26f7d79d2ce777d53a4a13be",
+      "bundleSha256": "429652d469c1422c8963ceffe6fb85b7199ec5abc5454ba0d60ae240d5fe114a"
     }
   ],
   "uiSections": {

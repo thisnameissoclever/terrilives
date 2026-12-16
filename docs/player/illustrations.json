@@ -1853,8 +1853,8 @@
       },
       "sourceSnapshot": "2026-12-16-career-minigames",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "3cecde3b3b466fe8e5dac14a716e908790128987c166af9b7b13772b82baa555",
-      "outputSha256": "22d75d9e97c777eb3c1f0df33bbf27ed932a6b3015ead07d3c7492779a6efdbc"
+      "sourceSha256": "7d06b665d164c268e47c49d0d60b28c9ac1ec34ae39b7c41797fa13e28bc19fc",
+      "outputSha256": "42549294134acf82eeed3e0b8ff076e95f6a91abbd0f70c11592d90035d0cc83"
     },
     {
       "output": "images/guide/career-minigame-offer-mobile.png",
@@ -1867,8 +1867,8 @@
       },
       "sourceSnapshot": "2026-12-16-career-minigames",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "e48ef72f7bffd856e81034d5bc46713b61297f8dbb188d93a7a4c2cf05c68c0a",
-      "outputSha256": "5151631ee5662e6313240f3fb6dc628896133d13aad5c562db5ac3118d33454a"
+      "sourceSha256": "0e5cb268c95cca25b16b8f91def93c60c39497f1fc6eb63d1366748e98f37fb3",
+      "outputSha256": "463734df8952ccd2de9217c80b51d77b437ba35bbb2d84bc836ae8ccbdeb2ad8"
     },
     {
       "output": "images/guide/career-minigame-modal-desktop.png",
@@ -1881,8 +1881,8 @@
       },
       "sourceSnapshot": "2026-12-16-career-minigames",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "81981e252a9a834ed9992cfbd378514b5ad71bfad9fe3062c9b68d94e4c06611",
-      "outputSha256": "975b8deed17b889c82a8738ab756b0350067ad7382fb202934094a40dd5c9825"
+      "sourceSha256": "e33567861306abbe1bd5abc73f110735432e25e37b37ddcf891dba8c1e360038",
+      "outputSha256": "5e1b9070462ffb9df47890d007fb1a01bb3227d9c791a50d3f6cb1562359aa61"
     },
     {
       "output": "images/guide/career-minigame-modal-mobile.png",
@@ -1895,8 +1895,8 @@
       },
       "sourceSnapshot": "2026-12-16-career-minigames",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "493964dba59ddcb1a253d34a7b14faf92e445659ac789dff2c794cf8135505f0",
-      "outputSha256": "321d42057dfcecfc6a6ffa18dcf64cb5b65407bea00cda4d523b9e62039a202e"
+      "sourceSha256": "f567241aad02d0f3923cc15d381533205341a7b82e0a09aa06bccb1d2000fc57",
+      "outputSha256": "a5e9d39c3adf834beeee5f8f0aadcdc83ca321be6643848f1cdc201f08ff7417"
     }
   ]
 }

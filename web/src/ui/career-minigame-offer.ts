@@ -319,7 +319,7 @@ export class CareerMinigameOfferToast {
       this.bonusEl.hidden = false;
       if (r.bonusCents > 0) {
         this.bonusEl.className = 'cm-toast-bonus';
-        this.bonusEl.textContent = `${r.simName} earned an extra ${formatDollars(r.bonusCents)} (added to Funds).`;
+        this.bonusEl.textContent = `Added ${formatDollars(r.bonusCents)} to Funds.`;
       } else {
         this.bonusEl.className = 'cm-toast-bonus is-zero';
         this.bonusEl.textContent = 'No extra pay earned for this shift.';
