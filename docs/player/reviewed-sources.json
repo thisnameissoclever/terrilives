@@ -981,7 +981,7 @@
     "web/src/ui/gathering-panel.ts": "73f5394ec935f003554409d2a4f8ddc01d3d3348aaa46a6bb40895c624c57292",
     "web/src/ui/help-panel.ts": "6c4259989682a74690dc06b0b8a0b5f71d0c23c266444b3b65c393f4033b842a",
     "web/src/ui/household-roster.ts": "4a365b26a0c3341eec23599ffe4eb2d9d3303ce4bcd0faed623d7592d513415a",
-    "web/src/ui/household-status.css": "8c53a819a53d1e975876abb066364164d1ab5fb70f2429da419537f25ecb756e",
+    "web/src/ui/household-status.css": "24db23154db67e729a67fcc6bf5e7e2d4957da0fd91266dee69c818889c5db21",
     "web/src/ui/household-words.ts": "966df12a2b2d555536b9dce6e9d920b91525b2d8a17d813384441643a77c6d66",
     "web/src/ui/housemate-form.ts": "0cc04373c1205912bf1f29a1387d02607cc6277f0c97bf738669559470a26959",
     "web/src/ui/hud-scrollbar.ts": "6e81dbe90fd6adb5c977b4b1a21597b0f7d9ddecfa6ad332eef4048ba7b02e58",
