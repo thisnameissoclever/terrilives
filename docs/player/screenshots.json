@@ -3664,6 +3664,84 @@
       },
       "htmlSha256": "4f28faad1286f0bd318a87f201d4a0fb5863566f26f7d79d2ce777d53a4a13be",
       "bundleSha256": "429652d469c1422c8963ceffe6fb85b7199ec5abc5454ba0d60ae240d5fe114a"
+    },
+    {
+      "id": "options-current",
+      "section": "options",
+      "description": "Options with the Offer Sims shift minigames checkbox, sound controls, 2-up save/game actions, and the 3-up Help, Player guide, and Changelog bottom row.",
+      "access": "Choose Options beside Build.",
+      "sourceSnapshot": "2026-12-16-career-minigames",
+      "desktop": "images/guide/options-current-desktop.png",
+      "mobile": "images/guide/options-current-mobile.png",
+      "imageSha256": {
+        "desktop": "8cffdcd3d406814208334aa6151fd7097c2e1cd610169a58338e6c31f0f091c5",
+        "mobile": "32486f17150da4ad0b5b098af659a3f4ac6ab2b12100e8c9747fa4e36f837432"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 332,
+          "height": 530,
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of Options open on the production build of this branch, cropped 1:1 around #options-panel.",
+          "sourceImageSha256": "af4d02ad97af655585c69868c8a8481b3c1191585609e127d45c9b2135754d6f"
+        },
+        "mobile": {
+          "width": 764,
+          "height": 1312,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 2,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of Options open above the Sim dock on the production build of this branch, cropped 1:1 without scaling.",
+          "sourceImageSha256": "f9bd11593d733198061d8406d14cd572a89ce928ef7bf58cbe060e688a19429a"
+        }
+      },
+      "htmlSha256": "9fe0db110b7534f881ac32eb2dd31095f917b364fcc8c24ebbb247b762930173",
+      "bundleSha256": "58198791824eaf92aedc0cf73171a183004c4ef1dd586d60aeca1631bb7b5da2"
+    },
+    {
+      "id": "personality-honesty",
+      "section": "schedule",
+      "description": "Overview with Personality, habits, and bed expanded showing both Shyness and Honesty rows.",
+      "access": "Select a Sim, open Sim details, Overview, then Personality, habits, and bed.",
+      "sourceSnapshot": "2026-12-16-career-minigames",
+      "desktop": "images/guide/personality-honesty-desktop.png",
+      "mobile": "images/guide/personality-honesty-mobile.png",
+      "imageSha256": {
+        "desktop": "3469278e4da08b104e0db531e0c854e8ec320c80fd313704b763fe7563895e8d",
+        "mobile": "f97abd9db9cfa2e682ea82fca777c7fd51eccad6256282a2cf50d2c7bfcb4d40"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 564,
+          "height": 570,
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of Sim details Overview with Personality, habits, and bed expanded on the production build of this branch, cropped 1:1 around #sim-sheet.",
+          "sourceImageSha256": "d4b35e7987eca586750527f65dcba26af9d3a53185f00e2679dbc4f58d582533"
+        },
+        "mobile": {
+          "width": 756,
+          "height": 785,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 2,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of Sim details Overview with Personality, habits, and bed expanded on the production build of this branch, cropped 1:1 around #sim-sheet without scaling.",
+          "sourceImageSha256": "1411f3484613b718109410d25197475d524886cab1910eeee18e05ccfe0f568d"
+        }
+      },
+      "htmlSha256": "9fe0db110b7534f881ac32eb2dd31095f917b364fcc8c24ebbb247b762930173",
+      "bundleSha256": "58198791824eaf92aedc0cf73171a183004c4ef1dd586d60aeca1631bb7b5da2"
     }
   ],
   "uiSections": {

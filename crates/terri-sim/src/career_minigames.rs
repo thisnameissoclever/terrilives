@@ -979,11 +979,11 @@ pub(crate) fn summary_view(world: &World, entity_index: u32) -> CareerMinigameSu
     let res = world.get_resource::<CareerMinigames>();
     let offers_enabled = res.is_none_or(|r| r.state.offers_enabled);
     let active = active_offer_view(world);
-    let sim_id = crate::dining::entity(world, entity_index)
-        .filter(|&entity| {
-            world.get::<Agent>(entity).is_some() && world.get::<Visitor>(entity).is_none()
-        })
-        .and_then(|entity| world.get::<SimId>(entity).copied());
+    let entity = crate::dining::entity(world, entity_index).filter(|&entity| {
+        world.get::<Agent>(entity).is_some() && world.get::<Visitor>(entity).is_none()
+    });
+    let sim_id = entity.and_then(|entity| world.get::<SimId>(entity).copied());
+    let current_career = entity.and_then(|entity| world.get::<Career>(entity).map(|c| c.0));
 
     let for_sim = active
         .as_ref()
@@ -992,11 +992,14 @@ pub(crate) fn summary_view(world: &World, entity_index: u32) -> CareerMinigameSu
 
     let latest_settlement = res.and_then(|r| {
         let sim = sim_id?;
+        let career = current_career?;
         r.state
             .recent_settlements
             .iter()
             .rev()
-            .find(|s| s.sim == sim)
+            .filter(|s| s.sim == sim)
+            .take_while(|row| row.career == career)
+            .find(|row| row.bonus_cents > 0)
             .map(|row| {
                 let job_title = pack
                     .careers
@@ -1257,5 +1260,137 @@ mod tests {
         res_world.insert_resource(CareerMinigames::default());
         hash(&res_world, &mut h2);
         assert_eq!(h1.finish(), h2.finish());
+    }
+
+    #[test]
+    fn career_minigames_summary_view_hides_bonus_when_worker_changes_jobs() {
+        let mut sim = crate::Sim::new_from_shipped_lot();
+        let pack = sim.world().resource::<Content>().0;
+        let job_a = pack
+            .careers
+            .iter()
+            .position(|c| c.id == "office_job")
+            .unwrap() as u32;
+        let job_b = pack
+            .careers
+            .iter()
+            .position(|c| c.id == "cafe_lowly_barista")
+            .unwrap() as u32;
+        assert_ne!(job_a, job_b);
+
+        let (entity, sim_id) = {
+            let world = sim.world_mut();
+            let mut query = world.query_filtered::<(Entity, &SimId), With<Agent>>();
+            let (e, id) = query
+                .iter(world)
+                .filter(|(e, _)| world.get::<Visitor>(*e).is_none())
+                .min_by_key(|(_, id)| id.0)
+                .unwrap();
+            (e, *id)
+        };
+
+        sim.world_mut().entity_mut(entity).insert(Career(job_a));
+        {
+            let mut res = sim.world_mut().resource_mut::<CareerMinigames>();
+            // 1. Positive settlement shows for current job A.
+            push_settlement(
+                &mut res.state.recent_settlements,
+                SavedHandledShift {
+                    sim: sim_id,
+                    career: job_a,
+                    shift_start_tick: 360,
+                    shift_end_tick: 840,
+                    offer_id: 1,
+                    status: SavedHandledShiftStatus::Settled,
+                    bonus_cents: 1500,
+                    score: 3,
+                    max_score: 3,
+                    settled_tick: 400,
+                },
+            );
+        }
+        let s1 = summary_view(sim.world(), entity.index_u32())
+            .latest_settlement
+            .expect("shows positive job A bonus");
+        assert_eq!((s1.career, s1.bonus_cents), (job_a, 1500));
+
+        // 2. Subsequent $0 settlement on job A keeps the earlier positive job A bonus visible.
+        {
+            let mut res = sim.world_mut().resource_mut::<CareerMinigames>();
+            push_settlement(
+                &mut res.state.recent_settlements,
+                SavedHandledShift {
+                    sim: sim_id,
+                    career: job_a,
+                    shift_start_tick: 1800,
+                    shift_end_tick: 2280,
+                    offer_id: 2,
+                    status: SavedHandledShiftStatus::Settled,
+                    bonus_cents: 0,
+                    score: 0,
+                    max_score: 3,
+                    settled_tick: 1850,
+                },
+            );
+        }
+        let s2 = summary_view(sim.world(), entity.index_u32())
+            .latest_settlement
+            .expect("keeps earlier positive bonus on same job");
+        assert_eq!((s2.offer_id, s2.bonus_cents), (1, 1500));
+
+        // 3. Switching to job B hides job A's stale bonus.
+        sim.world_mut().entity_mut(entity).insert(Career(job_b));
+        assert!(summary_view(sim.world(), entity.index_u32())
+            .latest_settlement
+            .is_none());
+
+        // 4. Settling on job B (even $0) prevents switching back to job A from resurrecting old bonus.
+        {
+            let mut res = sim.world_mut().resource_mut::<CareerMinigames>();
+            push_settlement(
+                &mut res.state.recent_settlements,
+                SavedHandledShift {
+                    sim: sim_id,
+                    career: job_b,
+                    shift_start_tick: 3240,
+                    shift_end_tick: 3720,
+                    offer_id: 3,
+                    status: SavedHandledShiftStatus::Settled,
+                    bonus_cents: 0,
+                    score: 0,
+                    max_score: 3,
+                    settled_tick: 3300,
+                },
+            );
+        }
+        sim.world_mut().entity_mut(entity).insert(Career(job_a));
+        assert!(summary_view(sim.world(), entity.index_u32())
+            .latest_settlement
+            .is_none());
+
+        // 5. Settling a positive bonus on job B displays once currently on job B.
+        sim.world_mut().entity_mut(entity).insert(Career(job_b));
+        {
+            let mut res = sim.world_mut().resource_mut::<CareerMinigames>();
+            push_settlement(
+                &mut res.state.recent_settlements,
+                SavedHandledShift {
+                    sim: sim_id,
+                    career: job_b,
+                    shift_start_tick: 4680,
+                    shift_end_tick: 5160,
+                    offer_id: 4,
+                    status: SavedHandledShiftStatus::Settled,
+                    bonus_cents: 1200,
+                    score: 3,
+                    max_score: 3,
+                    settled_tick: 4720,
+                },
+            );
+        }
+        let s5 = summary_view(sim.world(), entity.index_u32())
+            .latest_settlement
+            .expect("shows positive job B bonus");
+        assert_eq!((s5.career, s5.bonus_cents), (job_b, 1200));
     }
 }

@@ -304,3 +304,41 @@ The career minigame text below is functional and proposed for owner review under
 | Career tab box | {ctaLabel} (or Open shift minigame); {title}: optional shift minigame for up to ${amount} extra.; Shift minigame bonus (paid to Funds): +${amount} ({title}) | `web/src/ui/career-panel.ts` |
 | Minigame dialog chrome | Game paused; {secs}s left; Leave shift minigame; {jobTitle} · {progressLabel}; {progressLabel}; Step {n} of {max}; Kept if you leave: ${amount}; Up to ${amount} extra; Skip step (or task-specific skip label such as Skip camera); Time ran out after {step} of {max}; kept ${amount} already earned.; Time ran out with no bonus earned.; Left early after {step} of {max}; kept ${amount}.; Left early with no bonus. | `web/src/career-minigames/host.ts`, `web/src/career-minigames/paths/` |
 | Activity log line | Earned ${amount} shift bonus ({title}); Earned ${amount} shift bonus (logged under Career) | `web/src/ui/activity-log-words.ts`, `crates/terri-sim/src/career_minigames.rs` |
+| Per-minigame scenario boards | Interactive prompts, tile/item labels, room overlays, and status messages authored inside each minigame path module (held as proposed copy for owner review under [L58]) | `web/src/career-minigames/paths/{office,cafe,night-watch,hospital,warehouse,library,kitchen,buses}.ts` |
+
+### Per-job shift minigame strings (proposed for owner review under [L58])
+
+| Job ID | Title | Action label | Headline | Subtext template |
+| --- | --- | --- | --- | --- |
+| `office_job` | Reply All | Route invitation | Surprise party email | Keep Jo off the list for up to {max} extra. |
+| `office_senior_clerk` | Stamp Deadline | Sort forms | Forms piling up | Stamp and file forms for up to {max} extra. |
+| `office_manager` | The Only Room with a Window | Book rooms | Calendar conflict | Fit every meeting for up to {max} extra. |
+| `office_director` | One-Page Form | Trim form | Form is two pages | Cut bloat to one page for up to {max} extra. |
+| `cafe_lowly_barista` | Two Cups Ahead | Make drinks | Rush at the counter | Match cups to orders for up to {max} extra. |
+| `cafe_barista` | Foam Art | Pour foam | Fancy latte order | Trace the pour pattern for up to {max} extra. |
+| `cafe_shift_lead` | Everyone Needs the Sink | Run floor | Queues backing up | Assign staff to stations for up to {max} extra. |
+| `cafe_espresso_sorcerer` | Tasting Notes | Dial in blend | New house roast | Match the tasting card for up to {max} extra. |
+| `night_watch_guard` | Night watch | Check cameras | Something changed at work | Spot the change for up to {max} extra. |
+| `night_watch_senior` | Lights Out | Check lamps | Office lights blinking | Repeat the lamp sequence for up to {max} extra. |
+| `night_watch_supervisor` | The Biscuit Report | Review slips | Empty biscuit tin | Match witness timelines for up to {max} extra. |
+| `night_watch_keeper` | Magnetic Pickup | Collect keys | Dropped key tray | Lift loose key rings cleanly for up to {max} extra. |
+| `hospital_orderly` | Towel Drop | Sort laundry | Chute filling fast | Fill matching baskets for up to {max} extra. |
+| `hospital_nursing_assistant` | Puzzle Cart | Sort pieces | Waiting room puzzle | Fit donated seascape pieces for up to {max} extra. |
+| `hospital_ward_nurse` | Holiday Lights | String lights | Tangled paper stars | Link matching symbols for up to {max} extra. |
+| `hospital_charge_nurse` | The Waiting Room | Arrange seats | Blocked sightlines | Turn chairs to fit requests for up to {max} extra. |
+| `warehouse_picker` | One Trip | Plan route | Rush picking list | Loop all shelves in one trip for up to {max} extra. |
+| `warehouse_forklift_driver` | Push Comes to Shove | Move crates | Pallets off mark | Push crates onto target pads for up to {max} extra. |
+| `warehouse_team_leader` | A Fair Share | Balance carts | Uneven cart loads | Split parcels evenly for up to {max} extra. |
+| `warehouse_manager` | First Out | Load van | Dispatch van waiting | Pack shapes with first stop clear for up to {max} extra. |
+| `library_assistant` | Return Cart | Sort cart | Overstuffed return cart | Order spines on the shelf for up to {max} extra. |
+| `library_librarian` | It Had a Blue Cover | Search catalog | Muddled book request | Find the right title for up to {max} extra. |
+| `library_senior_librarian` | Reading Chain | Link topics | Reader needs a trail | Chain matching subjects for up to {max} extra. |
+| `library_head_librarian` | One Box at the Book Sale | Bid on lots | Used book auction | Win requested lots on budget for up to {max} extra. |
+| `kitchen_porter` | The Good Plates | Scrub plates | Dinner rush stack | Clean plates before suds run out for up to {max} extra. |
+| `kitchen_line_cook` | Everything at Once | Time burners | Big table ticket | Finish every pan together for up to {max} extra. |
+| `kitchen_sous_chef` | Table Seven Is Looking Over | Plate trays | Hot food at the pass | Send complete trays warm for up to {max} extra. |
+| `kitchen_head_chef` | Specials Board | Plan menu | Dinner specials due | Pick three dishes from stock for up to {max} extra. |
+| `buses_relief_driver` | At the Curb | Pull up | Crowded bus stop | Stop on the strip and open doors for up to {max} extra. |
+| `buses_driver` | Everybody Fits | Seat riders | Busy morning bus | Match every seat request for up to {max} extra. |
+| `buses_senior_driver` | Exact Change | Make change | Cash fare queue | Pay exact change from the tray for up to {max} extra. |
+| `buses_route_supervisor` | The Bus Behind the Bus | Space buses | Buses bunching up | Set departure offsets cleanly for up to {max} extra. |

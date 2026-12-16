@@ -1497,3 +1497,91 @@ fn player_invite_declines_pre_arrival_walks_to_non_interruptible_objects() {
         "walk toward TV leisure stays interruptible for player invite"
     );
 }
+
+#[test]
+fn host_leaving_three_player_session_reassigns_host_and_keeps_saves_valid() {
+    let mut sim = Sim::new_from_shipped_lot();
+    free_from_work_and_illness(&mut sim);
+    let table = dining_table(&mut sim);
+    add_dining_chairs(&mut sim, table);
+    let people = people_sorted(&mut sim);
+
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::StartCardGame {
+            host: people[0].1.index_u32(),
+            table: table.index_u32(),
+            guests: vec![people[1].1.index_u32(), people[2].1.index_u32()],
+            duration_ticks: 120,
+        });
+    sim.flush_commands();
+
+    let (host_sim, guest1_sim) = (people[0].0, people[1].0);
+    {
+        let mut cg = sim.world_mut().resource_mut::<CardGames>();
+        let sess = &mut cg.state.sessions[0];
+        assert_eq!(sess.host, host_sim);
+        assert_eq!(sess.participants.len(), 3);
+        sess.last_winner = Some(host_sim);
+    }
+
+    // Leaving via leave_session (remove_sim_from_sessions) leaves 2 players.
+    leave_session(sim.world_mut(), people[0].1);
+    {
+        let cg = sim.world().resource::<CardGames>();
+        let sess = &cg.state.sessions[0];
+        assert_eq!(sess.participants.len(), 2);
+        assert_eq!(sess.host, guest1_sim);
+        assert_eq!(sess.last_winner, None);
+    }
+    validate_live(sim.world()).expect("live state valid after host leaves via leave_session");
+    let snap = sim
+        .try_save_snapshot_v39()
+        .expect("V39 snapshot captures after leave_session");
+    let mut reloaded = Sim::new_from_shipped_lot();
+    reloaded
+        .load_snapshot_v39(snap)
+        .expect("V39 roundtrip succeeds after host leave_session");
+    assert_eq!(reloaded.active_card_games().len(), 1);
+
+    // Departing host via maintain() while 2 guests remain must also reassign host.
+    let mut sim2 = Sim::new_from_shipped_lot();
+    free_from_work_and_illness(&mut sim2);
+    let table2 = dining_table(&mut sim2);
+    add_dining_chairs(&mut sim2, table2);
+    let p2 = people_sorted(&mut sim2);
+    sim2.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::StartCardGame {
+            host: p2[0].1.index_u32(),
+            table: table2.index_u32(),
+            guests: vec![p2[1].1.index_u32(), p2[2].1.index_u32()],
+            duration_ticks: 120,
+        });
+    sim2.flush_commands();
+    {
+        let mut cg = sim2.world_mut().resource_mut::<CardGames>();
+        let sess = &mut cg.state.sessions[0];
+        sess.last_winner = Some(p2[0].0);
+    }
+    if let Some(mut needs) = sim2.world_mut().get_mut::<Needs>(p2[0].1) {
+        needs.set(NeedId::Hunger, 0.0);
+    }
+    maintain(sim2.world_mut());
+    {
+        let cg = sim2.world().resource::<CardGames>();
+        let sess = &cg.state.sessions[0];
+        assert_eq!(sess.participants.len(), 2);
+        assert_eq!(sess.host, p2[1].0);
+        assert_eq!(sess.last_winner, None);
+    }
+    validate_live(sim2.world()).expect("live state valid after host departs in maintain");
+    let snap2 = sim2
+        .try_save_snapshot_v39()
+        .expect("V39 snapshot captures after maintain");
+    let mut reloaded2 = Sim::new_from_shipped_lot();
+    reloaded2
+        .load_snapshot_v39(snap2)
+        .expect("V39 roundtrip succeeds after maintain host departure");
+    assert_eq!(reloaded2.active_card_games()[0].participants.len(), 2);
+}

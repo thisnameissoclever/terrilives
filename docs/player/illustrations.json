@@ -18,8 +18,8 @@
     },
     "sim-personality": {
       "title": "Personality",
-      "desktop": "images/guide/illness-personality-desktop.png",
-      "mobile": "images/guide/illness-personality-mobile.png"
+      "desktop": "images/guide/personality-honesty-desktop.png",
+      "mobile": "images/guide/personality-honesty-mobile.png"
     },
     "sim-queue": {
       "title": "Queue",
@@ -138,8 +138,8 @@
     },
     "options": {
       "title": "Options",
-      "desktop": "images/guide/illness-options-desktop.png",
-      "mobile": "images/guide/illness-options-mobile.png"
+      "desktop": "images/guide/options-current-desktop.png",
+      "mobile": "images/guide/options-current-mobile.png"
     },
     "load-confirm": {
       "title": "Load game confirmation",
@@ -1897,6 +1897,62 @@
       "method": "Pillow crop at 1:1 size without scaling",
       "sourceSha256": "f567241aad02d0f3923cc15d381533205341a7b82e0a09aa06bccb1d2000fc57",
       "outputSha256": "a5e9d39c3adf834beeee5f8f0aadcdc83ca321be6643848f1cdc201f08ff7417"
+    },
+    {
+      "output": "images/guide/options-current-desktop.png",
+      "source": "images/ui-options-current-desktop.png",
+      "rect": {
+        "x": 160,
+        "y": 4,
+        "width": 332,
+        "height": 530
+      },
+      "sourceSnapshot": "2026-12-16-career-minigames",
+      "method": "Pillow crop at 1:1 size without scaling",
+      "sourceSha256": "af4d02ad97af655585c69868c8a8481b3c1191585609e127d45c9b2135754d6f",
+      "outputSha256": "8cffdcd3d406814208334aa6151fd7097c2e1cd610169a58338e6c31f0f091c5"
+    },
+    {
+      "output": "images/guide/options-current-mobile.png",
+      "source": "images/ui-options-current-mobile.png",
+      "rect": {
+        "x": 8,
+        "y": 8,
+        "width": 764,
+        "height": 1312
+      },
+      "sourceSnapshot": "2026-12-16-career-minigames",
+      "method": "Pillow crop at 1:1 size without scaling",
+      "sourceSha256": "f9bd11593d733198061d8406d14cd572a89ce928ef7bf58cbe060e688a19429a",
+      "outputSha256": "32486f17150da4ad0b5b098af659a3f4ac6ab2b12100e8c9747fa4e36f837432"
+    },
+    {
+      "output": "images/guide/personality-honesty-desktop.png",
+      "source": "images/ui-personality-honesty-desktop.png",
+      "rect": {
+        "x": 617,
+        "y": 7,
+        "width": 564,
+        "height": 570
+      },
+      "sourceSnapshot": "2026-12-16-career-minigames",
+      "method": "Pillow crop at 1:1 size without scaling",
+      "sourceSha256": "d4b35e7987eca586750527f65dcba26af9d3a53185f00e2679dbc4f58d582533",
+      "outputSha256": "3469278e4da08b104e0db531e0c854e8ec320c80fd313704b763fe7563895e8d"
+    },
+    {
+      "output": "images/guide/personality-honesty-mobile.png",
+      "source": "images/ui-personality-honesty-mobile.png",
+      "rect": {
+        "x": 12,
+        "y": 567,
+        "width": 756,
+        "height": 785
+      },
+      "sourceSnapshot": "2026-12-16-career-minigames",
+      "method": "Pillow crop at 1:1 size without scaling",
+      "sourceSha256": "1411f3484613b718109410d25197475d524886cab1910eeee18e05ccfe0f568d",
+      "outputSha256": "f97abd9db9cfa2e682ea82fca777c7fd51eccad6256282a2cf50d2c7bfcb4d40"
     }
   ]
 }

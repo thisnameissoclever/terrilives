@@ -1182,6 +1182,8 @@ async function main(): Promise<void> {
       if (sim.select(entityIndex)) {
         compactHud.show('people');
         refreshHudPanels();
+      } else if (sim.isVisitor(entityIndex)) {
+        gatheringPanel.openActive();
       }
     },
     onFeedback: (message) => {

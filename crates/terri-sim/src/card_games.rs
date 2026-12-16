@@ -1194,6 +1194,19 @@ pub(crate) fn leave_session(world: &mut World, entity: Entity) {
     remove_sim_from_sessions(world, sim);
 }
 
+fn reconcile_remaining_participants(session: &mut SavedCardSession) {
+    session.dealer_index = (session.dealer_index as usize % session.participants.len()) as u8;
+    if !session.participants.iter().any(|p| p.sim == session.host) {
+        session.host = session.participants[0].sim;
+    }
+    if session
+        .last_winner
+        .is_some_and(|winner| !session.participants.iter().any(|p| p.sim == winner))
+    {
+        session.last_winner = None;
+    }
+}
+
 fn remove_sim_from_sessions(world: &mut World, sim: SimId) {
     let now = world.resource::<SimClock>().tick;
     let Some(mut cg) = world.get_resource_mut::<CardGames>() else {
@@ -1207,8 +1220,7 @@ fn remove_sim_from_sessions(world: &mut World, sim: SimId) {
         if session.participants.len() < MIN_PLAYERS {
             dropped_sessions.push(cg.state.sessions.remove(idx));
         } else {
-            session.dealer_index =
-                (session.dealer_index as usize % session.participants.len()) as u8;
+            reconcile_remaining_participants(session);
             idx += 1;
         }
     }
@@ -1416,7 +1428,7 @@ pub(crate) fn maintain(world: &mut World) {
             }
         }
         session.participants = remaining;
-        session.dealer_index = (session.dealer_index as usize % session.participants.len()) as u8;
+        reconcile_remaining_participants(&mut session);
         if session.phase == SavedCardPhase::Gathering
             && session.participants.iter().all(|p| p.seated)
         {
