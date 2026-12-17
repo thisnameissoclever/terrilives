@@ -158,7 +158,7 @@ export function buildSetupModel(
   const hostBlocked = setup.hostReason !== null;
   const isTableWideReason = setup.hostReason?.kind === 'no-seat' || setup.hostReason?.kind === 'table-busy';
   const hostPersonallyBlocked = hostBlocked && !isTableWideReason;
-  const noTableSeats = setup.hostReason?.kind === 'no-seat' || (!hostPersonallyBlocked && setup.freeChairs < 2);
+  const noTableSeats = setup.hostReason?.kind === 'no-seat' || (!hostBlocked && setup.freeChairs < 2);
   const companions = setup.companions.map((option) => {
     const checked = !hostBlocked && option.available && selectedGuests.has(option.entity);
     const atCap = !hostBlocked && !checked && maxGuests > 0 && selectedGuests.size >= maxGuests;

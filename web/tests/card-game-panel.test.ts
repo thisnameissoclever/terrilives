@@ -501,20 +501,23 @@ describe('card game panel', () => {
     const inviteNoSeat = root.findAll((n) => n.tag === 'button' && n.className.includes('card-game-primary'))[0];
     expect(inviteNoSeat.disabled).toBe(true);
 
-    // Table-busy blocks also avoid blaming the host in companion rows.
-    setup = {
-      ...sampleSetup(),
-      freeChairs: 2,
-      hostReason: { kind: 'table-busy' },
-    };
-    panel.update();
-    expect(root.allText()).toContain('A card game is already active at this table.');
-    const notesTableBusy = root.findAll((n) => n.className === 'card-game-note').map((n) => n.textContent);
-    expect(notesTableBusy).toContain('Free until shift at 19:00');
-    expect(notesTableBusy).toContain('Available');
-    expect(notesTableBusy).not.toContain('Available once host is free');
-    const inviteTableBusy = root.findAll((n) => n.tag === 'button' && n.className.includes('card-game-primary'))[0];
-    expect(inviteTableBusy.disabled).toBe(true);
+    // Table-busy blocks also avoid blaming the host or missing chairs in companion rows (including freeChairs: 0).
+    for (const busyChairs of [2, 0]) {
+      setup = {
+        ...sampleSetup(),
+        freeChairs: busyChairs,
+        hostReason: { kind: 'table-busy' },
+      };
+      panel.update();
+      expect(root.allText()).toContain('A card game is already active at this table.');
+      const notesTableBusy = root.findAll((n) => n.className === 'card-game-note').map((n) => n.textContent);
+      expect(notesTableBusy).toContain('Free until shift at 19:00');
+      expect(notesTableBusy).toContain('Available');
+      expect(notesTableBusy).not.toContain('Available once host is free');
+      expect(notesTableBusy).not.toContain('Not enough free chairs');
+      const inviteTableBusy = root.findAll((n) => n.tag === 'button' && n.className.includes('card-game-primary'))[0];
+      expect(inviteTableBusy.disabled).toBe(true);
+    }
 
     // A 6-chair table caps card players at 4 and reports 4 of 4 seats + Table full (4 seats).
     setup = {
