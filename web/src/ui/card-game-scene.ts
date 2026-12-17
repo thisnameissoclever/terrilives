@@ -156,19 +156,23 @@ export function buildSetupModel(
   const maxGuests = Math.max(0, maxPlayers - 1);
   const seatWord = maxPlayers === 1 ? 'seat' : 'seats';
   const hostBlocked = setup.hostReason !== null;
+  const isTableWideReason = setup.hostReason?.kind === 'no-seat' || setup.hostReason?.kind === 'table-busy';
+  const hostPersonallyBlocked = hostBlocked && !isTableWideReason;
+  const noTableSeats = setup.hostReason?.kind === 'no-seat' || (!hostPersonallyBlocked && setup.freeChairs < 2);
   const companions = setup.companions.map((option) => {
     const checked = !hostBlocked && option.available && selectedGuests.has(option.entity);
-    const noTableSeats = !hostBlocked && option.available && setup.freeChairs < 2;
     const atCap = !hostBlocked && !checked && maxGuests > 0 && selectedGuests.size >= maxGuests;
     const note = !option.available
       ? companionNote(option, safeDay)
-      : hostBlocked
+      : hostPersonallyBlocked
         ? (option.nextShiftTick === null ? 'Available once host is free' : companionNote(option, safeDay))
         : noTableSeats
           ? 'Not enough free chairs'
-          : atCap
-            ? `Table full (${maxPlayers} ${seatWord})`
-            : companionNote(option, safeDay);
+          : setup.hostReason?.kind === 'table-busy'
+            ? companionNote(option, safeDay)
+            : atCap
+              ? `Table full (${maxPlayers} ${seatWord})`
+              : companionNote(option, safeDay);
     return {
       entity: option.entity,
       simId: option.simId,
@@ -186,7 +190,6 @@ export function buildSetupModel(
     ? `Select at least 1 player (${maxPlayers} ${seatWord})`
     : `${seatedCount} of ${maxPlayers} ${seatWord}`;
   const rawHostReason = formatDeclineReason(setup.hostReason, safeDay);
-  const isTableWideReason = setup.hostReason?.kind === 'no-seat' || setup.hostReason?.kind === 'table-busy';
   const hostReason = rawHostReason && hostName && !isTableWideReason
     ? `Host ${hostName}: ${rawHostReason}`
     : rawHostReason;

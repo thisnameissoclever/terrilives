@@ -493,10 +493,28 @@ describe('card game panel', () => {
     panel.update();
     expect(root.allText()).toContain('Not enough free chairs at this table');
     expect(root.allText()).toContain('1 free dining chair here; at least 2 are needed.');
+    const notesNoSeat = root.findAll((n) => n.className === 'card-game-note').map((n) => n.textContent);
+    expect(notesNoSeat).toContain('Not enough free chairs');
+    expect(notesNoSeat).not.toContain('Available once host is free');
     const summaryNoSeat = root.findAll((n) => n.className === 'card-game-summary')[0];
     expect(summaryNoSeat.hidden).toBe(false);
     const inviteNoSeat = root.findAll((n) => n.tag === 'button' && n.className.includes('card-game-primary'))[0];
     expect(inviteNoSeat.disabled).toBe(true);
+
+    // Table-busy blocks also avoid blaming the host in companion rows.
+    setup = {
+      ...sampleSetup(),
+      freeChairs: 2,
+      hostReason: { kind: 'table-busy' },
+    };
+    panel.update();
+    expect(root.allText()).toContain('A card game is already active at this table.');
+    const notesTableBusy = root.findAll((n) => n.className === 'card-game-note').map((n) => n.textContent);
+    expect(notesTableBusy).toContain('Free until shift at 19:00');
+    expect(notesTableBusy).toContain('Available');
+    expect(notesTableBusy).not.toContain('Available once host is free');
+    const inviteTableBusy = root.findAll((n) => n.tag === 'button' && n.className.includes('card-game-primary'))[0];
+    expect(inviteTableBusy.disabled).toBe(true);
 
     // A 6-chair table caps card players at 4 and reports 4 of 4 seats + Table full (4 seats).
     setup = {
