@@ -185,9 +185,9 @@ fn malformed_sick_day_rows_are_refused_without_touching_the_live_world() {
     let kept = valid.kept_home[0];
     let ghost = SimId(id.0 + 50);
     let with_view = |edit: &dyn Fn(&mut CurrentV17View)| {
-        let mut view = CurrentV17View(valid.clone());
+        let mut view = CurrentV17View(sim.save_snapshot_v41());
         edit(&mut view);
-        view.0
+        view.0.previous.previous.previous
     };
     let base = sim
         .world()

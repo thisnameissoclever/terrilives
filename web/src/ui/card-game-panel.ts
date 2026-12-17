@@ -243,9 +243,12 @@ export class CardGamePanel {
         if (this.selectedDuration === 0 || !setup.validDurations.includes(this.selectedDuration)) {
           this.selectedDuration = setup.validDurations[0] ?? Math.max(1, Math.floor(dayTicks / 24));
         }
-        if (!this.guestsInitialized) {
+        const cap = Math.max(0, Math.min(3, setup.freeChairs - 1));
+        if (setup.hostReason !== null) {
+          this.selectedGuests.clear();
+          this.guestsInitialized = false;
+        } else if (!this.guestsInitialized) {
           this.guestsInitialized = true;
-          const cap = Math.max(0, Math.min(3, setup.freeChairs - 1));
           for (const option of setup.companions) {
             if (option.available && this.selectedGuests.size < cap) {
               this.selectedGuests.add(option.entity);
@@ -255,6 +258,11 @@ export class CardGamePanel {
           for (const guest of [...this.selectedGuests]) {
             const stillOk = setup.companions.some((c) => c.entity === guest && c.available);
             if (!stillOk) this.selectedGuests.delete(guest);
+          }
+          while (this.selectedGuests.size > cap) {
+            const last = [...this.selectedGuests].pop();
+            if (last === undefined) break;
+            this.selectedGuests.delete(last);
           }
         }
         const hostName = this.source.simName?.(setup.host) || null;
@@ -316,6 +324,7 @@ export class CardGamePanel {
       this.setupSummaryEl !== null
     ) {
       this.setupSummaryEl.textContent = model.seatSummary;
+      this.setupSummaryEl.hidden = model.seatSummary === '';
       this.lastSignature = sig;
       this.fitAboveDock();
       return true;
@@ -464,6 +473,7 @@ export class CardGamePanel {
     const summary = doc.createElement('p');
     summary.className = 'card-game-summary';
     summary.textContent = model.seatSummary;
+    summary.hidden = model.seatSummary === '';
     this.setupSummaryEl = summary;
 
     const actions = doc.createElement('div');
@@ -509,18 +519,32 @@ export class CardGamePanel {
 
     const lastHand = doc.createElement('div');
     lastHand.className = 'card-game-box';
-    const lastHandHeading = doc.createElement('p');
-    lastHandHeading.className = 'card-game-box-title';
-    lastHandHeading.textContent = model.lastHandLabel;
-    lastHand.append(lastHandHeading);
+    if (model.lastHandLabel !== '') {
+      const lastHandHeading = doc.createElement('p');
+      lastHandHeading.className = 'card-game-box-title';
+      lastHandHeading.textContent = model.lastHandLabel;
+      lastHand.append(lastHandHeading);
+    }
 
+    const tallyHeader = doc.createElement('div');
+    tallyHeader.className = 'card-game-tally-header';
+    const playerCol = doc.createElement('span');
+    playerCol.textContent = 'Player';
+    const scoreCol = doc.createElement('span');
+    scoreCol.textContent = 'Hands won';
+    tallyHeader.append(playerCol, scoreCol);
+    lastHand.append(tallyHeader);
+
+    const stillGathering = model.tallies.some((t) => !t.seated);
     const tallies = doc.createElement('ul');
     tallies.className = 'card-game-tallies';
     for (const row of model.tallies) {
       const item = doc.createElement('li');
       item.className = 'card-game-tally-row';
       const who = doc.createElement('span');
-      who.textContent = row.seated ? row.name : `${row.name} (walking over)`;
+      who.textContent = row.seated
+        ? (stillGathering ? `${row.name} (seated)` : row.name)
+        : `${row.name} (walking over)`;
       const count = doc.createElement('strong');
       count.textContent = `${row.handsWon}`;
       count.setAttribute('aria-label', `${row.name}: ${row.handsWon} hands won`);
@@ -530,7 +554,9 @@ export class CardGamePanel {
     lastHand.append(tallies);
 
     const warmth = doc.createElement('p');
-    warmth.className = 'card-game-warmth';
+    warmth.className = model.warmthSummary === 'Friendships are warming around the table.'
+      ? 'card-game-warmth is-active'
+      : 'card-game-warmth';
     warmth.textContent = model.warmthSummary;
 
     const actions = doc.createElement('div');

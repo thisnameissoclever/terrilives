@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import {
   CardGamePanel,
   inspectWitnessRelationships,
@@ -172,7 +173,7 @@ describe('card game panel', () => {
     expect(root.hidden).toBe(false);
     expect(root.allText()).toContain('Play cards');
     expect(root.allText()).toContain('1 hour');
-    expect(root.allText()).toContain('Host: Tim · 2 guests');
+    expect(root.allText()).toContain('Host: Tim · 3 of 3 seats');
     expect(root.allText()).toContain('Invite to play');
 
     // Advancing a clock tick updates seat summary in place without replacing Invite button DOM identity
@@ -187,8 +188,21 @@ describe('card game panel', () => {
     expect(started).toEqual([{ host: 2, table: 12, guests: [5, 6], duration: 60 }]);
     expect(panel.currentMode()).toBe('live');
     expect(root.allText()).toContain('Playing on their own');
+    expect(root.allText()).toContain('Hands won');
     expect(root.allText()).toContain('Bill won hand 2');
     expect(root.allText()).not.toContain('Dealer:');
+
+    // Mixed seated/walking participants clearly label (seated) vs (walking over).
+    sessions = [{
+      ...sampleSession(false),
+      phase: 'gathering',
+      participants: sampleSession(false).participants.map((p, idx) => ({ ...p, seated: idx > 0 })),
+    }];
+    panel.update();
+    expect(root.allText()).toContain('Waiting for everyone to sit down · Ends by');
+    expect(root.allText()).not.toContain('Gathering at the table');
+    expect(root.allText()).toContain('Tim (walking over)');
+    expect(root.allText()).toContain('Bill (seated)');
 
     // Close button marks negative UI intent and hides the panel without sending EndCardGame
     const closeBtn = root.findAll((n) => n.tag === 'button' && n.textContent === 'Close')[0];
@@ -412,5 +426,162 @@ describe('card game panel', () => {
     });
     expect(selected).toEqual([5]);
     expect(showedPeople).toBe(2);
+  });
+
+  it('blocks companion selection cleanly on host-busy and clarifies chair capacity on transitions', () => {
+    let setup: CardGameSetupView = {
+      ...sampleSetup(),
+      freeChairs: 1,
+      hostReason: { kind: 'busy' },
+    };
+    const root = new FakeNode('section');
+    const source: CardGamePanelSource = {
+      clockTick: () => 600,
+      dayTicks: () => 1440,
+      simName: (e) => (e === 2 ? 'Tim' : ''),
+      cardGameSetup: () => setup,
+      activeCardGames: () => [],
+      entityCardGame: () => null,
+      startCardGame: () => false,
+      endCardGame: () => false,
+      takeCardGameFeedback: () => null,
+    };
+
+    const panel = new CardGamePanel(fakeDocument(), root as unknown as HTMLElement, source, {
+      onInspectRelationships: () => {},
+    });
+
+    panel.openSetup(2, 12);
+    expect(root.allText()).toContain('Host Tim: Busy right now');
+    const summaryBusy = root.findAll((n) => n.className === 'card-game-summary')[0];
+    expect(summaryBusy.hidden).toBe(false);
+    expect(summaryBusy.textContent).toBe('1 free chair right now (at least 2 needed).');
+    setup = { ...setup, freeChairs: 2, hostReason: { kind: 'busy' } };
+    panel.update();
+    expect(summaryBusy.textContent).toBe('2 seats ready once Tim is free.');
+    const checkboxesBusy = root.findAll((n) => n.tag === 'input' && n.type === 'checkbox');
+    expect(checkboxesBusy.every((c) => !c.checked && c.disabled)).toBe(true);
+    const notesBusy = root.findAll((n) => n.className === 'card-game-note').map((n) => n.textContent);
+    expect(notesBusy).toContain('Free until shift at 19:00');
+    expect(notesBusy).toContain('Available once host is free');
+    expect(notesBusy.some((n) => n?.startsWith('Table full'))).toBe(false);
+    const inviteBusy = root.findAll((n) => n.tag === 'button' && n.className.includes('card-game-primary'))[0];
+    expect(inviteBusy.disabled).toBe(true);
+
+    // Once Tim is free with 2 free chairs, Bill auto-selects and Casey shows Table full (2 seats).
+    setup = {
+      ...sampleSetup(),
+      freeChairs: 2,
+      hostReason: null,
+    };
+    panel.update();
+    const checkboxesReady = root.findAll((n) => n.tag === 'input' && n.type === 'checkbox');
+    expect(checkboxesReady.map((c) => [c.checked, c.disabled])).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+    expect(root.allText()).toContain('Host: Tim · 2 of 2 seats · Ends by 11:00');
+    expect(root.findAll((n) => n.className === 'card-game-note').map((n) => n.textContent)).toContain('Table full (2 seats)');
+    const inviteReady = root.findAll((n) => n.tag === 'button' && n.className.includes('card-game-primary'))[0];
+    expect(inviteReady.disabled).toBe(false);
+
+    setup = {
+      ...sampleSetup(),
+      freeChairs: 1,
+      hostReason: { kind: 'no-seat' },
+    };
+    panel.update();
+    expect(root.allText()).toContain('Not enough free chairs at this table');
+    expect(root.allText()).toContain('1 free dining chair here; at least 2 are needed.');
+    const notesNoSeat = root.findAll((n) => n.className === 'card-game-note').map((n) => n.textContent);
+    expect(notesNoSeat).toContain('Not enough free chairs');
+    expect(notesNoSeat).not.toContain('Available once host is free');
+    const summaryNoSeat = root.findAll((n) => n.className === 'card-game-summary')[0];
+    expect(summaryNoSeat.hidden).toBe(false);
+    const inviteNoSeat = root.findAll((n) => n.tag === 'button' && n.className.includes('card-game-primary'))[0];
+    expect(inviteNoSeat.disabled).toBe(true);
+
+    // Table-busy blocks also avoid blaming the host or missing chairs in companion rows (including freeChairs: 0).
+    for (const busyChairs of [2, 0]) {
+      setup = {
+        ...sampleSetup(),
+        freeChairs: busyChairs,
+        hostReason: { kind: 'table-busy' },
+      };
+      panel.update();
+      expect(root.allText()).toContain('A card game is already active at this table.');
+      const notesTableBusy = root.findAll((n) => n.className === 'card-game-note').map((n) => n.textContent);
+      expect(notesTableBusy).toContain('Free until shift at 19:00');
+      expect(notesTableBusy).toContain('Available');
+      expect(notesTableBusy).not.toContain('Available once host is free');
+      expect(notesTableBusy).not.toContain('Not enough free chairs');
+      const inviteTableBusy = root.findAll((n) => n.tag === 'button' && n.className.includes('card-game-primary'))[0];
+      expect(inviteTableBusy.disabled).toBe(true);
+    }
+
+    // A 6-chair table caps card players at 4 and reports 4 of 4 seats + Table full (4 seats).
+    setup = {
+      ...sampleSetup(),
+      freeChairs: 6,
+      companions: [
+        ...sampleSetup().companions,
+        { simId: 3, entity: 7, name: 'Dana', honesty: 55, nextShiftTick: null, available: true, reason: null },
+        { simId: 4, entity: 8, name: 'Eli', honesty: 60, nextShiftTick: null, available: true, reason: null },
+      ],
+      hostReason: null,
+    };
+    panel.openSetup(2, 12);
+    expect(root.allText()).toContain('Host: Tim · 4 of 4 seats · Ends by 11:00');
+    expect(root.findAll((n) => n.className === 'card-game-note').map((n) => n.textContent)).toContain('Table full (4 seats)');
+  });
+
+  it('labels disabled at-capacity companions as Table full (2 seats) and limits green warmth styling to active progress', () => {
+    let sessions: CardGameSessionView[] = [];
+    const root = new FakeNode('section');
+    const source: CardGamePanelSource = {
+      clockTick: () => 600,
+      dayTicks: () => 1440,
+      simName: (e) => (e === 2 ? 'Tim' : ''),
+      cardGameSetup: () => ({
+        ...sampleSetup(),
+        freeChairs: 2,
+      }),
+      activeCardGames: () => sessions,
+      entityCardGame: () => null,
+      startCardGame: () => true,
+      endCardGame: () => true,
+      takeCardGameFeedback: () => null,
+    };
+
+    const panel = new CardGamePanel(fakeDocument(), root as unknown as HTMLElement, source, {
+      onInspectRelationships: () => {},
+    });
+
+    panel.openSetup(2, 12);
+    const notes = root.findAll((n) => n.className === 'card-game-note').map((n) => n.textContent);
+    expect(notes).toContain('Free until shift at 19:00');
+    expect(notes).toContain('Table full (2 seats)');
+    expect(notes).not.toContain('Available');
+
+    sessions = [{
+      ...sampleSession(false),
+      participants: sampleSession(false).participants.map((p) => ({ ...p, friendshipGainedMilli: 0 })),
+    }];
+    panel.openSession(7n);
+    expect(root.findAll((n) => n.className === 'card-game-warmth')).toHaveLength(1);
+    expect(root.findAll((n) => n.className.includes('is-active'))).toHaveLength(0);
+
+    sessions = [sampleSession(false)];
+    panel.update();
+    expect(root.findAll((n) => n.className === 'card-game-warmth is-active')).toHaveLength(1);
+  });
+
+  it('pins card-game actions unclipped on mobile and moves career minigame offers off panel overlap', () => {
+    const cardCss = readFileSync(new URL('../src/ui/card-game-panel.css', import.meta.url), 'utf8');
+    const careerCss = readFileSync(new URL('../src/career-minigames/career-minigame.css', import.meta.url), 'utf8');
+    expect(cardCss).toMatch(/\.card-game-body \{[^}]*min-height: 0;/);
+    expect(cardCss).toMatch(/\.card-game-companions \{[^}]*overflow-y: auto;/);
+    expect(careerCss).toContain('body:has(#card-game-panel:not([hidden])) #career-minigame-toast');
+    expect(careerCss).toContain('body:has(#gathering-panel:not([hidden])) #career-minigame-toast');
   });
 });

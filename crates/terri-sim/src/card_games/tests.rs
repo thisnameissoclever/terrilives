@@ -1585,3 +1585,102 @@ fn host_leaving_three_player_session_reassigns_host_and_keeps_saves_valid() {
         .expect("V39 roundtrip succeeds after maintain host departure");
     assert_eq!(reloaded2.active_card_games()[0].participants.len(), 2);
 }
+
+#[test]
+fn shipped_starter_table_setup_and_start_work_without_extra_chairs() {
+    let mut sim = Sim::new_from_shipped_lot();
+    free_from_work_and_illness(&mut sim);
+    let people = people_sorted(&mut sim);
+    let table = dining_table(&mut sim);
+
+    let view = setup_view(sim.world(), people[0].1.index_u32(), table.index_u32())
+        .expect("starter lot dining table returns setup view");
+    assert_eq!(view.free_chairs, 2);
+    assert_eq!(view.host_reason, None);
+
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::StartCardGame {
+            host: people[0].1.index_u32(),
+            table: table.index_u32(),
+            guests: vec![people[1].1.index_u32()],
+            duration_ticks: 60,
+        });
+    sim.flush_commands();
+    assert_eq!(sim.active_card_games().len(), 1);
+    assert_eq!(sim.active_card_games()[0].participants.len(), 2);
+}
+
+#[test]
+fn setup_view_reports_host_busy_before_no_seat_when_host_holds_chair_to_read() {
+    let mut sim = Sim::new_from_shipped_lot();
+    free_from_work_and_illness(&mut sim);
+    let people = people_sorted(&mut sim);
+    let table = dining_table(&mut sim);
+    let host = people[0].1;
+    let peer = people[1].1;
+
+    let chairs = dining::table_chairs_with_settings(sim.world(), table);
+    assert_eq!(
+        chairs.len(),
+        2,
+        "shipped lot dining table has two end chairs"
+    );
+    let held_chair = chairs[0].0;
+
+    let (shelf, read_act) = {
+        let pack = sim.world().resource::<Content>().0;
+        sim.world_mut()
+            .query::<(Entity, &SmartObject)>()
+            .iter(sim.world())
+            .find_map(|(entity, obj)| {
+                pack.object(obj.0)
+                    .interactions
+                    .iter()
+                    .position(|a| a.book_reading)
+                    .map(|idx| (entity, idx as u32))
+            })
+            .unwrap()
+    };
+    let origin = terri_core::Target {
+        object: shelf,
+        interaction: read_act,
+    };
+    let plan = crate::reading::plans(sim.world_mut(), host, origin, None)
+        .into_iter()
+        .next()
+        .unwrap();
+    assert!(crate::reading::commit_plan(
+        sim.world_mut(),
+        host,
+        origin,
+        None,
+        plan
+    ));
+    if let Some(old_seat) = sim
+        .world()
+        .get::<crate::reading::ReadingJourney>(host)
+        .and_then(|j| j.seat.as_ref().map(|(e, _)| *e))
+    {
+        sim.world_mut().entity_mut(old_seat).remove::<Reserved>();
+        crate::seating::release(sim.world_mut(), host.index_u32());
+    }
+    sim.world_mut().entity_mut(host).insert(Target {
+        object: held_chair,
+        interaction: 0,
+    });
+    crate::seating::install(sim.world_mut(), host, held_chair, 0, false);
+    sim.world_mut().entity_mut(held_chair).insert(Reserved);
+    sim.world_mut()
+        .get_mut::<crate::reading::ReadingJourney>(host)
+        .unwrap()
+        .stage = terri_core::save_v6::ReadingStage::Travel;
+
+    let host_view = setup_view(sim.world(), host.index_u32(), table.index_u32()).unwrap();
+    assert_eq!(host_view.free_chairs, 1);
+    assert_eq!(host_view.host_reason, Some(CardDeclineReason::Busy));
+
+    let peer_view = setup_view(sim.world(), peer.index_u32(), table.index_u32()).unwrap();
+    assert_eq!(peer_view.free_chairs, 1);
+    assert_eq!(peer_view.host_reason, Some(CardDeclineReason::NoSeat));
+}

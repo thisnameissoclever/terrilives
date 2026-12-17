@@ -25,11 +25,24 @@ body[data-building='true'] #career-minigame-toast {
 
 @media (min-width: 960px) {
   body:has(#sim-sheet:not([hidden])) #career-minigame-toast,
-  body:has(#activity-log:not([hidden])) #career-minigame-toast {
+  body:has(#activity-log:not([hidden])) #career-minigame-toast,
+  body:has(#gathering-panel:not([hidden])) #career-minigame-toast,
+  body:has(#card-game-panel:not([hidden])) #career-minigame-toast {
     left: 176px;
     right: auto;
     top: max(12px, env(safe-area-inset-top));
     width: min(344px, calc(100vw - 188px));
+  }
+}
+
+@media (max-width: 959px) {
+  body:has(
+    #sim-sheet:not([hidden]),
+    #activity-log:not([hidden]),
+    #gathering-panel:not([hidden]),
+    #card-game-panel:not([hidden])
+  ) #career-minigame-toast {
+    display: none;
   }
 }
 
