@@ -328,8 +328,11 @@ export class GatheringPanel {
       return false;
     }
     this.target = { kind: 'active', gatheringId: active.id };
+    const dayTicks = Math.max(1, this.source.dayTicks());
+    const plannedNowDay =
+      active.phase === 'planned' ? Math.floor(Math.max(0, this.source.clockTick()) / dayTicks) : null;
     const sig = JSON.stringify(
-      { mode: 'active', active, actor: this.resolveActorEntity(active) },
+      { mode: 'active', active, actor: this.resolveActorEntity(active), plannedNowDay },
       (_, v) => (typeof v === 'bigint' ? v.toString() : v),
     );
     if (sig === this.lastSignature) return false;
@@ -776,9 +779,11 @@ export class GatheringPanel {
         reasonEl.textContent =
           active.phase === 'planned'
             ? 'Available once the get-together starts and a guest arrives.'
-            : onLotCount === 0
-              ? 'Available once a guest arrives.'
-              : 'Available while the host is home during the get-together.';
+            : active.phase === 'wrapping_up'
+              ? 'This get-together is already wrapping up.'
+              : onLotCount === 0
+                ? 'Available once a guest arrives.'
+                : 'Select a living household resident to call dinner.';
         actions.append(reasonEl);
       }
       dinnerBtn.addEventListener('click', () => {

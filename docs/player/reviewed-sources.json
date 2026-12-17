@@ -978,7 +978,7 @@
     "web/src/ui/game-hud.ts": "7bb0181e7704f5911f842fdebb66eeba7fffedbe32f634c94005e9f4731e2c6e",
     "web/src/ui/game-version.ts": "40215d8947126c6a8cf00096d15a9572370d34dba6410a3e4a050dbe80a8e137",
     "web/src/ui/gathering-panel.css": "4bf90739d108f05ff6fe74359ce96a2ab696fa3adf2b36ad3e5d1e6e79223628",
-    "web/src/ui/gathering-panel.ts": "6487edd4915ae35e7495365bcd9c8b47bfb6464aacb4544f2194a433c9654083",
+    "web/src/ui/gathering-panel.ts": "f4cda12f0d6d70fa12becddc142aadf7e56caec038911b930a30e5c557721380",
     "web/src/ui/help-panel.ts": "6c4259989682a74690dc06b0b8a0b5f71d0c23c266444b3b65c393f4033b842a",
     "web/src/ui/household-roster.ts": "4a365b26a0c3341eec23599ffe4eb2d9d3303ce4bcd0faed623d7592d513415a",
     "web/src/ui/household-status.css": "24db23154db67e729a67fcc6bf5e7e2d4957da0fd91266dee69c818889c5db21",

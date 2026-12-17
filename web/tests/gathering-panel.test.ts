@@ -813,12 +813,16 @@ describe('GatheringPanel and PeoplePanel neighbors', () => {
         },
       ],
     });
+    let clockTick = 74;
+    let residentCount = 1;
     const source: GatheringPanelSource = {
-      clockTick: () => 74,
+      clockTick: () => clockTick,
       dayTicks: () => 1440,
-      count: 1,
-      ids: () => new Uint32Array([2]),
-      simIds: () => new Uint32Array([2]),
+      get count() {
+        return residentCount;
+      },
+      ids: () => (residentCount > 0 ? new Uint32Array([2]) : new Uint32Array([])),
+      simIds: () => (residentCount > 0 ? new Uint32Array([2]) : new Uint32Array([])),
       gatheringPlanner: () => null,
       activeGathering: () => current,
       scheduleGathering: () => true,
@@ -835,6 +839,11 @@ describe('GatheringPanel and PeoplePanel neighbors', () => {
     expect(root.textJoined()).toContain('Available once the get-together starts and a guest arrives.');
     expect(root.textJoined()).toContain('Canceling before start refunds $36 (100%).');
 
+    clockTick = 1440;
+    panel.update();
+    expect(root.textJoined()).toContain('Starts at 00:00');
+    expect(root.textJoined()).not.toContain('Starts tomorrow at 00:00');
+
     current = sampleActive({
       phase: 'arriving',
       canCallDinner: false,
@@ -843,6 +852,24 @@ describe('GatheringPanel and PeoplePanel neighbors', () => {
     panel.update();
     expect(root.textJoined()).toContain('1 on the way');
     expect(root.textJoined()).toContain('Available once a guest arrives.');
+
+    current = sampleActive({
+      phase: 'wrapping_up',
+      canCallDinner: false,
+      guests: [{ ...sampleActive().guests[1], status: 'on_lot' }],
+    });
+    panel.update();
+    expect(root.textJoined()).toContain('This get-together is already wrapping up.');
+    expect(root.textJoined()).not.toContain('Available while the host is home during the get-together.');
+
+    residentCount = 0;
+    current = sampleActive({
+      phase: 'active',
+      canCallDinner: true,
+      guests: [{ ...sampleActive().guests[1], status: 'on_lot' }],
+    });
+    panel.update();
+    expect(root.textJoined()).toContain('Select a living household resident to call dinner.');
   });
 
   it('shows a non-masked More neighbors below cue when the People sheet overflows', () => {
