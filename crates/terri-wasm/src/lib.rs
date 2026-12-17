@@ -18,9 +18,18 @@ mod admin_exports;
 #[cfg(test)]
 mod book_commerce_tests;
 mod browser_bills;
+mod browser_card_games;
+mod browser_career_minigames;
+mod browser_gatherings;
 mod browser_rooms;
 #[cfg(test)]
+mod card_game_tests;
+#[cfg(test)]
+mod career_minigame_tests;
+#[cfg(test)]
 mod character_tests;
+#[cfg(test)]
+mod gathering_tests;
 #[cfg(test)]
 mod room_transport_tests;
 mod save_before_voice;
@@ -2890,10 +2899,10 @@ impl SimHandle {
     /// and the shell's `saveBytes` turns it into a thrown error so no caller
     /// stores it.
     pub fn save_bytes(&self) -> Vec<u8> {
-        let Ok(snapshot) = self.sim.try_save_snapshot_v38() else {
+        let Ok(snapshot) = self.sim.try_save_snapshot_v41() else {
             return Vec::new();
         };
-        let payload = postcard::to_allocvec(&snapshot).expect("SaveSnapshotV38 serializes");
+        let payload = postcard::to_allocvec(&snapshot).expect("SaveSnapshotV41 serializes");
         let mut bytes = Vec::with_capacity(SAVE_HEADER_BYTES + payload.len());
         bytes.extend_from_slice(&SAVE_MAGIC);
         bytes.extend_from_slice(&SAVE_SCHEMA_VERSION.to_le_bytes());
@@ -2928,6 +2937,24 @@ impl SimHandle {
             return false;
         }
         if version == SAVE_SCHEMA_VERSION {
+            return match postcard::take_from_bytes::<terri_core::SaveSnapshotV41>(payload) {
+                Ok((snapshot, [])) => self.sim.load_snapshot_v41(snapshot).is_ok(),
+                _ => false,
+            };
+        }
+        if version == 40 {
+            return match postcard::take_from_bytes::<terri_core::SaveSnapshotV40>(payload) {
+                Ok((snapshot, [])) => self.sim.load_snapshot_v40(snapshot).is_ok(),
+                _ => false,
+            };
+        }
+        if version == 39 {
+            return match postcard::take_from_bytes::<terri_core::SaveSnapshotV39>(payload) {
+                Ok((snapshot, [])) => self.sim.load_snapshot_v39(snapshot).is_ok(),
+                _ => false,
+            };
+        }
+        if version == 38 {
             return match postcard::take_from_bytes::<terri_core::SaveSnapshotV38>(payload) {
                 Ok((snapshot, [])) => self.sim.load_snapshot_v38(snapshot).is_ok(),
                 _ => false,
@@ -4192,6 +4219,197 @@ impl SimHandle {
     /// Zero denotes a missing person; every real stat is in 1..=100.
     pub fn shyness_of(&self, index: u32) -> u32 {
         self.sim.shyness_of(index).map_or(0, u32::from)
+    }
+
+    /// Zero denotes a missing person; every real stat is in 1..=100.
+    pub fn honesty_of(&self, index: u32) -> u32 {
+        self.sim.honesty_of(index).map_or(0, u32::from)
+    }
+
+    /// Invites up to three companions to play cards at `table` for `duration_ticks`.
+    pub fn start_card_game(
+        &mut self,
+        host: u32,
+        table: u32,
+        guests: &[u32],
+        duration_ticks: u16,
+    ) -> bool {
+        if guests.is_empty() || guests.len() > 3 {
+            return false;
+        }
+        let bytes = postcard::to_allocvec(&SimCommand::StartCardGame {
+            host,
+            table,
+            guests: guests.to_vec(),
+            duration_ticks,
+        })
+        .expect("start card game serializes");
+        self.enqueue_command(&bytes)
+    }
+
+    /// Ends an active card-game session cleanly, releasing every seated participant.
+    pub fn end_card_game(&mut self, session_id_lo: u32, session_id_hi: u32) -> bool {
+        let session_id = u64::from(session_id_lo) | (u64::from(session_id_hi) << 32);
+        let bytes = postcard::to_allocvec(&SimCommand::EndCardGame { session_id })
+            .expect("end card game serializes");
+        self.enqueue_command(&bytes)
+    }
+
+    pub fn card_game_setup(&self, host: u32, table: u32) -> Vec<u8> {
+        browser_card_games::encode_setup(self.sim.card_game_setup(host, table).as_ref())
+    }
+
+    pub fn active_card_games(&self) -> Vec<u8> {
+        browser_card_games::encode_sessions(&self.sim.active_card_games())
+    }
+
+    pub fn entity_card_game(&self, entity: u32) -> Vec<u8> {
+        browser_card_games::encode_session(self.sim.entity_card_game(entity).as_ref())
+    }
+
+    pub fn take_card_game_feedback(&mut self) -> String {
+        self.sim.take_card_game_feedback().unwrap_or_default()
+    }
+
+    pub fn is_visitor(&self, entity_index: u32) -> bool {
+        self.sim.is_visitor(entity_index)
+    }
+
+    pub fn schedule_gathering(
+        &mut self,
+        host: u32,
+        start_hour: u32,
+        guest_sim_ids: &[u32],
+        include_plus_ones: &[u32],
+    ) -> bool {
+        let Ok(bytes) = postcard::to_allocvec(&SimCommand::ScheduleGathering {
+            host,
+            start_hour,
+            guest_sim_ids: guest_sim_ids.to_vec(),
+            include_plus_ones: include_plus_ones.to_vec(),
+        }) else {
+            return false;
+        };
+        self.enqueue_command(&bytes)
+    }
+
+    pub fn introduce_gathering_guest(
+        &mut self,
+        actor: u32,
+        guest_sim_id: u32,
+        target_sim_id: u32,
+    ) -> bool {
+        let Ok(bytes) = postcard::to_allocvec(&SimCommand::IntroduceGatheringGuest {
+            actor,
+            guest_sim_id,
+            target_sim_id,
+        }) else {
+            return false;
+        };
+        self.enqueue_command(&bytes)
+    }
+
+    pub fn call_gathering_dinner(&mut self, actor: u32) -> bool {
+        let Ok(bytes) = postcard::to_allocvec(&SimCommand::CallGatheringDinner { actor }) else {
+            return false;
+        };
+        self.enqueue_command(&bytes)
+    }
+
+    pub fn end_gathering(&mut self, cancel: bool) -> bool {
+        let Ok(bytes) = postcard::to_allocvec(&SimCommand::EndGathering { cancel }) else {
+            return false;
+        };
+        self.enqueue_command(&bytes)
+    }
+
+    pub fn gathering_planner(&self, host: u32, start_hour: u32) -> Vec<u8> {
+        browser_gatherings::encode_planner(self.sim.gathering_planner(host, start_hour).as_ref())
+    }
+
+    pub fn active_gathering(&self) -> Vec<u8> {
+        browser_gatherings::encode_active(self.sim.active_gathering().as_ref())
+    }
+
+    pub fn neighborhood_overview(&self, selected_sim: Option<u32>) -> Vec<u8> {
+        browser_gatherings::encode_neighborhood(&self.sim.neighborhood_overview(selected_sim))
+    }
+
+    pub fn take_gathering_feedback(&mut self) -> String {
+        self.sim.take_gathering_feedback().unwrap_or_default()
+    }
+
+    pub fn career_minigames_enabled(&self) -> bool {
+        self.sim.career_minigames_enabled()
+    }
+
+    pub fn set_career_minigames_enabled(&mut self, enabled: bool) -> bool {
+        let Ok(bytes) = postcard::to_allocvec(&SimCommand::SetCareerMinigamesEnabled { enabled })
+        else {
+            return false;
+        };
+        self.enqueue_command(&bytes)
+    }
+
+    pub fn active_career_minigame_offer(&self) -> Vec<u8> {
+        browser_career_minigames::encode_active_offer(
+            self.sim.active_career_minigame_offer().as_ref(),
+        )
+    }
+
+    pub fn career_minigame_summary(&self, entity: u32) -> Vec<u8> {
+        browser_career_minigames::encode_summary(&self.sim.career_minigame_summary(entity))
+    }
+
+    pub fn dismiss_career_minigame(
+        &mut self,
+        offer_id_lo: u32,
+        offer_id_hi: u32,
+        expired: bool,
+    ) -> bool {
+        let offer_id = u64::from(offer_id_lo) | (u64::from(offer_id_hi) << 32);
+        let Ok(bytes) =
+            postcard::to_allocvec(&SimCommand::DismissCareerMinigame { offer_id, expired })
+        else {
+            return false;
+        };
+        self.enqueue_command(&bytes)
+    }
+
+    pub fn settle_career_minigame(
+        &mut self,
+        offer_id_lo: u32,
+        offer_id_hi: u32,
+        bonus_cents: f64,
+        score: u32,
+        max_score: u32,
+    ) -> bool {
+        if !bonus_cents.is_finite()
+            || bonus_cents.fract() != 0.0
+            || !(0.0..=1_000_000.0).contains(&bonus_cents)
+        {
+            return false;
+        }
+        let Ok(score) = u16::try_from(score) else {
+            return false;
+        };
+        let Ok(max_score) = u16::try_from(max_score) else {
+            return false;
+        };
+        let offer_id = u64::from(offer_id_lo) | (u64::from(offer_id_hi) << 32);
+        let Ok(bytes) = postcard::to_allocvec(&SimCommand::SettleCareerMinigame {
+            offer_id,
+            bonus_cents: bonus_cents as i64,
+            score,
+            max_score,
+        }) else {
+            return false;
+        };
+        self.enqueue_command(&bytes)
+    }
+
+    pub fn take_career_minigame_feedback(&mut self) -> String {
+        self.sim.take_career_minigame_feedback().unwrap_or_default()
     }
 
     /// How often the shell should re-read a selected sim's needs, in real
@@ -5486,7 +5704,7 @@ mod boundary_tests {
         let bytes = uninterrupted.save_bytes();
         assert_eq!(
             decode_current(&bytes),
-            uninterrupted.sim.save_snapshot_v38()
+            uninterrupted.sim.save_snapshot_v41()
         );
         assert_eq!(&bytes[..SAVE_MAGIC.len()], &SAVE_MAGIC);
         assert_eq!(
@@ -10070,9 +10288,10 @@ mod boundary_tests {
             handle.mood_summary_of(subject.index_u32()),
             vec!["Okay", "Mood from needs"]
         );
+        // PR #392 raised empty-need mood loss in content/tuning.toml to 30 hundredths per hour.
         assert_eq!(
             handle.mood_snapshot_of(subject.index_u32()),
-            vec![-25.0 / 6000.0; 2]
+            vec![-30.0 / 6000.0; 2]
         );
         assert!(handle.mood_summary_of(non_sim.index_u32()).is_empty());
         assert!(handle.mood_snapshot_of(non_sim.index_u32()).is_empty());

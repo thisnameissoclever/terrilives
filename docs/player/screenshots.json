@@ -626,6 +626,17 @@
           "web/src/ui/character-creator/view.ts": "6cb034f0110d46de86ac0ece47e8543ff7ae11cd0730aa3462bda2ca2eda5990",
           "web/src/ui/character-creator/field.ts": "58c235602333ab736b9ed24702b5dde40f470dc588a3db96e0f857122e33f4bf"
         }
+      },
+      {
+        "id": "2026-12-16-career-minigames",
+        "url": "http://127.0.0.1/",
+        "capturedAt": "2026-12-16",
+        "htmlSha256": "4f28faad1286f0bd318a87f201d4a0fb5863566f26f7d79d2ce777d53a4a13be",
+        "bundle": "index-BZPWuV9X.js",
+        "bundleSha256": "429652d469c1422c8963ceffe6fb85b7199ec5abc5454ba0d60ae240d5fe114a",
+        "wasm": "terri_wasm_bg-jnl3Pmuv.wasm",
+        "wasmSha256": "744f5d5c6bc273fff17daf182b0bf92fbfae3c52277c947840a5402bbe48f378",
+        "method": "Headless Chromium (1280x720 desktop at DPR 1 and 390x844 mobile at DPR 2) against the muted production build of this branch served locally without focus or desktop interruption. Offers came naturally from live simulated shifts (Tim as Office clerk and Bill hired to Night watch)."
       }
     ],
     "weatherSetup": {
@@ -3419,6 +3430,318 @@
       },
       "htmlSha256": "755a187bf04fe514d072d8bafff8cab59837f49df8f5e0d2eb63ea4a1ea7668a",
       "bundleSha256": "5d2c2c418e1821b6695a414cf120749a0175ea9a8e8d3df5a6ca587eb62c05ea"
+    },
+    {
+      "id": "card-game",
+      "section": "card-game-panel",
+      "description": "Live household card game at the dining table showing the Card game panel (desktop and phone) and active View game dock control (phone).",
+      "access": "Select Play cards on an idle dining table, View card game on an active dining table or participating housemate, or View game in the bottom dock.",
+      "sourceSnapshot": "2026-12-15-card-games",
+      "desktop": "images/guide/card-game-desktop.png",
+      "mobile": "images/guide/card-game-mobile.png",
+      "imageSha256": {
+        "desktop": "076114d0916599781db3d94db26da1e0643089e99d20a6d0c0112a5200d0e9f6",
+        "mobile": "02109a68bfd614276e15ba55e1a7c250e021d6af4494224d51bd0ba533cbf6c7"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 840,
+          "height": 333,
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of a played household card game on the production build of this branch, cropped 1:1 around the seated dining table and Card game panel.",
+          "sourceImageSha256": "60b4a5ed739cf15c6e97647c4dfbbe7b3b7e28d56bbdac9de1ef1f3a91d3a823"
+        },
+        "mobile": {
+          "width": 780,
+          "height": 1128,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 2,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of a played household card game on the production build of this branch, cropped 1:1 around the seated dining table, Card game panel, and View game dock button.",
+          "sourceImageSha256": "02a966e5e5abeae24bdf6dcc491e4469241bdb9d7f00b76b67183e9fe48337e1"
+        }
+      },
+      "htmlSha256": "5ec1207eb6e9919d8df00ae1fb96f1d485313fe93991eb7fd55a2bb1cca5bf30",
+      "bundleSha256": "9ecce6630ad2bf48f07124968eb433e232ac84864840ab5f0b591c1696f3fb5e"
+    },
+    {
+      "id": "people-neighbors",
+      "section": "people",
+      "description": "The People tab in Sim details showing household relationships above the persistent Neighbors list and Plan get-together control.",
+      "access": "Select a living housemate, choose Sim details, then People.",
+      "sourceSnapshot": "2026-12-15-gatherings",
+      "desktop": "images/guide/people-neighbors-desktop.png",
+      "mobile": "images/guide/people-neighbors-mobile.png",
+      "imageSha256": {
+        "desktop": "92d53945935473ee9ef705c3bd87c9ba4f88921b00573cbbd7a82305aa7dfb59",
+        "mobile": "92fdd3398f0f9e3b5a2a29f92dc38a961d4ea34badca1ba0378dd5919e4f463c"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 610,
+          "height": 578,
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of a played household on the production build of this branch, cropped 1:1 around Sim details > People and the Neighbors list.",
+          "sourceImageSha256": "fd28f48706c3da60af445e980236dde980fac8dc2a6ef295f7e7b65562813350"
+        },
+        "mobile": {
+          "width": 780,
+          "height": 1138,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 2,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of a played household on the production build of this branch, cropped 1:1 around Sim details > People, the Neighbors list, and the dock.",
+          "sourceImageSha256": "42af02032573607bec7e3d4955c662e044dd62620571211cbbd9360e3d30c4d5"
+        }
+      },
+      "htmlSha256": "bc2094d890030505d8753f5711c58cfb5c3b055730de24bfaf7740d6865ccfba",
+      "bundleSha256": "e9e63f7dc19fd0d487bfa2349a3385f613bfdd108b7f8cfac27d069822f0a6f6"
+    },
+    {
+      "id": "gathering-planner",
+      "section": "gathering-panel",
+      "description": "The floating Invite neighbors card showing start times, selectable neighbors, an optional sibling plus-one, dinner headcount breakdown, and upfront meal prep cost.",
+      "access": "Choose Plan get-together from Sim details > People or from a clean dining table menu.",
+      "sourceSnapshot": "2026-12-15-gatherings",
+      "desktop": "images/guide/gathering-planner-desktop.png",
+      "mobile": "images/guide/gathering-planner-mobile.png",
+      "imageSha256": {
+        "desktop": "979a7d63d932cd819bf0c499597a7202ebb01abf3d7f1607431938657e8b019d",
+        "mobile": "2be0b82353854e8388f4e40508d5c5454bc0c7ef683f39cfa75d51c2b411c204"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 860,
+          "height": 540,
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of the Invite neighbors planner on the production build of this branch, cropped 1:1 around the floating card and living space.",
+          "sourceImageSha256": "2d7ca964ab26b78217c154c4385d1b2ec0e9c89b52f93ed3e8ed5ac92d48d05d"
+        },
+        "mobile": {
+          "width": 780,
+          "height": 1128,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 2,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of the Invite neighbors planner on the production build of this branch, cropped 1:1 around the card and bottom dock.",
+          "sourceImageSha256": "d810e0dd53c543eef0213d296a0db77caf6f5b14f676e505109689b091f3520c"
+        }
+      },
+      "htmlSha256": "bc2094d890030505d8753f5711c58cfb5c3b055730de24bfaf7740d6865ccfba",
+      "bundleSha256": "e9e63f7dc19fd0d487bfa2349a3385f613bfdd108b7f8cfac27d069822f0a6f6"
+    },
+    {
+      "id": "gathering",
+      "section": "gathering-panel",
+      "description": "Live Dinner gathering panel showing arrived guests, introduction and dinner controls, an arriving visitor at the doorway, and the View get-together dock button.",
+      "access": "Send invitations from Invite neighbors or choose View get-together in the bottom dock, View get-together on a visitor, or View get-together on a dining table.",
+      "sourceSnapshot": "2026-12-15-gatherings",
+      "desktop": "images/guide/gathering-desktop.png",
+      "mobile": "images/guide/gathering-mobile.png",
+      "imageSha256": {
+        "desktop": "a0dc4d29e2a9340c9342d74ec4ecd2a1ae641694c43c5bb7e21fc243810d24d1",
+        "mobile": "e3ca1ae39ad49b4bce80c6ffae27cc2496d5a5681aae475c08411b72af3165ea"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 1280,
+          "height": 720,
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of a live dinner gathering on the production build of this branch at 1:1 size showing the arriving visitor, live panel, and View get-together dock control.",
+          "sourceImageSha256": "d2115402ace552e60c89ba9e98f9717f54a7d84eacfe1b6a97ccb249dd14903a"
+        },
+        "mobile": {
+          "width": 780,
+          "height": 1128,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 2,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of a live dinner gathering on the production build of this branch, cropped 1:1 around the live panel and View get-together dock control.",
+          "sourceImageSha256": "60162bc42faedbcbb8e544f0f0650403c116cfdaa9e4b11c89d2518cb6c0183b"
+        }
+      },
+      "htmlSha256": "bc2094d890030505d8753f5711c58cfb5c3b055730de24bfaf7740d6865ccfba",
+      "bundleSha256": "e9e63f7dc19fd0d487bfa2349a3385f613bfdd108b7f8cfac27d069822f0a6f6"
+    },
+    {
+      "id": "career-minigame-offer",
+      "section": "career-minigame-ui",
+      "description": "Live optional shift minigame offer card with job action button, countdown timer, and Dismiss while household time keeps running.",
+      "access": "Wait for a shift minigame offer during an attended work shift while Offer Sims shift minigames is checked in Options.",
+      "sourceSnapshot": "2026-12-16-career-minigames",
+      "desktop": "images/guide/career-minigame-offer-desktop.png",
+      "mobile": "images/guide/career-minigame-offer-mobile.png",
+      "imageSha256": {
+        "desktop": "42549294134acf82eeed3e0b8ff076e95f6a91abbd0f70c11592d90035d0cc83",
+        "mobile": "463734df8952ccd2de9217c80b51d77b437ba35bbb2d84bc836ae8ccbdeb2ad8"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 1280,
+          "height": 720,
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of a live Office clerk shift minigame offer (Surprise party email) at 1:1 size.",
+          "sourceImageSha256": "7d06b665d164c268e47c49d0d60b28c9ac1ec34ae39b7c41797fa13e28bc19fc"
+        },
+        "mobile": {
+          "width": 780,
+          "height": 756,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 2,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of a live Office clerk shift minigame offer above the Sim dock, cropped 1:1 without scaling.",
+          "sourceImageSha256": "0e5cb268c95cca25b16b8f91def93c60c39497f1fc6eb63d1366748e98f37fb3"
+        }
+      },
+      "htmlSha256": "4f28faad1286f0bd318a87f201d4a0fb5863566f26f7d79d2ce777d53a4a13be",
+      "bundleSha256": "429652d469c1422c8963ceffe6fb85b7199ec5abc5454ba0d60ae240d5fe114a"
+    },
+    {
+      "id": "career-minigame-modal",
+      "section": "career-minigame-ui",
+      "description": "Night watch shift minigame modal comparing Earlier and Live isometric camera feeds with Game paused, timer, Leave shift minigame, Kept if you leave bonus status, and Skip camera.",
+      "access": "Accept a shift minigame offer from the offer card, Career tab, or dock fallback shortcut.",
+      "sourceSnapshot": "2026-12-16-career-minigames",
+      "desktop": "images/guide/career-minigame-modal-desktop.png",
+      "mobile": "images/guide/career-minigame-modal-mobile.png",
+      "imageSha256": {
+        "desktop": "5e1b9070462ffb9df47890d007fb1a01bb3227d9c791a50d3f6cb1562359aa61",
+        "mobile": "a5e9d39c3adf834beeee5f8f0aadcdc83ca321be6643848f1cdc201f08ff7417"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 968,
+          "height": 662,
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of the Night watch shift minigame modal on the production build of this branch, cropped 1:1 around the modal.",
+          "sourceImageSha256": "e33567861306abbe1bd5abc73f110735432e25e37b37ddcf891dba8c1e360038"
+        },
+        "mobile": {
+          "width": 780,
+          "height": 1660,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 2,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of the stacked mobile Night watch shift minigame modal, cropped 1:1 to the dialog height.",
+          "sourceImageSha256": "f567241aad02d0f3923cc15d381533205341a7b82e0a09aa06bccb1d2000fc57"
+        }
+      },
+      "htmlSha256": "4f28faad1286f0bd318a87f201d4a0fb5863566f26f7d79d2ce777d53a4a13be",
+      "bundleSha256": "429652d469c1422c8963ceffe6fb85b7199ec5abc5454ba0d60ae240d5fe114a"
+    },
+    {
+      "id": "options-current",
+      "section": "options",
+      "description": "Options with the Offer Sims shift minigames checkbox, sound controls, 2-up save/game actions, and the 3-up Help, Player guide, and Changelog bottom row.",
+      "access": "Choose Options beside Build.",
+      "sourceSnapshot": "2026-12-16-career-minigames",
+      "desktop": "images/guide/options-current-desktop.png",
+      "mobile": "images/guide/options-current-mobile.png",
+      "imageSha256": {
+        "desktop": "8cffdcd3d406814208334aa6151fd7097c2e1cd610169a58338e6c31f0f091c5",
+        "mobile": "32486f17150da4ad0b5b098af659a3f4ac6ab2b12100e8c9747fa4e36f837432"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 332,
+          "height": 530,
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of Options open on the production build of this branch, cropped 1:1 around #options-panel.",
+          "sourceImageSha256": "af4d02ad97af655585c69868c8a8481b3c1191585609e127d45c9b2135754d6f"
+        },
+        "mobile": {
+          "width": 764,
+          "height": 1312,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 2,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of Options open above the Sim dock on the production build of this branch, cropped 1:1 without scaling.",
+          "sourceImageSha256": "f9bd11593d733198061d8406d14cd572a89ce928ef7bf58cbe060e688a19429a"
+        }
+      },
+      "htmlSha256": "9fe0db110b7534f881ac32eb2dd31095f917b364fcc8c24ebbb247b762930173",
+      "bundleSha256": "58198791824eaf92aedc0cf73171a183004c4ef1dd586d60aeca1631bb7b5da2"
+    },
+    {
+      "id": "personality-honesty",
+      "section": "schedule",
+      "description": "Overview with Personality, habits, and bed expanded showing both Shyness and Honesty rows.",
+      "access": "Select a Sim, open Sim details, Overview, then Personality, habits, and bed.",
+      "sourceSnapshot": "2026-12-16-career-minigames",
+      "desktop": "images/guide/personality-honesty-desktop.png",
+      "mobile": "images/guide/personality-honesty-mobile.png",
+      "imageSha256": {
+        "desktop": "3469278e4da08b104e0db531e0c854e8ec320c80fd313704b763fe7563895e8d",
+        "mobile": "f97abd9db9cfa2e682ea82fca777c7fd51eccad6256282a2cf50d2c7bfcb4d40"
+      },
+      "captureMetadata": {
+        "desktop": {
+          "width": 564,
+          "height": 570,
+          "viewport": {
+            "width": 1280,
+            "height": 720
+          },
+          "devicePixelRatio": 1,
+          "captureMethod": "Headless Chromium viewport screenshot of Sim details Overview with Personality, habits, and bed expanded on the production build of this branch, cropped 1:1 around #sim-sheet.",
+          "sourceImageSha256": "d4b35e7987eca586750527f65dcba26af9d3a53185f00e2679dbc4f58d582533"
+        },
+        "mobile": {
+          "width": 756,
+          "height": 785,
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "devicePixelRatio": 2,
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of Sim details Overview with Personality, habits, and bed expanded on the production build of this branch, cropped 1:1 around #sim-sheet without scaling.",
+          "sourceImageSha256": "1411f3484613b718109410d25197475d524886cab1910eeee18e05ccfe0f568d"
+        }
+      },
+      "htmlSha256": "9fe0db110b7534f881ac32eb2dd31095f917b364fcc8c24ebbb247b762930173",
+      "bundleSha256": "58198791824eaf92aedc0cf73171a183004c4ef1dd586d60aeca1631bb7b5da2"
     }
   ],
   "uiSections": {

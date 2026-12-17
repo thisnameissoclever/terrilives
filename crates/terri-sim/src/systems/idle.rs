@@ -84,14 +84,20 @@ pub fn roll_wander_path(
 /// critical needs or player intent. Conversations, chains and commutes retain
 /// their existing ownership. Stable entity order preserves replay.
 #[allow(clippy::type_complexity)]
-pub fn wander(
+pub(crate) fn wander(
     mut commands: Commands,
     grid: Res<TileGrid>,
     content: Res<Content>,
     interpersonal: Option<Res<super::interpersonal::InterpersonalPhase>>,
+    card_games: Option<Res<crate::card_games::CardGames>>,
     mut rng: ResMut<SimRng>,
     agents: Query<
-        (Entity, &Position, Option<&Wander>),
+        (
+            Entity,
+            &Position,
+            Option<&Wander>,
+            Option<&terri_core::SimId>,
+        ),
         (
             With<Agent>,
             With<Restless>,
@@ -124,10 +130,13 @@ pub fn wander(
 
     let mut idle: Vec<(Entity, Position, u32)> = agents
         .iter()
+        .filter(|(_, _, _, sim_id)| {
+            !sim_id.is_some_and(|id| card_games.as_deref().is_some_and(|cg| cg.has_sim(*id)))
+        })
         // Absent means "has never wandered", which is not a pause: a sim
         // that has just run out of things to do should set off rather
         // than stand about for the length of a gap it never had.
-        .map(|(entity, pos, wander)| (entity, *pos, wander.map_or(0, |w| w.pause_ticks)))
+        .map(|(entity, pos, wander, _)| (entity, *pos, wander.map_or(0, |w| w.pause_ticks)))
         .collect();
     idle.sort_by_key(|(entity, _, _)| entity.index());
 

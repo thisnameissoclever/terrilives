@@ -2,14 +2,15 @@
 use super::{navigation::Access, Admission, BedAssignments, BedPlace, Preference};
 use bevy_ecs::prelude::*;
 use std::collections::{HashMap, HashSet};
-use terri_core::{Agent, Position, SimId, SmartObject, TileGrid};
+use terri_core::{Agent, Position, SimId, SmartObject, TileGrid, Visitor};
 
 pub(crate) fn assign(world: &mut World) {
     let pack = world.resource::<crate::Content>().0;
     if pack.sleep_tag.is_empty() {
         return;
     }
-    let mut query = world.query_filtered::<(Entity, &SimId, &Position), With<Agent>>();
+    let mut query =
+        world.query_filtered::<(Entity, &SimId, &Position), (With<Agent>, Without<Visitor>)>();
     let known = world.resource::<BedAssignments>();
     let mut people: Vec<_> = query
         .iter(world)

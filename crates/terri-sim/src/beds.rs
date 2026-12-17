@@ -114,14 +114,15 @@ pub struct PlaceStatus {
 
 impl crate::Sim {
     pub fn bed_places_of(&self, agent: u32) -> Option<Vec<PlaceStatus>> {
-        crate::family::sim_id_at(self.world(), agent)?;
+        let sim_id = crate::family::sim_id_at(self.world(), agent)?;
+        crate::edit::living_resident(self.world(), sim_id)?;
         let world = self.world();
         let pack = world.resource::<crate::Content>().0;
         let assignments = world.resource::<BedAssignments>();
         let people: BTreeMap<_, _> = world
-            .try_query::<(Entity, &terri_core::Agent, &SimId)>()?
+            .try_query_filtered::<(Entity, &SimId), (With<terri_core::Agent>, Without<terri_core::Visitor>)>()?
             .iter(world)
-            .map(|(entity, _, person)| (*person, entity.index_u32()))
+            .map(|(entity, person)| (*person, entity.index_u32()))
             .collect();
         let mut occupants = HashMap::new();
         if let Some(mut query) =
@@ -159,9 +160,9 @@ pub fn validate_assignment(
     agent: u32,
     place: Option<(u32, u8)>,
 ) -> Result<(SimId, Option<BedPlace>), AssignmentRefusal> {
-    let person = crate::family::sim_id_at(world, agent)
-        .map(SimId)
-        .ok_or(AssignmentRefusal::UnknownSim)?;
+    let raw_id = crate::family::sim_id_at(world, agent).ok_or(AssignmentRefusal::UnknownSim)?;
+    crate::edit::living_resident(world, raw_id).ok_or(AssignmentRefusal::UnknownSim)?;
+    let person = SimId(raw_id);
     let Some((bed, ordinal)) = place else {
         return Ok((person, None));
     };

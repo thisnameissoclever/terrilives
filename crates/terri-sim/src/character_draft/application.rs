@@ -52,17 +52,17 @@ pub(crate) fn ensure_appearance_components(world: &mut World) {
 pub(crate) fn hash_hobby_changes(world: &World, hash: &mut terri_core::FnvHasher) {
     let pack = world.resource::<Content>().0;
     let mut rows = world
-        .try_query::<(&terri_core::Agent, &SimId, &Hobbies)>()
+        .try_query_filtered::<(&SimId, &Hobbies), (With<terri_core::Agent>, Without<terri_core::Visitor>)>()
         .map_or_else(Vec::new, |mut query| {
             query
                 .iter(world)
-                .filter(|(_, id, hobbies)| {
+                .filter(|(id, hobbies)| {
                     pack.household
                         .get(id.0 as usize)
                         .map_or(&[][..], |member| member.hobbies.as_slice())
                         != hobbies.0
                 })
-                .map(|(_, id, hobbies)| (id.0, hobbies.0.clone()))
+                .map(|(id, hobbies)| (id.0, hobbies.0.clone()))
                 .collect()
         });
     rows.sort_by_key(|row| row.0);
@@ -82,7 +82,7 @@ pub(crate) fn hash_hobby_changes(world: &World, hash: &mut terri_core::FnvHasher
 }
 
 pub fn snapshot(world: &World, sim: u32) -> Result<CharacterDraftV1, CharacterRefusal> {
-    let entity = living_entity(world, sim).ok_or(CharacterRefusal::UnknownPerson)?;
+    let entity = crate::edit::living_resident(world, sim).ok_or(CharacterRefusal::UnknownPerson)?;
     let pack = world.resource::<Content>().0;
     let personality = world
         .get::<Personality>(entity)

@@ -23,6 +23,43 @@ import { decodeBookCatalogue, decodeBookCopies, decodeBookMemory, decodeBookResu
   decodeBookShelves, decodeModelFacts, shelfEntity, type ModelFacts, type BookTitle } from './books/codec.js';
 import { decodeWindowCatalogue, decodeWindowPreview, type WindowDefinition,
   type WindowEditPreview } from './architecture/windows.js';
+import {
+  decodeActiveCardGames,
+  decodeCardGameSession,
+  decodeCardGameSetup,
+  type CardGameSessionView,
+  type CardGameSetupView,
+} from './card-games/codec.js';
+import {
+  decodeActiveGathering,
+  decodeGatheringPlanner,
+  decodeNeighborhoodOverview,
+  type ActiveGatheringView,
+  type GatheringGuestView,
+  type GatheringNeighborOptionView,
+  type GatheringPlannerView,
+  type NeighborhoodNeighborView,
+  type NeighborhoodOverview,
+} from './gatherings/codec.js';
+import {
+  decodeActiveCareerOffer,
+  decodeCareerMinigameSummary,
+  type ActiveCareerOfferView,
+  type CareerMinigameSummaryView,
+  type CareerSettlementView,
+} from './career-minigames/codec.js';
+
+export type {
+  ActiveCareerOfferView,
+  ActiveGatheringView,
+  CareerMinigameSummaryView,
+  CareerSettlementView,
+  GatheringGuestView,
+  GatheringNeighborOptionView,
+  GatheringPlannerView,
+  NeighborhoodNeighborView,
+  NeighborhoodOverview,
+};
 
 /**
  * The simulation refused to save: a queue that holds an admin command cannot
@@ -2586,6 +2623,158 @@ export class SimBridge {
     if (!isU32(entityIndex)) return null;
     const value = this.handle.shyness_of(entityIndex);
     return value === 0 ? null : value;
+  }
+
+  honestyOf(entityIndex: number): number | null {
+    if (!isU32(entityIndex)) return null;
+    const value = this.handle.honesty_of(entityIndex);
+    return value === 0 ? null : value;
+  }
+
+  startCardGame(
+    hostEntity: number,
+    tableEntity: number,
+    guestEntities: readonly number[],
+    durationTicks: number,
+  ): boolean {
+    if (!isU32(hostEntity) || !isU32(tableEntity) || !isU32(durationTicks) || durationTicks > 0xffff) {
+      return false;
+    }
+    if (guestEntities.length < 1 || guestEntities.length > 3 || !guestEntities.every(isU32)) {
+      return false;
+    }
+    return this.handle.start_card_game(
+      hostEntity,
+      tableEntity,
+      new Uint32Array(guestEntities),
+      durationTicks,
+    );
+  }
+
+  endCardGame(sessionId: bigint): boolean {
+    if (sessionId < 0n || sessionId > 0xffff_ffff_ffff_ffffn) return false;
+    const lo = Number(sessionId & 0xffff_ffffn);
+    const hi = Number((sessionId >> 32n) & 0xffff_ffffn);
+    return this.handle.end_card_game(lo, hi);
+  }
+
+  cardGameSetup(hostEntity: number, tableEntity: number): CardGameSetupView | null {
+    if (!isU32(hostEntity) || !isU32(tableEntity)) return null;
+    return decodeCardGameSetup(this.handle.card_game_setup(hostEntity, tableEntity));
+  }
+
+  activeCardGames(): CardGameSessionView[] {
+    return decodeActiveCardGames(this.handle.active_card_games());
+  }
+
+  entityCardGame(entityIndex: number): CardGameSessionView | null {
+    if (!isU32(entityIndex)) return null;
+    return decodeCardGameSession(this.handle.entity_card_game(entityIndex));
+  }
+
+  takeCardGameFeedback(): string | null {
+    const message = this.handle.take_card_game_feedback();
+    return message === '' ? null : message;
+  }
+
+  isVisitor(entityIndex: number): boolean {
+    if (!isU32(entityIndex)) return false;
+    return this.handle.is_visitor(entityIndex);
+  }
+
+  scheduleGathering(
+    hostEntity: number,
+    startHour: number,
+    guestSimIds: readonly number[],
+    includePlusOnes: readonly number[] = [],
+  ): boolean {
+    if (!isU32(hostEntity) || !isU32(startHour) || startHour > 23) return false;
+    if (guestSimIds.length === 0 || !guestSimIds.every(isU32) || !includePlusOnes.every(isU32)) {
+      return false;
+    }
+    return this.handle.schedule_gathering(
+      hostEntity,
+      startHour,
+      new Uint32Array(guestSimIds),
+      new Uint32Array(includePlusOnes),
+    );
+  }
+
+  introduceGatheringGuest(actorEntity: number, guestSimId: number, targetSimId: number): boolean {
+    if (!isU32(actorEntity) || !isU32(guestSimId) || !isU32(targetSimId)) return false;
+    return this.handle.introduce_gathering_guest(actorEntity, guestSimId, targetSimId);
+  }
+
+  callGatheringDinner(actorEntity: number): boolean {
+    if (!isU32(actorEntity)) return false;
+    return this.handle.call_gathering_dinner(actorEntity);
+  }
+
+  endGathering(cancel = false): boolean {
+    return this.handle.end_gathering(cancel);
+  }
+
+  gatheringPlanner(hostEntity: number, startHour: number): GatheringPlannerView | null {
+    if (!isU32(hostEntity) || !isU32(startHour) || startHour > 23) return null;
+    return decodeGatheringPlanner(this.handle.gathering_planner(hostEntity, startHour));
+  }
+
+  activeGathering(): ActiveGatheringView | null {
+    return decodeActiveGathering(this.handle.active_gathering());
+  }
+
+  neighborhoodOverview(selectedSimId: number | null): NeighborhoodOverview | null {
+    const simId = selectedSimId !== null && isU32(selectedSimId) ? selectedSimId : undefined;
+    return decodeNeighborhoodOverview(this.handle.neighborhood_overview(simId));
+  }
+
+  takeGatheringFeedback(): string | null {
+    const message = this.handle.take_gathering_feedback();
+    return message === '' ? null : message;
+  }
+
+  careerMinigamesEnabled(): boolean {
+    return this.handle.career_minigames_enabled();
+  }
+
+  setCareerMinigamesEnabled(enabled: boolean): boolean {
+    return this.handle.set_career_minigames_enabled(enabled);
+  }
+
+  activeCareerMinigameOffer(): ActiveCareerOfferView | null {
+    return decodeActiveCareerOffer(this.handle.active_career_minigame_offer());
+  }
+
+  careerMinigameSummary(entityIndex: number): CareerMinigameSummaryView | null {
+    if (!isU32(entityIndex)) return null;
+    return decodeCareerMinigameSummary(this.handle.career_minigame_summary(entityIndex));
+  }
+
+  dismissCareerMinigame(offerId: bigint, expired = false): boolean {
+    if (offerId < 0n || offerId > 0xffff_ffff_ffff_ffffn) return false;
+    const lo = Number(offerId & 0xffff_ffffn);
+    const hi = Number((offerId >> 32n) & 0xffff_ffffn);
+    return this.handle.dismiss_career_minigame(lo, hi, expired);
+  }
+
+  settleCareerMinigame(
+    offerId: bigint,
+    bonusCents: number,
+    score: number,
+    maxScore: number,
+  ): boolean {
+    if (offerId < 0n || offerId > 0xffff_ffff_ffff_ffffn) return false;
+    if (!Number.isInteger(bonusCents) || bonusCents < 0 || bonusCents > 1_000_000) return false;
+    if (!Number.isInteger(score) || score < 0 || score > 0xffff) return false;
+    if (!Number.isInteger(maxScore) || maxScore < 0 || maxScore > 0xffff) return false;
+    const lo = Number(offerId & 0xffff_ffffn);
+    const hi = Number((offerId >> 32n) & 0xffff_ffffn);
+    return this.handle.settle_career_minigame(lo, hi, bonusCents, score, maxScore);
+  }
+
+  takeCareerMinigameFeedback(): string | null {
+    const message = this.handle.take_career_minigame_feedback();
+    return message === '' ? null : message;
   }
 
   /**

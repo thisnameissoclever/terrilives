@@ -121,6 +121,14 @@ export class ActivityLogNames {
     this.learn();
   }
 
+  /** Copies external (non-household) names without replacing the live roster snapshot. */
+  rememberExtra(members: readonly Member[]): void {
+    for (let index = 0; index < members.length; index++) {
+      const member = members[index];
+      if (this.names.get(member.simId) !== member.name) this.names.set(member.simId, member.name);
+    }
+  }
+
   name(simId: number): string | null { return this.names.get(simId) ?? null; }
 
   /**

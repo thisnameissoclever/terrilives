@@ -1045,6 +1045,59 @@
       "review": {
         "basis": "Eater appreciates living actual cook once per completed portion/batch, including standing or counter use. No self, snack, preparation, interruption, missing-record or dead-cook reward; no reciprocal reward."
       }
+    },
+    {
+      "id": "CardGame",
+      "article": "relationships",
+      "section": "card-games",
+      "sources": [
+        "content/tuning.toml",
+        "crates/terri-core/src/honesty.rs",
+        "crates/terri-sim/src/card_games.rs",
+        "crates/terri-sim/src/relationship_effects.rs"
+      ],
+      "review": {
+        "basis": "Each completed hand warms mutual feelings across seated players (0.025 baseline scaled by compatibility and family), excluding any witness toward a caught cheater in the same session."
+      }
+    },
+    {
+      "id": "CardGameCheat",
+      "article": "relationships",
+      "section": "card-games",
+      "sources": [
+        "content/tuning.toml",
+        "crates/terri-core/src/honesty.rs",
+        "crates/terri-sim/src/card_games.rs",
+        "crates/terri-sim/src/relationship_effects.rs"
+      ],
+      "review": {
+        "basis": "Each other seated player independently checks whether they spot a cheat attempt (0.28 probability); only witnesses lose opinion (-0.55 to -0.85 before family scaling) and refuse another game with the cheater until feeling reaches TRUST_RECOVERY_FEELING (0.10), while players who missed it keep their current feeling."
+      }
+    },
+    {
+      "id": "GatheringIntroduction",
+      "article": "relationships",
+      "section": "gatherings",
+      "sources": [
+        "crates/terri-sim/src/gatherings.rs",
+        "crates/terri-sim/src/neighborhood.rs",
+        "crates/terri-sim/src/relationship_effects.rs"
+      ],
+      "review": {
+        "basis": "Introducing an on-lot visiting guest and an on-lot resident marks both as met across MetRegistry and SavedNeighborhood and records INTRO_OPINION_LIFT (0.12, family-scaled) symmetrically between guest and resident."
+      }
+    },
+    {
+      "id": "GatheringDinner",
+      "article": "relationships",
+      "section": "gatherings",
+      "sources": [
+        "crates/terri-sim/src/gatherings.rs",
+        "crates/terri-sim/src/relationship_effects.rs"
+      ],
+      "review": {
+        "basis": "Calling everyone to dinner restores 42 Hunger for on-lot guests and at-home residents regardless of chair slots, recording DINNER_OPINION_LIFT (0.10, family-scaled) from each other diner toward the host and half (0.05) from the host back toward each other diner."
+      }
     }
   ],
   "systems": [
@@ -1256,6 +1309,23 @@
       ],
       "review": {
         "basis": "When a shift starts, a worker at home who is not at work or walking to work stays home if the illness severity is at least the kind's stay-home level: a cold at its worst, the flu from half its peak. The decision is made once, in the start minute, and holds if the illness ends. A sick day pays nothing, adds no trip fare and counts half the score of the same shift fully worked, where a missed shift counts zero. Go to work still sends the worker, and a worker sent and turned back before working any minute is still on a sick day. Orders for a worker home sick raise no work-conflict confirmation and the worker is not late. Sick days have no limit."
+      }
+    },
+    {
+      "id": "gatherings",
+      "article": "relationships",
+      "section": "gatherings",
+      "sources": [
+        "crates/terri-core/src/neighborhood.rs",
+        "crates/terri-sim/src/neighborhood.rs",
+        "crates/terri-sim/src/neighborhood/generator.rs",
+        "crates/terri-sim/src/gatherings.rs",
+        "web/src/ui/gathering-panel.ts",
+        "web/src/ui/people-panel.ts",
+        "web/src/render/character/contact-admission.ts"
+      ],
+      "review": {
+        "basis": "A deterministic seed builds six persistent neighbors across four nearby residences with individual careers, shifts, traits, relationships, and recurring habits updated hourly without perturbing lot simulation randomness. Scheduling a four-hour dinner charges $9 per planned diner upfront (residents plus non-declining guests) and refunds 100% when a scheduled future-hour get-together is canceled before its start time. Neighbors decline if shift-conflicted in the first three hours starting at the chosen start time, Energy is below 18, or unrecovered card-game cheat distrust targets the host. Planner and People neighbor rows check whether the chosen host or selected housemate has met each neighbor. Promoted on-lot visitors stay isolated from household funds, chores, beds, careers, and active selection, walk toward relevant household objects or hosts/unmet residents for personal habits and guest goals without modifying furniture layout, accept Greet/Introduce and Call everyone to dinner, and demote cleanly back to persistent story state when leaving."
       }
     }
   ],

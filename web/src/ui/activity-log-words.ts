@@ -86,6 +86,9 @@ export function likeEachOtherLess(name: string, other: string): string { return 
 export function appreciatedMeal(other: string): string { return `Appreciated ${other}'s meal`; }
 export function appreciatedChore(other: string): string { return `Appreciated ${other}'s chore`; }
 export function resentedNeglectedChore(other: string): string { return `Resented ${other}'s neglected chore`; }
+export function enjoyedCardGame(other: string): string { return `Enjoyed playing cards with ${other}`; }
+export function metDuringGathering(other: string): string { return `Met ${other} at a get-together`; }
+export function sharedGatheringDinner(other: string): string { return `Shared dinner with ${other}`; }
 
 /**
  * An object's type label, such as Bathroom sink, as it reads after "the" in
@@ -117,6 +120,7 @@ export function annoyance(cause: string, other: string, object: string | null): 
     case 'cause:critical-need-interruption': return `Annoyed that ${other} interrupted`;
     // Reused from the mood panel's moodlet.
     case 'cause:nuisance': return `Bothered by ${other} using the ${object === null ? SOMETHING : objectInSentence(object)}`;
+    case 'cause:card-game-cheat': return `Caught ${other} cheating at cards`;
     default: return `Annoyed by ${other}`;
   }
 }
@@ -152,6 +156,12 @@ export function hiredAs(title: string): string { return `Hired as ${title}`; }
 export function careerAssigned(title: string): string { return `Career assigned: ${title}`; }
 /** The title of the job the housemate left. */
 export function quitAs(title: string): string { return `Quit as ${title}`; }
+export function careerBonus(bonusCents: number, title: string | null): string {
+  const safe = Math.max(0, bonusCents);
+  const amount = safe % 100 === 0 ? `$${safe / 100}` : `$${(safe / 100).toFixed(2)}`;
+  return title === null ? `Earned ${amount} shift bonus` : `Earned ${amount} shift bonus (${title})`;
+}
+export function scoreOutOf(score: number, maxScore: number): string { return `${score} of ${maxScore}`; }
 
 /** Household. */
 export const DIED = 'Died';

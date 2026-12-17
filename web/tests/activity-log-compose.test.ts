@@ -23,6 +23,7 @@ const LABELS = [
   'fight-dishes', 'Clean floor', 'radio', 'Join meal', 'cause:meal-shared', 'cause:chore-neglected', 'smalltalk',
   'Watch TV', 'cause:privacy-start', 'Shower', 'Toilet', 'Bathroom sink', 'TV stand', 'Bathtub',
   'fight', 'lounging', 'bathroom_privacy', 'socialising', 'fight-random-4', 'Cold', 'Flu',
+  'cause:card-game', 'cause:card-game-cheat', 'cause:gathering-introduction', 'cause:gathering-dinner',
 ] as const;
 const L = Object.fromEntries(LABELS.map((label, index) => [label, index])) as Record<(typeof LABELS)[number], number>;
 
@@ -485,5 +486,94 @@ describe('illness lines', () => {
     expect(text(mood(23))).toEqual(['Casey: Mood fell 4.6 points to 9.2 (Okay)\nIllness: decreased over 700 game minutes.']);
     expect(text(mood(24, BILL))).toEqual(["Casey: Mood fell 4.6 points to 9.2 (Okay)\nWorried about Bill: decreased over 700 game minutes."]);
     expect(text(mood(24))).toEqual(['Casey: Mood fell 4.6 points to 9.2 (Okay)\nWorried about an ill housemate: decreased over 700 game minutes.']);
+  });
+});
+
+describe('card game log lines', () => {
+  it('formats card game warmth and cheat catch lines under Social', () => {
+    const warm = record({
+      seq: 1,
+      tick: 700,
+      kind: KIND.feeling,
+      triggers: S,
+      actor: BILL,
+      other: CASEY,
+      label: L['cause:card-game'],
+    });
+    const cheat = record({
+      seq: 2,
+      tick: 710,
+      kind: KIND.annoyed,
+      triggers: S,
+      actor: BILL,
+      other: TIM,
+      label: L['cause:card-game-cheat'],
+    });
+    const store = storeOf(warm, cheat);
+    expect(lines(store, S)).toEqual([
+      'Bill: Enjoyed playing cards with Casey',
+      'Bill: Caught Tim cheating at cards',
+    ]);
+  });
+
+  it('keeps gathering introductions and dinner warmth as Social entries', () => {
+    const intro = record({
+      seq: 1,
+      tick: 720,
+      kind: KIND.feeling,
+      triggers: S,
+      actor: BILL,
+      other: CASEY,
+      label: L['cause:gathering-introduction'],
+    });
+    const dinner = record({
+      seq: 2,
+      tick: 730,
+      kind: KIND.feeling,
+      triggers: S,
+      actor: CASEY,
+      other: TIM,
+      label: L['cause:gathering-dinner'],
+    });
+    const store = storeOf(intro, dinner);
+    expect(lines(store, S)).toEqual([
+      'Bill: Met Casey at a get-together',
+      'Casey: Shared dinner with Tim',
+    ]);
+  });
+});
+
+describe('career bonus log lines', () => {
+  const bonus = (seq: number, actor: number, label: number, cents: number, score: number, maxScore: number) =>
+    record({ seq, tick: 100 + seq, kind: KIND.careerBonus, triggers: R, actor, label, values: [cents, score, maxScore] });
+
+  it('formats whole-dollar and fractional-cent bonuses with the job title and optional Details score', () => {
+    const store = storeOf(
+      bonus(1, BILL, L['Office clerk'], 1000, 2, 3),
+      bonus(2, TIM, L['Senior clerk'], 1050, 3, 3),
+    );
+    expect(lines(store, R)).toEqual([
+      'Bill: Earned $10 shift bonus (Office clerk)',
+      'Tim: Earned $10.50 shift bonus (Senior clerk)',
+    ]);
+    expect(lines(store, R | D)).toEqual([
+      'Bill: Earned $10 shift bonus (Office clerk) (2 of 3)',
+      'Tim: Earned $10.50 shift bonus (Senior clerk) (3 of 3)',
+    ]);
+  });
+
+  it('drops the job clause when label is NONE or missing, shows only under Career, and supports filtering and timestamps', () => {
+    const none = record({
+      seq: 1, tick: 101, kind: KIND.careerBonus, triggers: R, actor: TIM, label: 0xffff_ffff, values: [1500, 0, 0],
+    });
+    const missing = bonus(2, BILL, 999, 500, 1, 2);
+    const store = storeOf(none, missing);
+    expect(lines(store, R | D)).toEqual([
+      'Tim: Earned $15 shift bonus',
+      'Bill: Earned $5 shift bonus (1 of 2)',
+    ]);
+    expect(lines(store, A | C | S | K)).toEqual([]);
+    expect(lines(store, DEFAULT_FILTERS, BILL)).toEqual(['Bill: Earned $5 shift bonus']);
+    expect(lines(store, R | T, TIM)).toEqual(['D1, T01:41 Tim: Earned $15 shift bonus']);
   });
 });

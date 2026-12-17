@@ -70,7 +70,16 @@ pub(crate) fn record_annoyance_in(
     key: ChoreKey,
     loss: f32,
 ) {
-    if affected == responsible || loss <= 0. || !loss.is_finite() {
+    if affected == responsible
+        || loss <= 0.
+        || !loss.is_finite()
+        || crate::neighborhood::is_neighbor(world, affected)
+        || crate::neighborhood::is_neighbor(world, responsible)
+        || crate::neighborhood::present_sim_entity(world, affected)
+            .is_some_and(|e| world.get::<terri_core::Visitor>(e).is_some())
+        || crate::neighborhood::present_sim_entity(world, responsible)
+            .is_some_and(|e| world.get::<terri_core::Visitor>(e).is_some())
+    {
         return;
     }
     let subject = state
@@ -107,14 +116,21 @@ pub(crate) fn appreciate(world: &mut World, person: u32, units: u32) {
     if units == 0 {
         return;
     }
-    let Some(actor) = crate::dining::entity(world, person)
-        .and_then(|e| world.get::<SimId>(e))
-        .copied()
-    else {
+    let Some(actor_entity) = crate::dining::entity(world, person) else {
+        return;
+    };
+    if world.get::<terri_core::Visitor>(actor_entity).is_some() {
+        return;
+    }
+    let Some(actor) = world.get::<SimId>(actor_entity).copied() else {
         return;
     };
     let mut observers: Vec<_> = world
-        .query_filtered::<(Entity, &SimId), (With<terri_core::Agent>, With<terri_core::Needs>)>()
+        .query_filtered::<(Entity, &SimId), (
+            With<terri_core::Agent>,
+            With<terri_core::Needs>,
+            Without<terri_core::Visitor>,
+        )>()
         .iter(world)
         .filter(|(_, id)| **id != actor)
         .map(|(e, id)| (*id, e))
@@ -407,7 +423,11 @@ pub(crate) fn tick_in(world: &mut World, chores: &mut SavedChores) {
     }
     let now = world.resource::<SimClock>().tick;
     let people: BTreeMap<_, _> = world
-        .query_filtered::<(Entity, &SimId), (With<terri_core::Agent>, With<terri_core::Needs>)>()
+        .query_filtered::<(Entity, &SimId), (
+            With<terri_core::Agent>,
+            With<terri_core::Needs>,
+            Without<terri_core::Visitor>,
+        )>()
         .iter(world)
         .map(|(e, id)| (id.0, e))
         .collect();
@@ -521,7 +541,11 @@ fn completed_verified_in(
     }
     world.insert_resource(conflicts);
     let people: BTreeMap<_, _> = world
-        .query_filtered::<(Entity, &SimId), (With<terri_core::Agent>, With<terri_core::Needs>)>()
+        .query_filtered::<(Entity, &SimId), (
+            With<terri_core::Agent>,
+            With<terri_core::Needs>,
+            Without<terri_core::Visitor>,
+        )>()
         .iter(world)
         .map(|(e, id)| (id.0, e))
         .collect();
@@ -617,7 +641,10 @@ pub(crate) fn before_dishes_washed(
     person: Entity,
     units: u32,
 ) -> Vec<ChoreObligation> {
-    if units == 0 || crate::fights::published_rules(world) {
+    if units == 0
+        || world.get::<terri_core::Visitor>(person).is_some()
+        || crate::fights::published_rules(world)
+    {
         return vec![];
     }
     let Some(actor) = world.get::<SimId>(person).copied() else {
@@ -713,7 +740,11 @@ pub(crate) fn dishes_finished(world: &mut World, units: u32, scopes: &[ChoreObli
         })
         .collect();
     let people: BTreeMap<_, _> = world
-        .query_filtered::<(Entity, &SimId), (With<terri_core::Agent>, With<terri_core::Needs>)>()
+        .query_filtered::<(Entity, &SimId), (
+            With<terri_core::Agent>,
+            With<terri_core::Needs>,
+            Without<terri_core::Visitor>,
+        )>()
         .iter(world)
         .map(|(e, id)| (id.0, e))
         .collect();
@@ -745,10 +776,11 @@ pub(crate) fn reconcile(world: &mut World) {
     let Some(chores) = world.get_resource::<SavedChores>() else {
         return;
     };
-    let Some(mut people_query) = world
-        .try_query_filtered::<(Entity, &SimId), (With<terri_core::Agent>, With<terri_core::Needs>)>(
-        )
-    else {
+    let Some(mut people_query) = world.try_query_filtered::<(Entity, &SimId), (
+        With<terri_core::Agent>,
+        With<terri_core::Needs>,
+        Without<terri_core::Visitor>,
+    )>() else {
         return;
     };
     let people: BTreeMap<_, _> = people_query.iter(world).map(|(e, id)| (id.0, e)).collect();

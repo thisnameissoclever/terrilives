@@ -27,7 +27,7 @@ pub const BILL_ROW_LEN: usize = 7;
 pub const LIMITS_LEN: usize = 8;
 
 fn living(world: &World, sim: u32) -> Option<Entity> {
-    edit::living_entity(world, sim)
+    edit::living_resident(world, sim)
 }
 
 /// `[needs x7 in NeedId order, satisfaction, career row or -1, shift, pay,

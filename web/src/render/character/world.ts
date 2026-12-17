@@ -28,7 +28,7 @@ import {poolContactFixture,poolContactTakeoffPhase,poolWaterCutout} from './pool
 import {poolWaterBounds} from './pool-water-retarget.js';
 import {IN_GROUND_POOL_MODEL,LODGE_POOL_MODEL,RECTANGULAR_POOL_MODEL,inGroundPoolWater} from './pool-world-layout.js';
 
-type WorldContacts=Pick<CharacterContactRoster,'require'> & Partial<Pick<CharacterContactRoster,'mode'>>;
+type WorldContacts=Pick<CharacterContactRoster,'require'> & Partial<Pick<CharacterContactRoster,'mode'|'hasReady'>>;
 interface ActorResources {geometry:Geometry;renderer:PreparedCharacter;resourceId:number;appearance?:CharacterAppearanceV1;contactMode?:CharacterPreparationMode}
 let nextResourceId=1;
 export interface CharacterSceneView {originX:number;originY:number;scale:number;width:number;height:number;gridSize:number;ambient:Ambient;skyShade:number;lighting:TileLighting|null;sky:SkyExposure;fixtureDepthBase:number}
@@ -85,7 +85,13 @@ export class CharacterWorld {
   prepare(source:SimBridge,view:CharacterSceneView):void {
     if(this.closed)throw new Error('Character world renderer is closed.');
     const contactMode=this.contacts?.mode;
-    for(const actor of this.plan.actors){
+    const visibleActors=this.plan.actors.filter(actor=>{
+      if(!source.isVisitor?.(actor.entity)||!this.contacts?.hasReady)return true;
+      const ready=this.contacts.hasReady(actor.entity,actor.appearance);
+      if(!ready)this.plan.replacedRows[actor.row]=0;
+      return ready;
+    });
+    for(const actor of visibleActors){
       const clip=creatorClips.clips[actor.action.clip],sample=clip?clip.samples[clipSample(clip.samples.length,actor.action.sample,clip.playback).index]:undefined;
       const wearsSwimwear=actor.action.clip.startsWith('pool_')||actor.action.clip==='lounger_recline';
       const context={wear:wearsSwimwear||['bath','shower'].includes(actor.action.clip)?'bare' as const:'clothed' as const,prop:sample?.bookVisible||hasBook(actor.action.clip)?'book':'none',
@@ -103,15 +109,15 @@ export class CharacterWorld {
       }
       resources.geometry=resources.renderer.geometry;
     }
-    for(const actor of this.plan.actors)if(actor.includeFixture&&['bed_sleep','bunk_sleep'].includes(actor.action.clip)){
+    for(const actor of visibleActors)if(actor.includeFixture&&['bed_sleep','bunk_sleep'].includes(actor.action.clip)){
       const cover=this.covers.get(actor.fixtureEntity!);if(!cover)throw new Error('Sleeping fixture cover was not prepared.');
       const action=actor.action.clip as 'bed_sleep'|'bunk_sleep';
-      const contributions=this.plan.actors.filter(other=>other.fixtureEntity===actor.fixtureEntity).map(other=>
+      const contributions=visibleActors.filter(other=>other.fixtureEntity===actor.fixtureEntity).map(other=>
         requireSleepingCoverContribution(this.actors.get(other.entity)!.renderer.renderer.resources.sleepContact,action,other.offset[0]));
       cover.update(contributions);
     }
     const active=new Set<number>();this.displayed.length=0;this.steam.begin();
-    const poolActive=this.plan.actors.some(actor=>actor.action.clip.startsWith('pool_'));
+    const poolActive=visibleActors.some(actor=>actor.action.clip.startsWith('pool_'));
     if(poolActive){
       this.poolRipples??=new PoolRipples(this.device);
       if(!this.poolFootprint){
@@ -124,7 +130,7 @@ export class CharacterWorld {
     this.poolRipples?.begin();
     this.poolLanding.begin(poolActive?source.clockTick():0);
     const colourways=source.colourways(),shifts=source.colourwayShifts();
-    for(const actor of this.plan.actors){
+    for(const actor of visibleActors){
       active.add(actor.entity);const resources=this.actors.get(actor.entity)!,{renderer}=resources;
       const cover=actor.includeFixture&&['bed_sleep','bunk_sleep'].includes(actor.action.clip)?this.covers.get(actor.fixtureEntity!)??null:null;
       renderer.setCoverResource(cover);
@@ -191,7 +197,7 @@ export class CharacterWorld {
     if(stale())return undefined;
     return owners.get(id)??null;
   }
-  replacesEntity(entity:number):boolean{return this.plan.actors.some(actor=>actor.entity===entity);}
+  replacesEntity(entity:number):boolean{return this.displayed.some(entry=>entry.actor.entity===entity);}
   probeFrame(target:CharacterFrameProbe):void {
     if(target.actors.length<this.displayed.length)throw new Error('Character frame probe has insufficient actor slots.');
     target.count=this.displayed.length;const view=this.currentView;target.hasView=view!==null;

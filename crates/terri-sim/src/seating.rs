@@ -222,6 +222,7 @@ pub(crate) fn endpoint_available(world: &World, candidate: EndpointUse) -> bool 
             .all(|known| !endpoints_conflict(candidate, known, historical))
     });
     dining
+        && crate::card_games::endpoint_available(world, candidate, historical)
         && world
             .try_query::<(Entity, &crate::reading::ReadingJourney)>()
             .is_none_or(|mut q| {
@@ -368,7 +369,7 @@ pub(crate) fn object_in_use(world: &World, object: u32) -> bool {
         s.diners
             .iter()
             .any(|d| d.station == object || d.chair == Some(object))
-    })
+    }) || crate::card_games::uses_object(world, object)
 }
 
 pub(crate) fn release(world: &mut World, person: u32) -> Option<SavedDiner> {
@@ -490,6 +491,21 @@ pub(crate) fn occupancy(world: &mut World) -> crate::beds::Occupancy {
                         kind: media_endpoint_kind(&place),
                     });
                 }
+            }
+        }
+    }
+    if let Some(cg) = world.get_resource::<crate::card_games::CardGames>() {
+        for (sim, chair_id, endpoint) in cg.active_claims() {
+            if let (Some(owner), Some(chair)) = (
+                crate::edit::living_entity(world, sim.0),
+                crate::dining::entity(world, chair_id),
+            ) {
+                result.physical_seat_claim(owner, chair, 0, true);
+                result.claim_endpoint(EndpointUse {
+                    owner,
+                    endpoint,
+                    kind: UseKind::TableSeat,
+                });
             }
         }
     }

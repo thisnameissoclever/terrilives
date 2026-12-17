@@ -84,6 +84,21 @@ describe('personal details values and refresh', () => {
     expect(source.shynessAsked).toEqual([7, 7, 7]);
   });
 
+  it('shows honesty alongside shyness when supplied and hides it when absent', () => {
+    const withHonesty: PersonalDetailsSource = {
+      selectedIndex: () => 7,
+      simDetailsOf: () => details(),
+      shynessOf: () => 40,
+      honestyOf: () => 85,
+      dayTicks: () => 6000,
+    };
+    const { content, view } = surface();
+    view.render(personalDetailsState(withHonesty, names));
+    expect(content.all('span').find(n => n.id === 'honesty-value')?.textContent).toBe('85');
+    view.render({ kind: 'unselected' });
+    expect(content.all('span').find(n => n.id === 'honesty-value')?.textContent).toBe('');
+  });
+
   it.each([0, -1, NaN, Infinity])('rejects invalid refresh interval %s', interval => {
     expect(() => new PersonalDetailsPanel(new Source(), names, { render() {} }, interval, () => true)).toThrow();
   });
@@ -91,6 +106,7 @@ describe('personal details values and refresh', () => {
 
 /** DOM ownership matters here: removed rows must not remain readable after Load. */
 class Node {
+  id = '';
   hidden = false;
   className = '';
   scope = '';

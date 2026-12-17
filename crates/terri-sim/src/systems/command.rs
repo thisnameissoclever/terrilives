@@ -134,6 +134,15 @@ impl Placement {
             | SimCommand::GoToWork { .. }
             | SimCommand::Admin(_)
             | SimCommand::SetCommonIllness { .. }
+            | SimCommand::StartCardGame { .. }
+            | SimCommand::EndCardGame { .. }
+            | SimCommand::ScheduleGathering { .. }
+            | SimCommand::IntroduceGatheringGuest { .. }
+            | SimCommand::CallGatheringDinner { .. }
+            | SimCommand::EndGathering { .. }
+            | SimCommand::SetCareerMinigamesEnabled { .. }
+            | SimCommand::DismissCareerMinigame { .. }
+            | SimCommand::SettleCareerMinigame { .. }
             | SimCommand::SetCareerAutonomy { .. }
             | SimCommand::SetJobSearch { .. }
             | SimCommand::SetCareerChange { .. }
@@ -197,7 +206,10 @@ pub(crate) fn back_order_refused(world: &World, agent: Entity) -> bool {
 
 #[allow(clippy::type_complexity)]
 fn pending_placement_refusal(
-    agents: &Query<(Entity, Option<&mut IntentQueue>, Option<&Target>), With<Agent>>,
+    agents: &Query<
+        (Entity, Option<&mut IntentQueue>, Option<&Target>),
+        (With<Agent>, Without<terri_core::Visitor>),
+    >,
     fresh: &[(Entity, IntentQueue)],
     agent: Entity,
     placement: Placement,
@@ -225,7 +237,10 @@ fn reject_order(commands: &mut Commands, actor: u32, reason: &'static str) {
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn fail_intent(
     commands: &mut Commands,
-    agents: &mut Query<(Entity, Option<&mut IntentQueue>, Option<&Target>), With<Agent>>,
+    agents: &mut Query<
+        (Entity, Option<&mut IntentQueue>, Option<&Target>),
+        (With<Agent>, Without<terri_core::Visitor>),
+    >,
     fresh: &mut Vec<(Entity, IntentQueue)>,
     feedback: &mut CommandFeedback,
     cap: usize,
@@ -403,7 +418,10 @@ fn release_commitment_now(world: &mut World, agent: Entity, target: Target) {
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn place_intent(
     commands: &mut Commands,
-    agents: &mut Query<(Entity, Option<&mut IntentQueue>, Option<&Target>), With<Agent>>,
+    agents: &mut Query<
+        (Entity, Option<&mut IntentQueue>, Option<&Target>),
+        (With<Agent>, Without<terri_core::Visitor>),
+    >,
     fresh: &mut Vec<(Entity, IntentQueue)>,
     feedback: &mut CommandFeedback,
     cap: usize,
@@ -516,7 +534,11 @@ pub(crate) fn drain_ordinary_commands(
     mut feedback: ResMut<CommandFeedback>,
     content: Res<Content>,
     selected: Query<Entity, With<Selected>>,
-    mut agents: Query<(Entity, Option<&mut IntentQueue>, Option<&Target>), With<Agent>>,
+    selectable: Query<Entity, (With<Agent>, Without<terri_core::Visitor>)>,
+    mut agents: Query<
+        (Entity, Option<&mut IntentQueue>, Option<&Target>),
+        (With<Agent>, Without<terri_core::Visitor>),
+    >,
     objects: Query<Entity, With<SmartObject>>,
     chains: Query<(), With<terri_core::ChainState>>,
     mut scoped: ResMut<terri_core::save::SavedTargetedCleanup>,
@@ -629,6 +651,20 @@ pub(crate) fn drain_ordinary_commands(
             }
             SimCommand::SetCommonIllness { .. } => {
                 unreachable!("a household setting is applied by the drain itself")
+            }
+            SimCommand::StartCardGame { .. } | SimCommand::EndCardGame { .. } => {
+                unreachable!("a card-game command is applied by the drain itself")
+            }
+            SimCommand::ScheduleGathering { .. }
+            | SimCommand::IntroduceGatheringGuest { .. }
+            | SimCommand::CallGatheringDinner { .. }
+            | SimCommand::EndGathering { .. } => {
+                unreachable!("a gathering command is applied by the drain itself")
+            }
+            SimCommand::SetCareerMinigamesEnabled { .. }
+            | SimCommand::DismissCareerMinigame { .. }
+            | SimCommand::SettleCareerMinigame { .. } => {
+                unreachable!("a career minigame command is applied by the drain itself")
             }
             SimCommand::CleanDishes {
                 agent,
@@ -748,7 +784,7 @@ pub(crate) fn drain_ordinary_commands(
             // is how the shell asks for a clear, and it is a different
             // command.
             SimCommand::Select(Some(index)) => {
-                if let Some(agent) = resolve(index, agents.iter().map(|(entity, _, _)| entity)) {
+                if let Some(agent) = resolve(index, selectable.iter()) {
                     selection = Some(agent);
                 }
             }

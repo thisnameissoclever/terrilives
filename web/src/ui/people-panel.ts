@@ -1,4 +1,4 @@
-import { relationWord } from '../bridge.js';
+import { relationWord, type NeighborhoodOverview } from '../bridge.js';
 import { setTextIfChanged } from './set-text-if-changed.js';
 import {
   householdMembers,
@@ -15,6 +15,8 @@ export interface PeoplePanelSource extends HouseholdRosterSource {
    * a source written before ties existed still satisfies this.
    */
   familyTies?(): Uint32Array;
+  neighborhoodOverview?(selectedSimId: number | null): NeighborhoodOverview | null;
+  activeGathering?(): { readonly id: bigint } | null;
 }
 
 export type RelationshipTone = 'negative' | 'neutral' | 'positive';
@@ -62,6 +64,15 @@ export interface PersonRelationship extends RelationshipDescription {
 export interface PeoplePanelView {
   readonly selectedName: string;
   readonly people: readonly PersonRelationship[];
+  readonly selectedSimId?: number | null;
+  readonly neighborhood?: NeighborhoodOverview | null;
+  readonly activeGathering?: boolean;
+}
+
+export interface PeoplePanelSurfaceOptions {
+  readonly neighbors?: HTMLElement | null;
+  readonly onPlanGathering?: () => void;
+  readonly onViewGathering?: () => void;
 }
 
 export interface PeoplePanelSurface {
@@ -139,6 +150,7 @@ export function peoplePanelView(source: PeoplePanelSource): PeoplePanelView | nu
     feelings.set(simId, pairs[index + 1]);
   }
 
+  const neighborhood = source.neighborhoodOverview?.(selected.simId) ?? undefined;
   return {
     selectedName: selected.name,
     people: members
@@ -152,6 +164,13 @@ export function peoplePanelView(source: PeoplePanelSource): PeoplePanelView | nu
         // and sibling being their own mirror hid it.
         tieBetween(ties, member.simId, selected.simId),
       )),
+    ...(neighborhood !== undefined
+      ? {
+          selectedSimId: selected.simId,
+          neighborhood,
+          activeGathering: source.activeGathering?.() != null,
+        }
+      : {}),
   };
 }
 
@@ -199,14 +218,55 @@ interface RelationshipRow {
   readonly marker: HTMLSpanElement;
 }
 
+interface NeighborRow {
+  readonly root: HTMLDivElement;
+  readonly name: HTMLSpanElement;
+  readonly relationship: HTMLSpanElement;
+  readonly career: HTMLSpanElement;
+  readonly location: HTMLSpanElement;
+  readonly habit: HTMLSpanElement;
+  readonly visitButton: HTMLButtonElement;
+}
+
 /** DOM-only keyed renderer. Periodic updates reuse rows instead of churning. */
 export function createPeoplePanelSurface(
   doc: Document,
   caption: HTMLElement,
   empty: HTMLElement,
   list: HTMLElement,
+  options?: PeoplePanelSurfaceOptions,
 ): PeoplePanelSurface {
   const rows = new Map<number, RelationshipRow>();
+  const neighborRows = new Map<number, NeighborRow>();
+  let neighborsState: {
+    readonly head: HTMLDivElement;
+    readonly title: HTMLHeadingElement;
+    readonly planButton: HTMLButtonElement;
+    readonly list: HTMLDivElement;
+    active: boolean;
+  } | null = null;
+
+  const ensureNeighborsChrome = (container: HTMLElement) => {
+    if (neighborsState) return neighborsState;
+    const head = doc.createElement('div');
+    head.className = 'people-neighbors-head';
+    const title = doc.createElement('h3');
+    title.className = 'people-neighbors-title';
+    title.textContent = 'Neighbors';
+    const planButton = doc.createElement('button');
+    planButton.type = 'button';
+    planButton.className = 'hud-button people-neighbors-plan';
+    planButton.addEventListener('click', () => {
+      if (neighborsState?.active) options?.onViewGathering?.();
+      else options?.onPlanGathering?.();
+    });
+    head.append(title, planButton);
+    const neighborList = doc.createElement('div');
+    neighborList.className = 'people-neighbors-list';
+    container.replaceChildren(head, neighborList);
+    neighborsState = { head, title, planButton, list: neighborList, active: false };
+    return neighborsState;
+  };
 
   return {
     render(view) {
@@ -256,8 +316,88 @@ export function createPeoplePanelSurface(
         const current = list.children.item(index);
         if (current !== row.root) list.insertBefore(row.root, current);
       }
+
+      const neighborsContainer = options?.neighbors;
+      if (!neighborsContainer) return;
+      const hood = view?.neighborhood ?? null;
+      const showNeighbors = hood !== null && hood.neighbors.length > 0;
+      neighborsContainer.hidden = !showNeighbors;
+      if (!showNeighbors || !hood) return;
+
+      const chrome = ensureNeighborsChrome(neighborsContainer);
+      chrome.active = view?.activeGathering === true;
+      setTextIfChanged(chrome.title, 'Neighbors');
+      setTextIfChanged(
+        chrome.planButton,
+        chrome.active ? 'View get-together' : 'Plan get-together',
+      );
+      const presentNeighbors = new Set(hood.neighbors.map((n) => n.simId));
+      for (const [simId, nRow] of neighborRows) {
+        if (presentNeighbors.has(simId)) continue;
+        nRow.root.remove();
+        neighborRows.delete(simId);
+      }
+      for (const [index, neighbor] of hood.neighbors.entries()) {
+        let nRow = neighborRows.get(neighbor.simId);
+        if (nRow === undefined) {
+          nRow = buildNeighborRow(doc, () => options?.onViewGathering?.());
+          neighborRows.set(neighbor.simId, nRow);
+        }
+        setTextIfChanged(nRow.name, neighbor.name);
+        const relLabel = neighbor.metByHousehold
+          ? describeRelationship(neighbor.feelingWithSelected).label
+          : 'Not yet met';
+        setTextIfChanged(nRow.relationship, relLabel);
+        const shiftSuffix = neighbor.shiftSummary ? ` · ${neighbor.shiftSummary}` : '';
+        setTextIfChanged(
+          nRow.career,
+          `${neighbor.careerTitle || 'Unemployed'}${shiftSuffix}`,
+        );
+        setTextIfChanged(
+          nRow.location,
+          neighbor.locationKind === 'home'
+            ? `At home · ${neighbor.homeLotName}`
+            : `${neighbor.locationLabel} · ${neighbor.homeLotName}`,
+        );
+        nRow.habit.hidden = !neighbor.habitLabel;
+        setTextIfChanged(nRow.habit, neighbor.habitLabel ? `Habit: ${neighbor.habitLabel}` : '');
+        nRow.visitButton.hidden = neighbor.locationKind !== 'visiting';
+        const current = chrome.list.children.item(index);
+        if (current !== nRow.root) chrome.list.insertBefore(nRow.root, current);
+      }
     },
   };
+}
+
+function buildNeighborRow(doc: Document, onViewGathering: () => void): NeighborRow {
+  const root = doc.createElement('div');
+  root.className = 'neighbor-row';
+
+  const top = doc.createElement('div');
+  top.className = 'neighbor-row-top';
+  const name = doc.createElement('span');
+  name.className = 'neighbor-name';
+  const relationship = doc.createElement('span');
+  relationship.className = 'relationship-state';
+  top.append(name, relationship);
+
+  const career = doc.createElement('span');
+  career.className = 'neighbor-meta';
+  const location = doc.createElement('span');
+  location.className = 'neighbor-location';
+  const habit = doc.createElement('span');
+  habit.className = 'neighbor-meta';
+  habit.hidden = true;
+
+  const visitButton = doc.createElement('button');
+  visitButton.type = 'button';
+  visitButton.className = 'hud-button neighbor-visit-btn';
+  visitButton.textContent = 'View get-together';
+  visitButton.hidden = true;
+  visitButton.addEventListener('click', () => onViewGathering());
+
+  root.append(top, career, location, habit, visitButton);
+  return { root, name, relationship, career, location, habit, visitButton };
 }
 
 function buildRelationshipRow(doc: Document): RelationshipRow {

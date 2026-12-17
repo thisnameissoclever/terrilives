@@ -34,7 +34,8 @@ impl Sim {
         }
         let mut query = self
             .world
-            .try_query_filtered::<(Entity, &SimName, &Needs), With<Agent>>()?;
+            .try_query_filtered::<(Entity, &SimName, &Needs), (With<Agent>, Without<terri_core::Visitor>)>(
+            )?;
         let (_, name, needs) = query
             .iter(&self.world)
             .find(|(e, ..)| e.index_u32() == index)?;
@@ -54,7 +55,7 @@ impl Sim {
 /// Read final need levels after every source of recovery on this tick.
 pub(crate) fn tick(world: &mut World) {
     let mut people: Vec<_> = world
-        .query_filtered::<(Entity, &Needs, &SimId, &SimName), With<Agent>>()
+        .query_filtered::<(Entity, &Needs, &SimId, &SimName), (With<Agent>, Without<terri_core::Visitor>)>()
         .iter(world)
         .map(|(e, n, id, name)| {
             (
@@ -106,7 +107,7 @@ pub(crate) fn tick(world: &mut World) {
     }
 }
 
-fn clear_action(world: &mut World, entity: Entity) {
+pub(crate) fn clear_action(world: &mut World, entity: Entity) {
     world.entity_mut(entity).remove::<(
         Target,
         terri_core::SleepPlace,
@@ -156,6 +157,7 @@ pub(crate) fn remove_person(world: &mut World, dead: Entity) {
         }
     }
     crate::domestic::remove_person(world, dead);
+    crate::card_games::forget_person(world, dead);
     let own_target = world.get::<Target>(dead).copied();
     let partner = world.get::<Socialising>(dead).map(|talk| Target {
         object: talk.partner,

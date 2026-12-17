@@ -110,6 +110,7 @@ const ACTIVITY_NAMES = [
   'Wiping surface',
   'Emptying bin',
   'Using pool',
+  'Playing cards',
 ] as const;
 
 export function formatActivity(

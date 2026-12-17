@@ -12,7 +12,7 @@ The paths below use the actual button and panel names. Desktop uses clicks and r
 
 Desktop: choose a name under Household in the bottom dock. Phone: use the Household name buttons along the bottom; expand the dock with the up-chevron if needed. Selecting a person changes the name, current activity, mood, satisfaction and all Sim details to that person's information.
 
-Edit sits beside the selected name and opens that person's character draft. It is hidden without a selected person. Critical needs appear after the current activity and remain visible when the dock is collapsed. When the selected person is ill, Ill: cold or Ill: flu appears between the activity and the critical needs. While their open shift is a [sick day](the-world/#sick-days), Sick day appears after the Ill tag, or on its own once they have recovered, and it goes when the person works their first minute of the shift or when the shift ends, whichever comes first.
+Edit sits beside the selected name and opens that person's character draft. It is hidden without a selected person. Critical needs appear after the current activity and remain visible when the dock is collapsed. When the selected person is ill, Ill: cold or Ill: flu appears between the activity and the critical needs. While their open shift is a [sick day](the-world/#sick-days), Sick day appears after the Ill tag, or on its own once they have recovered, and it goes when the person works their first minute of the shift or when the shift ends, whichever comes first. While the selected person is in a [card game](activities/#card-games), View game appears at the end of the activity line to open the live card game panel. While a [get-together](activities/#gatherings) is scheduled or underway, View get-together appears on that line to open the live gathering card. When an active [shift minigame](the-world/#career-minigames) offer is hidden behind another panel on a phone while that worker is selected, that task's action button appears on that line to open it directly.
 
 Household buttons show only names, plus marks that help you spot someone who needs attention. A thermometer after a name means that person is ill. Hovering over the name reads, for example, Bill has a cold, and selecting the person adds Ill: cold to the status line under their name. A red outline and a warning triangle mean that person will die if a need stays empty. A person who is ill and in danger shows both marks, and hovering reads, for example, Bill is in danger and has a cold. The marks are not buttons of their own: choose the name to select the person.
 
@@ -82,7 +82,7 @@ Overview also shows mood reasons, Career, and Orders waiting. While the person i
 
 ## Mood, habits and bed {#schedule}
 
-Open Sim details, Overview, then Personality, habits, and bed. This disclosure gives personality and habit information, sleep timing and the assigned sleeping place. The mood reasons are higher in Overview.
+Open Sim details, Overview, then Personality, habits, and bed. This disclosure gives personality and habit information, honesty, sleep timing, and the assigned sleeping place. The mood reasons are higher in Overview.
 
 The dock's mood meter describes the present. Its Life satisfaction meter describes longer-term wellbeing; hover or keyboard-focus it for the exact score. A No assigned bed condition means missing permanent ownership rather than merely an occupied mattress. See [Energy](needs/#energy) and [mood](mood-and-personality/#mood).
 
@@ -104,7 +104,11 @@ Open Sim details, then People. Each row is the selected person's feeling toward 
 
 Warm does not prove both people like one another. Family is separate from the opinion. [Relationships](relationships/#directional-feelings) explains what changes each direction.
 
+Below household relationships, **Neighbors** lists persistent neighborhood residents along with their career and hours, current location and home street, recurring habit (when they have one), and either **Not yet met** or the selected housemate's current feeling label (**Warm**, **Friendly**, and so on) once they have met. Choose **Plan get-together** (or **View get-together** while a get-together is scheduled or live) from this header or from a visiting neighbor's card to open the gathering panel.
+
 :::illustration sim-people
+
+:::illustration people-neighbors
 
 ## Traits {#traits}
 
@@ -176,6 +180,16 @@ For a week spanning jobs or pay rates, the details list the jobs and the base-pa
 
 Fit, Trait fit, Social capacity, Skill mastery, Mood on shifts and the jobs' social demands are averaged across scored shifts. Missed work adds up the missed minutes.
 
+### Shift minigames {#career-minigame-ui}
+
+When a [shift minigame](the-world/#career-minigames) offer arrives during a shift, an offer card opens at the top right on desktop (or just above the bottom dock on a phone) with a 30-second real-world countdown, the job's action button, and **Dismiss**. Household time keeps running unless you open the shift minigame. You can also open an active offer from the prompt inside the worker's Career tab, or from the same task action button beside the selected worker's status in the bottom dock if another panel on a phone hides the offer card. Offers hide while Build mode is open.
+
+:::illustration career-minigame-offer
+
+Opening the shift minigame opens a dialog window showing **Game paused** (pausing household time), instructions, a countdown timer, **Leave shift minigame**, the **Kept if you leave** bonus footer, and **Skip step** (or a task-specific label such as **Skip camera**) when the active task offers skipping. Completing the shift minigame, leaving with **Leave shift minigame**, pressing Escape, or letting time expire closes the dialog, restores your previous game speed, keeps any bonus already earned, and shows a brief result card with a **Close** button. After a bonus is earned, the worker's Career tab displays **Shift minigame bonus (paid to Funds)** until a newer shift bonus replaces it or the worker changes jobs.
+
+:::illustration career-minigame-modal
+
 ## Chores {#chores}
 
 Choose Chores in the bottom dock. The dialog pauses game time. Automatic weekly assignments enables or disables the board's assignment system. The weekly board shows each duty, owner, outcome and actual dirt. Do now sends the selected person to available work; select someone before using it.
@@ -204,11 +218,27 @@ The object type appears above the model name. Click or tap the name, or focus it
 
 :::illustration object-description
 
-Enter build mode selects that exact object in Furniture, including objects without ordinary Sim actions. Bookcases offer automatic reading, buying and selling. Buy book and Sell book show the quoted title and price when a book is available. Clear orders appears when the selected person has a player-directed commitment or waiting orders to cancel. Autonomous activity can continue after cancellation.
+Enter build mode selects that exact object in Furniture, including objects without ordinary Sim actions. Bookcases offer automatic reading, buying, and selling. Buy book and Sell book show the quoted title and price when a book is available. Clean, idle dining tables offer Play cards and (when a living housemate is selected) Plan get-together, while dirty idle tables show Clean up until dishes are cleared; an active dining table or any participating person offers View card game, and any dining table (clean, dirty, or active) offers View get-together while a get-together is scheduled or live. Clear orders appears when the selected person has a player-directed commitment or waiting orders to cancel. Autonomous activity can continue after cancellation.
 
-Person menus offer Chat and Fight.
+Person menus offer Chat and Fight, plus View card game while that person is playing cards, or View get-together on a visiting neighbor. Clicking or tapping a visiting neighbor directly also opens the live **Dinner at ...** panel without switching your selected housemate.
 
 :::illustration person-menu
+
+### Card game panel {#card-game-panel}
+
+The floating card game panel opens from Play cards or View card game on a dining table, View card game on any participating housemate, or View game beside the active dock status. Opening or closing it does not pause household time. Choose Close or Escape to dismiss the panel while leaving an active game running, or choose End game to stop the session. During setup, choose a 1 to 3 game hour duration and companions whose schedules and chairs are free; during play, inspect hands won, friendship progress, or any witnesses and missed housemates after a cheat is caught. See [card games and cheating](relationships/#card-games).
+
+:::illustration card-game
+
+### Gatherings and Invite neighbors {#gathering-panel}
+
+Select a living housemate to host, then choose **Plan get-together** in [People](#people) or on a clean dining table's menu to open **Invite neighbors** without pausing household time. Select **Now** or an upcoming evening start hour (rolling over to the next weekday once an evening hour has passed), check any available neighbors (and any available sibling as an optional plus-one), verify the headcount breakdown and upfront $9-per-diner meal preparation bill, and choose **Pay and send invitations**. Neighbors with a shift conflict during the first three hours starting at the chosen start time or with unrecovered card-game cheat distrust toward the host show the reason in their row and stay disabled, while exhausted neighbors (Energy below 18) can be checked and decline after invitations are sent without adding to your bill.
+
+Once invitations are sent, **Dinner at ...** shows **On the way** while guests are traveling, each arrived guest's goal and acted habit once on the lot, and **Eating dinner together** after dinner is called. Reopen it anytime from **View get-together** beside the dock status line, on a visiting guest or dining table, or in People. Choose **Greet** or **Introduce** to introduce one arrived guest and one unmet on-lot housemate at a time, **Call everyone to dinner** once per get-together after a guest arrives, **Cancel get-together** on a scheduled future-hour get-together before its start time for a 100% meal prep refund, or **End get-together** to stop an active or **Now** get-together early with no refund (even while guests are still **On the way**). See [get-togethers and neighbors](relationships/#gatherings).
+
+:::illustration gathering-planner
+
+:::illustration gathering
 
 ## Build mode and Furniture {#build}
 
@@ -271,11 +301,11 @@ Choose Behind the house, Left side or Right side and inspect dimensions, price a
 
 ## Options {#options}
 
-Choose Options in the top world controls. The panel contains the game version, Close Options, Light, the death checkbox, the colds and flu checkbox, automatic career changes, sound controls, New housemate, Save, Load, Export save, Import save, New game, Report bug, Help, Player guide, and Changelog. Player guide opens these longer instructions in a new tab, or a new window in the installed game.
+Choose Options in the top world controls. The panel contains the game version, Close Options, Light, the death checkbox, the colds and flu checkbox, automatic career changes, the optional shift minigames checkbox, sound controls, New housemate, Save, Load, Export save, Import save, New game, Report bug, Help, Player guide, and Changelog. Player guide opens these longer instructions in a new tab, or a new window in the installed game.
 
 Report bug opens an email draft to Tim with the game version, recorded error and newest logs that fit. Review the draft and describe the problem before sending it. To copy or download the larger retained report, open [Startup report](https://natural-causes.life/startup-report.html) in the same browser. In the installed game, that link opens the website's report, which holds none of the installed game's details. See [loading failures](start-here/#loading-failure).
 
-The checkbox named Sims can catch colds and flu, below the death checkbox, lets housemates fall ill. Untick it to end every current illness and stop new ones. Like the death checkbox, it is disabled in Build mode. Light: auto follows the clock; Light: flat removes the changing light cycle. Sound mutes all sound. Effects changes the overall effects mix; Voices adjusts conversations within that mix. Opening Options does not pause the household. Escape, Close Options or a press outside closes it.
+The checkbox named Sims can catch colds and flu, below the death checkbox, lets housemates fall ill. Untick it to end every current illness and stop new ones. Like the death checkbox, it is disabled in Build mode. Offer Sims shift minigames (also disabled in Build mode) controls whether shift minigame offers appear during work shifts; untick it to stop future offers and close any pending offer without affecting pay, mood, or weekly reviews. Light: auto follows the clock; Light: flat removes the changing light cycle. Sound mutes all sound. Effects changes the overall effects mix; Voices adjusts conversations within that mix. Opening Options does not pause the household. Escape, Close Options, or a press outside closes it.
 
 Queue new orders and Clear orders are in the selected person's Queue panel, not in Options. Automatic job search belongs to each person's Career panel. See [Options and accessibility](home-and-controls/#options).
 

@@ -120,6 +120,7 @@ describe('game HUD formatting', () => {
     [15, 'Lying down'], [16, 'Washing hands'], [17, 'Washing dishes'],
     [18, 'Listening to the radio'], [19, 'Handling correspondence'],
     [20, 'Bathing'], [21, 'Getting ingredients'], [22, 'Preparing food'], [23, 'Cooking'],
+    [28, 'Playing cards'],
   ])('names exact authored activity %i as %s', (code, label) => {
     expect(formatActivity(code, null, null)).toBe(label);
   });

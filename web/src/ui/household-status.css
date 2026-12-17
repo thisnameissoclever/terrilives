@@ -147,11 +147,9 @@
   align-items: baseline;
 }
 #options-panel label > input[type='checkbox'] { margin: 0; align-self: start; margin-top: 2px; }
-/* Phone: the new illness checkbox made Options a few pixels taller than the
-   space above the dock, so the panel scrolled and its bottom padding hid
-   below the edge. One pixel less between rows lets the whole panel, padding
-   included, fit on a 390 by 844 phone. */
-@media (max-width: 600px), (max-height: 480px) { #options-panel { gap: 7px; } }
+/* Phone: tighten Options row gaps slightly so the fourth checkbox and
+   bottom action row fit above the dock on a 390 by 844 phone. */
+@media (max-width: 600px), (max-height: 480px) { #options-panel { gap: 6px; } }
 
 /* Sim details, Overview: the collapsed sections sit between rules with equal
    space above and below each heading. The rules carry no extra margin
@@ -187,32 +185,29 @@
 }
 
 /* Options: the panel stops 6 pixels above the household panel, as the Log
-   does, using the same measurement (--options-bottom). On a phone the panel
-   is taller than that space, so it scrolls, and while more lies below, its
-   last 36 pixels fade into the panel's background. The fade is drawn by a
-   sticky overlay so the panel's border and corners stay sharp. */
+   does, using the same measurement (--options-bottom). On short viewports
+   where it still needs to scroll, keep a visible thin scrollbar instead of
+   painting a dark fade over clickable buttons. */
 #options-panel {
   max-height: calc(100dvh - var(--options-bottom, 60px) - max(8px, env(safe-area-inset-top)));
+  scrollbar-width: thin;
+  scrollbar-color: rgba(154, 165, 184, 0.55) transparent;
 }
-#options-panel[data-more-below='true']::after {
-  content: '';
-  position: sticky;
-  bottom: -8px;
-  height: 36px;
-  margin: -44px -10px -8px;
-  background: linear-gradient(to bottom, transparent, var(--hud-bg));
-  pointer-events: none;
+#options-panel::-webkit-scrollbar { width: 6px; }
+#options-panel::-webkit-scrollbar-track { background: transparent; }
+#options-panel::-webkit-scrollbar-thumb {
+  background: rgba(154, 165, 184, 0.55);
+  border-radius: 3px;
 }
 
-/* Options, sound: the space above Effects, between the two sliders, and
-   below Voices is the same, measured to each slider's centre line. Each
-   slider row is --slider-row tall: 28 pixels with a mouse, and 44 with touch
-   so the target stays large enough. */
+/* Options, sound: keep a 28-pixel slider track with a mouse and a 44-pixel
+   touch target on coarse pointers, with compact vertical spacing so all
+   Options controls fit cleanly above the dock. */
 #options-panel #audio-controls { --slider-row: 28px; row-gap: 0; }
 @media (any-pointer: coarse) { #options-panel #audio-controls { --slider-row: 44px; } }
 #audio-controls #effects-volume, #audio-controls #voices-volume { min-height: var(--slider-row); margin-block: 0; }
-#audio-controls #audio-mute { margin-bottom: calc(var(--slider-row) / 2); }
-#audio-controls #voices-volume, #audio-controls label[for='voices-volume'] { margin-bottom: calc(var(--slider-row) / 2 - 8px); }
+#audio-controls #audio-mute { margin-bottom: 8px; }
+#audio-controls #voices-volume, #audio-controls label[for='voices-volume'] { margin-bottom: 2px; }
 
 /* Phone, Sim details: the five tabs and Close fit on one line at 390
    pixels wide with 6 pixels of side padding on each tab. Close sits apart
@@ -343,4 +338,42 @@
    the roster makes that gap 9 pixels, the same as the others. */
 @media (max-width: 600px), (max-height: 480px) {
   #sim-dock #household-roster { margin-top: 6px; }
+}
+
+/* Options action grid: keep New housemate full width, keep Save/Load,
+   Export/Import, and New game/Report bug in 2-up pairs, and group Help,
+   Player guide, and Changelog into one balanced 3-up bottom row so no half
+   row is stranded and all controls fit cleanly on 1280x720 and 390x844. */
+#options-panel #game-actions {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+#options-panel #game-actions > .hud-button {
+  grid-column: span 3;
+}
+#options-panel #game-actions > #new-housemate,
+#options-panel #game-actions > #save-status {
+  grid-column: 1 / -1;
+}
+#options-panel #game-actions > #show-help,
+#options-panel #game-actions > #show-player-guide,
+#options-panel #game-actions > #show-changelog {
+  grid-column: span 2;
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+@media (min-width: 601px) and (min-height: 481px) {
+  #options-panel {
+    width: min(324px, calc(100vw - 172px));
+    gap: 6px;
+  }
+}
+/* Phone: expand Options across the narrow viewport above the dock in normal
+   play so it covers the top-left HUD cleanly instead of slicing across HUD
+   labels, while leaving Build mode's right-anchored Options layout intact. */
+@media (max-width: 600px) {
+  body:not([data-building='true']) #options-panel {
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    width: auto;
+  }
 }

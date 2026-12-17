@@ -278,6 +278,7 @@ fn idle(world: &World, person: Entity) -> bool {
         && world
             .get::<crate::reading::ReadingJourney>(person)
             .is_none()
+        && !crate::card_games::is_participating(world, person)
         && world.get::<Reserved>(person).is_none()
         && world
             .get::<IntentQueue>(person)
@@ -293,6 +294,7 @@ fn approachable(
     world.get::<terri_core::AtWork>(person).is_none()
         && world.get::<terri_core::Commuting>(person).is_none()
         && world.get::<Socialising>(person).is_none()
+        && !crate::card_games::is_participating(world, person)
         && !listeners.contains(&person)
 }
 

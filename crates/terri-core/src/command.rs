@@ -381,6 +381,63 @@ pub enum SimCommand {
     SetCommonIllness {
         enabled: bool,
     },
+    /// Card games (issue #394): invite companions to play cards at `table` for
+    /// `duration_ticks`. Applied by the drain itself. Code 43.
+    StartCardGame {
+        host: u32,
+        table: u32,
+        guests: Vec<u32>,
+        duration_ticks: u16,
+    },
+    /// Card games (issue #394): end the active session `session_id` and release
+    /// every seat cleanly. Applied by the drain itself. Code 44.
+    EndCardGame {
+        session_id: u64,
+    },
+    /// Gatherings (issue #396): schedule or launch a household get-together and
+    /// charge food prep upfront. Applied by the drain itself. Code 45.
+    ScheduleGathering {
+        host: u32,
+        start_hour: u32,
+        guest_sim_ids: Vec<u32>,
+        include_plus_ones: Vec<u32>,
+    },
+    /// Gatherings (issue #396): introduce `guest_sim_id` to `target_sim_id`
+    /// through resident `actor`, marking them met and lifting rapport. Code 46.
+    IntroduceGatheringGuest {
+        actor: u32,
+        guest_sim_id: u32,
+        target_sim_id: u32,
+    },
+    /// Gatherings (issue #396): have resident `actor` call everyone to dinner
+    /// once a meal or guest spread is ready. Code 47.
+    CallGatheringDinner {
+        actor: u32,
+    },
+    /// Gatherings (issue #396): end or cancel the active get-together and send
+    /// visitors home cleanly. Code 48.
+    EndGathering {
+        cancel: bool,
+    },
+    /// Career minigames (issue #397): toggle whether automatic shift minigame
+    /// offers arrive during attended work shifts. Code 49.
+    SetCareerMinigamesEnabled {
+        enabled: bool,
+    },
+    /// Career minigames (issue #397): dismiss or expire the offered shift
+    /// minigame `offer_id` without affecting ordinary shift pay. Code 50.
+    DismissCareerMinigame {
+        offer_id: u64,
+        expired: bool,
+    },
+    /// Career minigames (issue #397): settle the played shift minigame
+    /// `offer_id`, paying a separate bonus once while preserving wages. Code 51.
+    SettleCareerMinigame {
+        offer_id: u64,
+        bonus_cents: i64,
+        score: u16,
+        max_score: u16,
+    },
 }
 
 /// The finite set of commands that can require a work confirmation.
@@ -1465,6 +1522,109 @@ mod window_wire_tests {
         for (command, bytes) in [
             (SimCommand::SetCommonIllness { enabled: true }, vec![42, 1]),
             (SimCommand::SetCommonIllness { enabled: false }, vec![42, 0]),
+        ] {
+            assert_eq!(postcard::to_allocvec(&command).unwrap(), bytes);
+            assert_eq!(postcard::from_bytes::<SimCommand>(&bytes).unwrap(), command);
+            assert!(postcard::from_bytes::<SavedCommand>(&bytes).is_err());
+        }
+    }
+
+    /// Card games (issue #394): append codes 43 and 44 after `SetCommonIllness`.
+    #[test]
+    fn card_game_commands_keep_wire_codes_forty_three_and_forty_four() {
+        for (command, bytes) in [
+            (
+                SimCommand::StartCardGame {
+                    host: 1,
+                    table: 2,
+                    guests: vec![3, 4],
+                    duration_ticks: 120,
+                },
+                vec![43, 1, 2, 2, 3, 4, 120],
+            ),
+            (SimCommand::EndCardGame { session_id: 7 }, vec![44, 7]),
+        ] {
+            assert_eq!(postcard::to_allocvec(&command).unwrap(), bytes);
+            assert_eq!(postcard::from_bytes::<SimCommand>(&bytes).unwrap(), command);
+            assert!(postcard::from_bytes::<SavedCommand>(&bytes).is_err());
+        }
+    }
+
+    /// Gatherings (issue #396): append codes 45 through 48 after `EndCardGame`.
+    #[test]
+    fn gathering_commands_keep_wire_codes_forty_five_through_forty_eight() {
+        for (command, bytes) in [
+            (
+                SimCommand::ScheduleGathering {
+                    host: 1,
+                    start_hour: 19,
+                    guest_sim_ids: vec![4, 5],
+                    include_plus_ones: vec![6],
+                },
+                vec![45, 1, 19, 2, 4, 5, 1, 6],
+            ),
+            (
+                SimCommand::IntroduceGatheringGuest {
+                    actor: 1,
+                    guest_sim_id: 4,
+                    target_sim_id: 2,
+                },
+                vec![46, 1, 4, 2],
+            ),
+            (SimCommand::CallGatheringDinner { actor: 1 }, vec![47, 1]),
+            (SimCommand::EndGathering { cancel: true }, vec![48, 1]),
+            (SimCommand::EndGathering { cancel: false }, vec![48, 0]),
+        ] {
+            assert_eq!(postcard::to_allocvec(&command).unwrap(), bytes);
+            assert_eq!(postcard::from_bytes::<SimCommand>(&bytes).unwrap(), command);
+            assert!(postcard::from_bytes::<SavedCommand>(&bytes).is_err());
+        }
+    }
+
+    /// Career minigames (issue #397): append codes 49 through 51 after `EndGathering`.
+    #[test]
+    fn career_minigame_commands_keep_wire_codes_forty_nine_through_fifty_one() {
+        for (command, bytes) in [
+            (
+                SimCommand::SetCareerMinigamesEnabled { enabled: true },
+                vec![49, 1],
+            ),
+            (
+                SimCommand::SetCareerMinigamesEnabled { enabled: false },
+                vec![49, 0],
+            ),
+            (
+                SimCommand::DismissCareerMinigame {
+                    offer_id: 7,
+                    expired: true,
+                },
+                vec![50, 7, 1],
+            ),
+            (
+                SimCommand::DismissCareerMinigame {
+                    offer_id: 7,
+                    expired: false,
+                },
+                vec![50, 7, 0],
+            ),
+            (
+                SimCommand::SettleCareerMinigame {
+                    offer_id: 7,
+                    bonus_cents: 5,
+                    score: 2,
+                    max_score: 3,
+                },
+                vec![51, 7, 10, 2, 3],
+            ),
+            (
+                SimCommand::SettleCareerMinigame {
+                    offer_id: 7,
+                    bonus_cents: -1,
+                    score: 0,
+                    max_score: 3,
+                },
+                vec![51, 7, 1, 0, 3],
+            ),
         ] {
             assert_eq!(postcard::to_allocvec(&command).unwrap(), bytes);
             assert_eq!(postcard::from_bytes::<SimCommand>(&bytes).unwrap(), command);

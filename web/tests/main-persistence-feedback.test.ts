@@ -64,7 +64,8 @@ function fixture() {
     careerReviewWindow: { close: vi.fn() }, adminPanel: { close: vi.fn() },
     housemateDialog: { open: false, close: vi.fn() }, housemateView: undefined, creatorSession: undefined,
     characterWorld: { reset: vi.fn(), prepareFixtures: vi.fn() }, bedAssignmentPanel: resettable(),
-    careerPanel: resettable(), syncNewHousemateButton: vi.fn(), syncEditHousemateButton: vi.fn(),
+    careerPanel: resettable(), cardGamePanel: resettable(), gatheringPanel: resettable(),
+    careerMinigameHost: resettable(), careerMinigameToast: resettable(), syncNewHousemateButton: vi.fn(), syncEditHousemateButton: vi.fn(),
     wallTool: resettable(), windowTool: resettable(), buyTool: resettable(), roomTool: resettable(),
     floorTool: resettable(), landTool: resettable(), lotWidth: 5, lotHeight: 5, audio: { reset: vi.fn() },
     householdRoster: resettable(), peoplePanel: resettable(), moodPanel: resettable(), traitsPanel: resettable(),
@@ -92,6 +93,9 @@ it('retains the successful confirmed-Load receipt through actual world cleanup a
   expect(f.context.builder.resetAfterLoad).toHaveBeenCalledOnce();
   // The warning box shows again in the loaded world, whatever it was closed on.
   expect(f.context.dockStatus.resetAfterLoad).toHaveBeenCalledOnce();
+  expect(f.context.cardGamePanel.resetAfterLoad).toHaveBeenCalledOnce();
+  expect(f.context.careerMinigameHost.resetAfterLoad).toHaveBeenCalledOnce();
+  expect(f.context.careerMinigameToast.resetAfterLoad).toHaveBeenCalledOnce();
   expect(f.context.orderDiagnostics.resetAfterLoad).toHaveBeenCalledWith('9');
   expect(f.context.audio.reset).toHaveBeenCalledWith('load');
   expect(f.context.cameraDirty).toBe(true); expect(f.context.lightingDirty).toBe(true);

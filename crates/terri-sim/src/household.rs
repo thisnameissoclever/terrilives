@@ -84,6 +84,7 @@ pub(crate) fn spawn_member_with_affinities(
         needs,
         sim_id,
         terri_core::Shyness::initial(sim_id),
+        terri_core::Honesty::initial(sim_id),
         terri_core::SimName(member.name),
         personality,
         starting_satisfaction(traits, member.traits),
@@ -195,10 +196,10 @@ pub struct HousemateResult {
 /// `household.toml` and a move-in enforces at the drain.
 pub const MAX_HOUSEHOLD_SIZE: usize = terri_data::MAX_HOUSEHOLD_SIZE;
 
-/// The household's size: every person with a sim id.
+/// The household's size: every resident person with a sim id (excludes temporary visitors).
 pub fn household_size(world: &World) -> usize {
     world
-        .try_query::<(&Agent, &SimId)>()
+        .try_query_filtered::<&SimId, (With<Agent>, Without<terri_core::Visitor>)>()
         .map_or(0, |mut query| query.iter(world).count())
 }
 

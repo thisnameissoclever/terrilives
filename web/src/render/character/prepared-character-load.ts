@@ -2,7 +2,7 @@ import {abortedContact,type CharacterContactRoster,type ContactAppearance} from 
 import type {CharacterPreparationMode} from './character-preparation-service.js';
 import type {SimBridge} from '../../bridge.js';
 
-type FrameContactSource = Pick<SimBridge,'commandDrainRevision'|'appearanceHash'|'characterAppearances'|'poolContactRequired'>;
+type FrameContactSource = Pick<SimBridge,'commandDrainRevision'|'appearanceHash'|'characterAppearances'|'poolContactRequired'> & Partial<Pick<SimBridge,'isVisitor'>>;
 
 /** Queued leases belong to the next native drain, even when a frame advances no time. */
 export class CharacterContactFrameSync {
@@ -18,10 +18,15 @@ export class CharacterContactFrameSync {
 
   afterFrame():void {
     const drained=this.source.commandDrainRevision();
-    if(drained===this.drained)return;
     const appearance=this.source.appearanceHash();
-    if(appearance!==this.appearance||this.roster.hasQueued){
-      this.roster.afterCommands(this.source.characterAppearances(),contactMode(this.source));
+    if(drained===this.drained&&appearance===this.appearance)return;
+    const rows=this.source.characterAppearances();
+    const mode=contactMode(this.source);
+    const visitorRows=this.source.isVisitor?rows.filter(row=>this.source.isVisitor!(row.entity)):[];
+    const residentRows=visitorRows.length===0?rows:rows.filter(row=>!this.source.isVisitor!(row.entity));
+    this.roster.syncVisitors?.(visitorRows,mode);
+    if(drained!==this.drained&&(appearance!==this.appearance||this.roster.hasQueued)){
+      this.roster.afterCommands(residentRows,mode);
     }
     this.appearance=appearance;this.drained=drained;
   }

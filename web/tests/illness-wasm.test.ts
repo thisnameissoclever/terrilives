@@ -15,7 +15,8 @@ const FLU = 2;
  * `shipped_household_illness_replay_matches_its_golden_vector` in
  * crates/terri-wasm/src/illness_boundary_tests.rs.
  */
-const ILLNESS_REPLAY_GOLDEN = 18127531274138109244n;
+// Updated for PR #382 + PR #392 + #394 autonomous card game (fires once around Day 26; chair comfort and personality scaling).
+const ILLNESS_REPLAY_GOLDEN = 6577587813647234720n;
 
 let memory: WebAssembly.Memory;
 beforeAll(async () => {

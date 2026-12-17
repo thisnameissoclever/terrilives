@@ -22,6 +22,7 @@ export interface KeyboardTargetSource extends SurfaceMenuSource {
   interactionLabels(entityIndex: number): readonly string[];
   socialLabels(): readonly string[];
   selectedIndex(): number | null;
+  isVisitor?(entityIndex: number): boolean;
   choreOptions?(entity:number):Uint32Array;
   dishPiles?(): Uint32Array;
 }
@@ -125,6 +126,34 @@ export class KeyboardTargetController {
     }
     if (target.kind === 'person') {
       const selected = this.source.selectedIndex();
+      if (this.source.isVisitor?.(target.entity) === true) {
+        const inCardGame = Boolean(this.source.entityCardGame?.(target.entity));
+        if (selected === null) {
+          return {
+            kind: 'menu',
+            menu: {
+              title: this.source.entityName(target.entity),
+              person: target.entity,
+              entries: [
+                ...(inCardGame
+                  ? [{ label: 'View card game', enabled: true, action: { kind: 'view-card-game' as const, entity: target.entity } }]
+                  : []),
+                { label: 'View get-together', enabled: true, action: { kind: 'view-gathering' as const } },
+              ],
+            },
+          };
+        }
+        return {
+          kind: 'menu',
+          menu: socialMenuEntries(
+            this.source.entityName(target.entity),
+            this.source.socialLabels(),
+            target.entity,
+            inCardGame,
+            true,
+          ),
+        };
+      }
       if (selected === null || selected === target.entity) {
         return { kind: 'select', entity: target.entity, label: target.label };
       }
@@ -134,6 +163,7 @@ export class KeyboardTargetController {
           this.source.entityName(target.entity),
           this.source.socialLabels(),
           target.entity,
+          Boolean(this.source.entityCardGame?.(target.entity)),
         ),
       };
     }

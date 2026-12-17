@@ -149,6 +149,13 @@ pub(crate) fn forget(world: &mut World, subject: SimId, other: SimId) {
     }
 }
 
+pub(crate) fn forget_person(world: &mut World, person: SimId) {
+    if let Some(mut mood) = world.get_resource_mut::<CompanyMood>() {
+        mood.0
+            .retain(|&(subject, companion), _| subject != person && companion != person);
+    }
+}
+
 pub(crate) fn from_validated_rows(
     world: &mut World,
     rows: impl IntoIterator<Item = (SimId, SimId, u16)>,

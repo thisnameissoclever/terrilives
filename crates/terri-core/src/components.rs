@@ -14,6 +14,11 @@ pub struct Position {
 #[derive(Component, Debug, Clone, Copy)]
 pub struct Agent;
 
+/// Marks a promoted neighbor temporarily visiting the active household lot.
+/// Keeps visitors isolated from resident bills, chores, beds, and careers.
+#[derive(Component, Debug, Clone, Copy)]
+pub struct Visitor;
+
 /// A placed object. See [D6] and [D-1]. The advertised interactions live
 /// in the content pack, not here, which is what lets an advert be a
 /// variable-length list of need deltas rather than one named field.

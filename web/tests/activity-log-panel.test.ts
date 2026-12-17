@@ -915,7 +915,7 @@ describe('the activity log page', () => {
   });
 
   it('drains every frame, resets on Load and closes beside Options and Sim details', () => {
-    expect(main.match(/if \(activityLogStore\.drain\(sim\) > 0\) activityLogNames\.learn\(\);/g)).toHaveLength(2);
+    expect(main.match(/if \(activityLogStore\.drain\(sim\) > 0\) learnActivityLogNames\(\);/g)).toHaveLength(2);
     expect(main).toContain('activityLogStore.resetAfterLoad();\n      activityLogPanel.resetAfterLoad();');
     expect(main).toContain("optionsToggle.addEventListener('click', () => { compactHud.close(); activityLogPanel.close(); });");
     expect(main).toContain('onOpen: () => { optionsMenu.close(); compactHud.close(); },');
@@ -1021,4 +1021,46 @@ it('renders newlines in ordinary names as text and mood causes as a separate ele
   expect(children[1].children.map((part: any) => part.textContent)).toEqual([
     'Tim\nSmith: Mood fell 1 point to -1 (Okay)', 'Needs: decreased.',
   ]);
+});
+
+it('resolves non-household neighbor names via rememberExtra without polluting latestName', () => {
+  const store = new ActivityLogStore();
+  const source = new QueueSource();
+  const view = new FakeView();
+  const names = new ActivityLogNames();
+  names.remember([{ simId: TIM, name: 'Tim' }, { simId: BILL, name: 'Bill' }]);
+  names.rememberExtra([{ simId: 10000, name: 'Mara Ortiz' }, { simId: 10001, name: 'Priya Nair' }]);
+
+  expect(names.latestName(TIM)).toBe('Tim');
+  expect(names.latestName(10000)).toBeNull();
+  expect(names.name(10000)).toBe('Mara Ortiz');
+
+  const panel = new ActivityLogPanel({
+    store,
+    view,
+    names,
+    labels: () => ['cause:gathering-introduction', 'cause:gathering-dinner'],
+    topics: () => ({ table: [], rows: [] }),
+    bands: () => ({ loves: 0.6, likes: 0.2 }),
+    dayTicks: 1_440,
+    selected: () => null,
+    room: () => '',
+    onOpen: () => {},
+    defer: task => task(),
+  });
+
+  store.drain(source.push(
+    record({ seq: 1, tick: 720, kind: KIND.feeling, triggers: FILTER.social, actor: TIM, other: 10000, label: 0 }),
+    record({ seq: 2, tick: 730, kind: KIND.feeling, triggers: FILTER.social, actor: 10001, other: BILL, label: 1 }),
+  ));
+  panel.open();
+
+  expect(view.texts()).toEqual([
+    'Tim: Met Mara Ortiz at a get-together',
+    'Priya Nair: Shared dinner with Bill',
+  ]);
+
+  names.rememberExtra([{ simId: 10000, name: 'Devon Vance' }]);
+  expect(names.name(10000)).toBe('Devon Vance');
+  expect(names.latestName(10000)).toBeNull();
 });

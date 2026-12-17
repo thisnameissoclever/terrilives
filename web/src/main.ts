@@ -8,7 +8,11 @@ import { BillsPanel } from './ui/bills-panel.js';
 import { newGameSeed } from './new-game-seed.js';
 import { DeathControls } from './ui/death-controls.js';
 import { CareerAutonomyControls } from './ui/career-autonomy-controls.js';
+import { CareerMinigameControls } from './ui/career-minigame-controls.js';
+import { CareerMinigameOfferToast } from './ui/career-minigame-offer.js';
 import { CommonIllnessControls } from './ui/common-illness-controls.js';
+import { CareerMinigameHost } from './career-minigames/host.js';
+import { getMinigameDefinition } from './career-minigames/catalog.js';
 import { DockStatus } from './ui/dock-status.js';
 import { trackDockClearance } from './ui/dock-clearance.js';
 import { trackMoreBelow } from './ui/scroll-fade.js';
@@ -120,6 +124,8 @@ import { DebugPanel, createDebugRoot, createStructuredDebugSurface } from './ui/
 import { NeedsPanel, buildNeedBars } from './ui/needs-panel.js';
 import { MoodPanel, createMoodPanelSurface } from './ui/mood-panel.js';
 import { PersonalDetailsPanel, createPersonalDetailsSurface } from './ui/personal-details.js';
+import { CardGamePanel, inspectWitnessRelationships } from './ui/card-game-panel.js';
+import { GatheringPanel } from './ui/gathering-panel.js';
 import { SkillsPanel, createSkillsPanelSurface } from './ui/skills-panel.js';
 import { AffinitiesPanel, createAffinitiesPanelSurface } from './ui/affinities-panel.js';
 import { BedAssignmentPanel, createBedAssignmentSurface } from './ui/bed-assignment.js';
@@ -602,6 +608,17 @@ async function main(): Promise<void> {
   // the performance budget compares against.
   const activityLogStore = new ActivityLogStore();
   const activityLogNames = new ActivityLogNames();
+  let neighborNamesLearned = false;
+  function learnActivityLogNames(): void {
+    activityLogNames.learn();
+    if (!neighborNamesLearned) {
+      const overview = sim.neighborhoodOverview(null);
+      if (overview !== null) {
+        neighborNamesLearned = true;
+        activityLogNames.rememberExtra(overview.neighbors);
+      }
+    }
+  }
   if (new URLSearchParams(location.search).get('activitylog') === '0') sim.setActivityLogEnabled(false);
   let lotWidth = handle.lot_width();
   let lotHeight = handle.lot_height();
@@ -907,6 +924,7 @@ async function main(): Promise<void> {
     throw new Error('missing career markup');
   }
   const careerReview: { open: ((opener: HTMLButtonElement) => void) | null } = { open: null };
+  const careerMinigameOpener: { open: ((opener: HTMLButtonElement) => void) | null } = { open: null };
   const careerSurface = createCareerPanelSurface(document, {
     section: careerSection, empty: careerEmpty, content: careerContent,
     rowTitle: careerRowTitle, rowInfo: careerRowInfo,
@@ -920,6 +938,7 @@ async function main(): Promise<void> {
     changeShift: () => careerPanel.changeShift(),
     goToWork: () => careerPanel.goToWork(),
     openReviewGraph: opener => careerReview.open?.(opener),
+    openCareerMinigame: opener => careerMinigameOpener.open?.(opener),
   });
   const careerPanel = new CareerPanel(sim, careerSurface, sim.needBarRefreshMs(),
     () => (!careerSection.hidden || !simOverview.hidden) && !simSheet.hidden);
@@ -1004,17 +1023,28 @@ async function main(): Promise<void> {
   const peopleCaption = document.querySelector<HTMLElement>('#people-caption');
   const peopleEmpty = document.querySelector<HTMLElement>('#people-empty');
   const peopleList = document.querySelector<HTMLElement>('#people-list');
+  const peopleNeighbors = document.querySelector<HTMLElement>('#people-neighbors');
   if (
     !(peopleRoot instanceof HTMLDetailsElement) ||
     !peopleCaption ||
     !peopleEmpty ||
-    !peopleList
+    !peopleList ||
+    !peopleNeighbors
   ) {
     throw new Error('missing people-panel markup');
   }
   const peoplePanel = new PeoplePanel(
     sim,
-    createPeoplePanelSurface(document, peopleCaption, peopleEmpty, peopleList),
+    createPeoplePanelSurface(document, peopleCaption, peopleEmpty, peopleList, {
+      neighbors: peopleNeighbors,
+      onPlanGathering: () => {
+        const host = sim.selectedIndex();
+        if (host !== null) gatheringPanel.openPlanner(host);
+      },
+      onViewGathering: () => {
+        gatheringPanel.openActive();
+      },
+    }),
     sim.needBarRefreshMs(),
   );
   const clockValue = document.querySelector<HTMLElement>('#clock-value');
@@ -1061,9 +1091,13 @@ async function main(): Promise<void> {
   const compactHud = createCompactHud(document, () => actionQueue.invalidate(), () => {
     optionsMenu.close();
     activityLogPanel.close();
+    gatheringPanel.close();
   });
   compactHud.setCompact(compactHudQuery.matches);
   const dockActivity = document.getElementById('dock-activity');
+  const dockCardGame = document.getElementById('dock-card-game');
+  const dockGathering = document.getElementById('dock-gathering');
+  const dockCareerMinigame = document.getElementById('dock-career-minigame');
   const dockTraitsEmpty = document.getElementById('dock-traits-empty');
   const queueEmpty = document.getElementById('queue-empty');
   const dockAlert = document.getElementById('dock-alert');
@@ -1072,13 +1106,175 @@ async function main(): Promise<void> {
   const dockSickDay = document.getElementById('dock-sick-day');
   const dockDanger = document.getElementById('dock-danger');
   const dockCritical = document.getElementById('dock-critical');
-  if (!dockActivity || !dockIllness || !dockSickDay || !dockDanger || !dockCritical || !dockTraitsEmpty || !queueEmpty || !dockAlert || !dockAnnouncement) throw new Error('missing compact Sim summary');
+  if (!dockActivity || !dockCardGame || !dockGathering || !dockCareerMinigame || !dockIllness || !dockSickDay || !dockDanger || !dockCritical || !dockTraitsEmpty || !queueEmpty || !dockAlert || !dockAnnouncement) throw new Error('missing compact Sim summary');
   // The warning box, the illness and danger statuses and the critical status
   // share one owner, because the need the box names is left out of "Critical".
   const dockStatus = new DockStatus(document, {
     alert: dockAlert, announcement: dockAnnouncement, illness: dockIllness, sickDay: dockSickDay, danger: dockDanger, critical: dockCritical, roster: householdRosterRoot,
   });
+  const cardGameRoot = document.getElementById('card-game-panel');
+  if (!cardGameRoot) throw new Error('missing card-game-panel');
+  const gatheringRoot = document.getElementById('gathering-panel');
+  if (!gatheringRoot) throw new Error('missing gathering-panel');
+  const careerMinigameToastRoot = document.getElementById('career-minigame-toast');
+  if (!careerMinigameToastRoot) throw new Error('missing career-minigame-toast');
+  const careerMinigameModalRoot = document.getElementById('career-minigame-modal');
+  if (!careerMinigameModalRoot) throw new Error('missing career-minigame-modal');
+  const careerMinigameHost: CareerMinigameHost = new CareerMinigameHost(document, careerMinigameModalRoot, sim, {
+    overlayPause,
+    resolveDefinition: getMinigameDefinition,
+    onOpen: () => {
+      compactHud.close();
+      optionsMenu.close();
+      activityLogPanel.close();
+      cardGamePanel.close();
+      gatheringPanel.close();
+    },
+    onFinished: (outcome) => {
+      careerMinigameToast.markSettled(outcome.offer.offerId);
+      careerMinigameToast.showResult({
+        simName: outcome.offer.simName,
+        title: outcome.definition.title,
+        summary: outcome.result.summary,
+        bonusCents: outcome.result.bonusCents,
+        note: outcome.feedback,
+      });
+      careerPanel.update(performance.now(), true);
+      syncDockSummary();
+    },
+  });
+  const careerMinigameToast: CareerMinigameOfferToast = new CareerMinigameOfferToast(document, careerMinigameToastRoot, sim, {
+    onAccept: (offer, opener) => {
+      careerMinigameHost.open(offer, opener);
+      syncDockSummary();
+    },
+    activeModalOfferId: () => careerMinigameHost.activeOfferId(),
+    isBlocked: () =>
+      buildSession.active
+      || careerMinigameHost.isOpen()
+      || loadingGame
+      || clearingForNewGame
+      || importingSave
+      || document.querySelector('dialog[open], dialog:popover-open') !== null,
+  });
+  careerMinigameOpener.open = opener => {
+    careerMinigameToast.openCurrentOffer(opener);
+  };
+  const gatheringPanel: GatheringPanel = new GatheringPanel(document, gatheringRoot, sim, {
+    selectedHost: () => sim.selectedIndex(),
+    onFeedback: (message) => {
+      commandStatus.textContent = message;
+      commandStatus.setAttribute('data-kind', 'info');
+    },
+    onOpen: () => {
+      compactHud.close();
+      optionsMenu.close();
+      activityLogPanel.close();
+      cardGamePanel.close();
+      dockGathering.setAttribute('aria-pressed', 'true');
+    },
+    onClose: () => {
+      dockGathering.setAttribute('aria-pressed', 'false');
+    },
+  });
+  const cardGamePanel: CardGamePanel = new CardGamePanel(document, cardGameRoot, sim, {
+    onInspectRelationships: (entityIndex) => inspectWitnessRelationships(entityIndex, {
+      isVisitor: (idx) => sim.isVisitor(idx),
+      select: (idx) => sim.select(idx),
+      openActiveGathering: () => gatheringPanel.openActive(),
+      showPeople: () => {
+        compactHud.show('people');
+        refreshHudPanels();
+      },
+    }),
+    onFeedback: (message) => {
+      commandStatus.textContent = message;
+      commandStatus.setAttribute('data-kind', 'info');
+    },
+    onOpen: () => {
+      activityLogPanel.close();
+      gatheringPanel.close();
+      dockCardGame.setAttribute('aria-pressed', 'true');
+    },
+    onClose: () => {
+      dockCardGame.setAttribute('aria-pressed', 'false');
+    },
+  });
+  dockCardGame.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const mode = cardGamePanel.currentMode();
+    if (cardGamePanel.isOpen() && (mode === 'live' || mode === 'caught')) {
+      cardGamePanel.close();
+      return;
+    }
+    const selected = sim.selectedIndex();
+    if (selected !== null) cardGamePanel.openForEntity(selected);
+  });
+  dockGathering.addEventListener('click', (event) => {
+    event.stopPropagation();
+    if (gatheringPanel.isOpen()) {
+      gatheringPanel.close();
+      return;
+    }
+    if (!gatheringPanel.openActive()) {
+      const selected = sim.selectedIndex();
+      if (selected !== null) gatheringPanel.openPlanner(selected);
+    }
+  });
+  dockCareerMinigame.addEventListener('click', (event) => {
+    event.stopPropagation();
+    careerMinigameToast.openCurrentOffer(dockCareerMinigame as HTMLButtonElement);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && careerMinigameHost.isOpen()) {
+      if (document.querySelector('dialog[open], dialog:popover-open') !== null) return;
+      careerMinigameHost.handleEscape();
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (event.key === 'Escape' && gatheringPanel.isOpen()) {
+      if (document.querySelector('dialog[open], dialog:popover-open') !== null) return;
+      gatheringPanel.close();
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (event.key === 'Escape' && cardGamePanel.isOpen()) {
+      if (document.querySelector('dialog[open], dialog:popover-open') !== null) return;
+      cardGamePanel.close();
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
   const needMeters = Array.from(needsContent.querySelectorAll<HTMLElement>('[role="meter"]'));
+  const syncDockCareerMinigame = () => {
+    const selectedId = sim.selectedIndex();
+    const activeOffer = sim.activeCareerMinigameOffer();
+    const careerTabVisible =
+      document.getElementById('sim-sheet')?.hidden === false
+      && document.getElementById('sim-career')?.hidden === false;
+    const mobilePanelHidesToast = (window.matchMedia?.('(max-width: 720px)').matches ?? compactHudQuery.matches) && (
+      document.getElementById('sim-sheet')?.hidden === false
+      || document.getElementById('activity-log')?.hidden === false
+      || document.getElementById('options-panel')?.hidden === false
+      || document.getElementById('gathering-panel')?.hidden === false
+      || document.getElementById('card-game-panel')?.hidden === false
+    );
+    const offerToastVisible = careerMinigameToast.isShowingOffer() && !mobilePanelHidesToast;
+    const nextLabel = activeOffer?.ctaLabel || 'Open shift minigame';
+    if (dockCareerMinigame.textContent !== nextLabel) {
+      dockCareerMinigame.textContent = nextLabel;
+    }
+    dockCareerMinigame.hidden =
+      selectedId === null
+      || activeOffer === null
+      || activeOffer.entity !== selectedId
+      || careerMinigameHost.isOpen()
+      || offerToastVisible
+      || careerTabVisible;
+    dockCareerMinigame.setAttribute('aria-pressed', String(careerMinigameHost.isOpen()));
+  };
   const syncDockSummary = () => {
     const critical = needsContent.hidden ? [] : needMeters
       .filter(meter => meter.getAttribute('aria-valuetext')?.endsWith(', critical'))
@@ -1087,6 +1283,13 @@ async function main(): Promise<void> {
     const activity = activityValue.textContent ?? '';
     dockActivity.dataset.urgent = String(critical.length > 0);
     if (dockActivity.textContent !== activity) dockActivity.textContent = activity;
+    const selectedId = sim.selectedIndex();
+    dockCardGame.hidden = selectedId === null || sim.entityCardGame(selectedId) === null;
+    dockCardGame.setAttribute('aria-pressed', String(!dockCardGame.hidden && cardGamePanel.isOpen()));
+    const hasActiveGathering = sim.activeGathering() !== null;
+    dockGathering.hidden = !hasActiveGathering;
+    dockGathering.setAttribute('aria-pressed', String(!dockGathering.hidden && gatheringPanel.isOpen()));
+    syncDockCareerMinigame();
     dockStatus.setCritical(critical);
     const selected = sim.selectedIndex() !== null;
     const dock = document.getElementById('sim-dock')!;
@@ -1142,6 +1345,11 @@ async function main(): Promise<void> {
   const careerAutonomy = new CareerAutonomyControls(sim, careerChangeInput);
   careerAutonomy.update();
   careerChangeInput.addEventListener('change', () => { if (!buildSession.active) careerAutonomy.change(); });
+  const careerMinigamesInput = document.querySelector<HTMLInputElement>('#career-minigames-enabled');
+  if (!careerMinigamesInput) throw new Error('missing career minigame setting');
+  const careerMinigameControls = new CareerMinigameControls(sim, careerMinigamesInput);
+  careerMinigameControls.update();
+  careerMinigamesInput.addEventListener('change', () => { if (!buildSession.active) careerMinigameControls.change(); });
 
   attachOptionsMenu(
     document as unknown as OptionsDocument,
@@ -1487,6 +1695,7 @@ async function main(): Promise<void> {
       bookResults.resetAfterLoad();
       activityLogStore.resetAfterLoad();
       activityLogPanel.resetAfterLoad();
+      neighborNamesLearned = false;
       orderDiagnostics.resetAfterLoad(sim.orderEventsSince('0').nextCursor);
       sceneFeedback.clear('command');
       bookCommerce.resetAfterLoad();
@@ -1501,6 +1710,10 @@ async function main(): Promise<void> {
       careerReviewWindow.close();
       adminPanel.close();
       careerPanel.resetAfterLoad();
+      cardGamePanel.resetAfterLoad();
+      gatheringPanel.resetAfterLoad();
+      careerMinigameHost.resetAfterLoad();
+      careerMinigameToast.resetAfterLoad();
       syncNewHousemateButton();
       syncEditHousemateButton();
       wallTool.resetAfterLoad(lotWidth, lotHeight);
@@ -2000,7 +2213,7 @@ async function main(): Promise<void> {
   // Queue mode or the modifier held on the row: either appends, the same
   // rule the canvas click follows.
   const menuKeepouts = ['hud', 'time-controls', 'build-toggle', 'options-toggle', 'build-camera', 'sim-dock', 'dock-alert', 'builder-controls',
-    'activity-log-toggle', 'activity-log', 'sim-sheet', 'options-panel', 'builder-dock']
+    'activity-log-toggle', 'activity-log', 'sim-sheet', 'options-panel', 'builder-dock', 'card-game-panel', 'gathering-panel']
     .map(id => document.getElementById(id)).filter((element): element is HTMLElement => element !== null);
   const menuHead = (person: number) => {
     const row = sim.ids().indexOf(person);
@@ -2077,6 +2290,29 @@ async function main(): Promise<void> {
     if (action.kind === 'buy-book') { if (action.quote) bookCommerce.purchaseBook(action.quote); return; }
     if (action.kind === 'sell-book') { if (action.quote) bookCommerce.sellBook(action.quote); return; }
     if (action.kind === 'recover-book') { bookCommerce.recoverBook(action.copy); return; }
+    if (action.kind === 'play-cards') {
+      keyboardTargets.clear();
+      const host = sim.selectedIndex();
+      if (host !== null) cardGamePanel.openSetup(host, action.table);
+      return;
+    }
+    if (action.kind === 'view-card-game') {
+      keyboardTargets.clear();
+      if (action.table !== undefined) cardGamePanel.openForTable(action.table);
+      else if (action.entity !== undefined) cardGamePanel.openForEntity(action.entity);
+      return;
+    }
+    if (action.kind === 'plan-gathering') {
+      keyboardTargets.clear();
+      const host = sim.selectedIndex();
+      if (host !== null) gatheringPanel.openPlanner(host);
+      return;
+    }
+    if (action.kind === 'view-gathering') {
+      keyboardTargets.clear();
+      gatheringPanel.openActive();
+      return;
+    }
     if (builder.active) return;
     const accepted = dispatchMenuAction(sim, action, queueMode.isActive() || additive ? 'back' : 'front',
       () => clearCommandFeedback(commandStatus));
@@ -2085,7 +2321,7 @@ async function main(): Promise<void> {
   }, action => {
     if (overlayPause.suspendedExcept('builder') || roomReview.active) return false;
     if (action.kind === 'build') return !builder.pending && !buildTools.some(tool => Boolean(tool.pending));
-    return ['buy-book', 'sell-book', 'recover-book'].includes(action.kind) || !builder.active;
+    return ['buy-book', 'sell-book', 'recover-book', 'play-cards', 'view-card-game', 'plan-gathering', 'view-gathering'].includes(action.kind) || !builder.active;
   }, () => hasClearablePlayerOrders(sim));
   optionsToggle.addEventListener('click', () => menu.close());
   const keyboardStatus = document.querySelector<HTMLElement>('#keyboard-target');
@@ -2394,6 +2630,7 @@ async function main(): Promise<void> {
     deathInput!.disabled = buildSession.active;
     commonIllness.setDisabled(buildSession.active);
     careerAutonomy.setDisabled(buildSession.active);
+    careerMinigameControls.setDisabled(buildSession.active);
     activityLogPanel.setBuilding(buildSession.active);
   }
   function settleBuildControllers(): boolean {
@@ -2401,7 +2638,7 @@ async function main(): Promise<void> {
     floorTool.afterCommands(); buyTool.afterCommands(); landTool.afterCommands();
     if (adoptLotShape()) refreshLotPresentation();
     housemateView?.afterCommands(); bedAssignmentPanel.afterCommands(); careerPanel.afterCommands(); bookResults.drain();
-    if (activityLogStore.drain(sim) > 0) activityLogNames.learn();
+    if (activityLogStore.drain(sim) > 0) learnActivityLogNames();
     if (builder.afterCommands()) refreshBuildArchitecture();
     return buildCommandsIdle(buildDraft);
   }
@@ -2693,6 +2930,10 @@ async function main(): Promise<void> {
       event.preventDefault();
       const target = keyboardTargets.current();
       if (target?.kind === 'person') {
+        if (sim.isVisitor(target.entity)) {
+          gatheringPanel.openActive();
+          return;
+        }
         const accepted = sim.select(target.entity);
         reportKeyboardSelection(
           keyboardStatus,
@@ -2844,6 +3085,7 @@ async function main(): Promise<void> {
     },
     // [AP-web-touch]: a long press on the lot's bottom tile opens the admin panel. Build mode never arms it.
     { open: () => { adminPanel.open(); }, lotSize: () => [lotWidth, lotHeight] as const },
+    () => { gatheringPanel.openActive(); },
   );
   function openBookCopy(copy: number): void {
     const rect = stage.getBoundingClientRect();
@@ -2941,6 +3183,11 @@ async function main(): Promise<void> {
       commandStatus,
       () => audio.emit({ type: 'command.rejected' }),
     );
+    const careerMinigameFeedback = sim.takeCareerMinigameFeedback();
+    if (careerMinigameFeedback !== null) {
+      commandStatus.textContent = careerMinigameFeedback;
+      commandStatus.setAttribute('data-kind', 'info');
+    }
     orderDiagnostics.update(nowMs, sim);
     feedbackBubbles.hidden = !floorScene.visible || graphicsRecovering;
     builder.setBlocked(overlayPause.suspendedExcept('builder') || roomReview.active);
@@ -2953,7 +3200,7 @@ async function main(): Promise<void> {
     // [AL-bridge]: once a frame, open or closed, so history exists when the
     // player opens the panel.
     const activityLogStartedMs = activityLogSamplerTimer === null ? 0 : performance.now();
-    if (activityLogStore.drain(sim) > 0) activityLogNames.learn();
+    if (activityLogStore.drain(sim) > 0) learnActivityLogNames();
     const activityLogDrainMs = activityLogSamplerTimer === null ? 0 : performance.now() - activityLogStartedMs;
     if (roomsTool.active) selectionControls?.render();
     const roomMarker = document.querySelector<HTMLElement>('#room-map-marker')!;
@@ -3099,6 +3346,7 @@ async function main(): Promise<void> {
     deathControls.update();
     commonIllness.update();
     careerAutonomy.update();
+    careerMinigameControls.update();
     syncNewHousemateButton();
     syncEditHousemateButton();
     peoplePanel.update(nowMs);
@@ -3109,6 +3357,11 @@ async function main(): Promise<void> {
     affinitiesPanel.update(nowMs);
     bedAssignmentPanel.update(nowMs);
     careerPanel.update(nowMs);
+    cardGamePanel.update();
+    gatheringPanel.update();
+    careerMinigameHost.update(nowMs);
+    careerMinigameToast.update(nowMs);
+    syncDockCareerMinigame();
     if (activityLogSamplerTimer === null) {
       activityLogPanel.update();
     } else {

@@ -1,0 +1,264 @@
+#card-game-panel {
+  position: fixed;
+  top: calc(max(8px, env(safe-area-inset-top)) + 40px);
+  right: max(8px, env(safe-area-inset-right));
+  width: min(370px, calc(100vw - 16px));
+  max-height: calc(100dvh - 180px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--hud-bg);
+  color: var(--hud-text);
+  border: 1px solid var(--hud-edge);
+  border-radius: 8px;
+  box-shadow: 0 10px 28px #0008;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  z-index: 7;
+}
+
+#card-game-panel[hidden],
+body[data-building='true'] #card-game-panel {
+  display: none;
+}
+
+.card-game-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card-game-header h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.card-game-close {
+  min-height: 28px;
+  padding: 2px 10px;
+}
+
+.card-game-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.card-game-body p {
+  margin: 0;
+}
+
+.card-game-section-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--hud-muted);
+}
+
+.card-game-subtitle {
+  font-size: 13px;
+  color: var(--hud-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.card-game-note {
+  font-size: 12px;
+  color: var(--hud-muted);
+  overflow-wrap: anywhere;
+}
+
+.card-game-warning {
+  color: var(--hud-danger);
+}
+
+.card-game-durations {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.card-game-pill[aria-pressed='true'] {
+  background: #29313a;
+  border-color: var(--need-fill);
+}
+
+.card-game-companions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.card-game-companion {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--hud-edge);
+  border-radius: 6px;
+  background: #1d1e26;
+  cursor: pointer;
+}
+
+.card-game-companion.is-unavailable {
+  opacity: 0.72;
+  cursor: default;
+}
+
+.card-game-companion input[type='checkbox'] {
+  margin: 3px 0 0;
+}
+
+.card-game-companion-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.card-game-summary {
+  font-size: 12px;
+  color: var(--hud-text);
+}
+
+.card-game-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--hud-edge);
+  border-radius: 6px;
+  background: #1d1e26;
+}
+
+.card-game-box-title {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.card-game-tallies {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card-game-tally-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-game-warmth {
+  font-size: 12px;
+  color: var(--career-up, #7fc98a);
+}
+
+.card-game-cheat-method {
+  font-size: 13px;
+  color: var(--hud-text);
+}
+
+.card-game-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card-game-witness {
+  border-color: #7c4743;
+}
+
+.card-game-feeling-shift {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--hud-danger);
+}
+
+.card-game-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.card-game-primary,
+.card-game-secondary {
+  flex: 1 1 auto;
+}
+
+.card-game-end {
+  padding-inline: 14px;
+}
+
+#dock-card-game {
+  min-height: 20px;
+  padding: 1px 7px;
+  font-size: 11px;
+  line-height: 1.2;
+  flex: 0 0 auto;
+}
+
+#dock-card-game[aria-pressed='true'] {
+  background: #29313a;
+  border-color: var(--need-fill);
+  color: var(--need-fill);
+}
+
+#dock-card-game[hidden] {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  #card-game-panel {
+    top: auto;
+    bottom: var(--card-game-bottom, 180px);
+    left: max(8px, env(safe-area-inset-left));
+    width: auto;
+    max-height: calc(100dvh - var(--card-game-bottom, 180px) - max(8px, env(safe-area-inset-top)));
+    gap: 8px;
+    padding: 10px;
+  }
+  #card-game-panel .card-game-body {
+    gap: 8px;
+  }
+  #card-game-panel .card-game-companion {
+    padding: 6px 8px;
+  }
+}
+
+@media (max-height: 480px) and (min-width: 601px) {
+  #card-game-panel {
+    top: calc(max(8px, env(safe-area-inset-top)) + 48px);
+    padding: 10px;
+  }
+}
+
+@media (any-pointer: coarse) and (min-width: 601px) and (min-height: 481px) {
+  #card-game-panel {
+    top: calc(max(8px, env(safe-area-inset-top)) + 52px);
+  }
+}
+
+@media (max-width: 600px), (max-height: 480px) {
+  .card-game-close,
+  .card-game-pill,
+  .card-game-actions .hud-button {
+    min-height: 44px;
+  }
+}
+
+@media (pointer: coarse) {
+  .card-game-close,
+  .card-game-pill,
+  .card-game-actions .hud-button {
+    min-height: 44px;
+  }
+}

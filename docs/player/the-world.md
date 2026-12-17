@@ -66,6 +66,18 @@ You can still send a worker who is home sick with the [Career tab's Go to work b
 
 There is no limit on sick days. A worker stays home on every shift that starts while they are too ill.
 
+### Shift minigames {#career-minigames}
+
+All 32 jobs across the 8 career paths have an optional shift minigame that can appear during an attended shift. A worker's first shift in a job starts a shift minigame offer near the middle of the shift, and later shifts in that job have a chance to offer one too. At most one offer is open for the household at any time, and each worker receives at most one offer per shift.
+
+An offer appears in an offer card for 30 real-world seconds without pausing household time, alongside a prompt in that worker's [Career tab](ui-elements/#career-minigame-ui) (and the task's action button in the [dock](ui-elements/#household) if the offer card is hidden behind another panel on a phone while that worker is selected). Ignoring the card, choosing **Dismiss**, leaving the minigame early, or turning off **Offer Sims shift minigames** in [Options](ui-elements/#options) carries no penalty to pay, needs, mood, or weekly reviews.
+
+Opening a shift minigame pauses household time until you finish or choose **Leave shift minigame** (or press Escape), then returns the clock to its previous speed. Finishing all steps, choosing **Leave shift minigame** (or pressing Escape), or letting the minigame timer run out keeps whatever bonus you already earned up to that job's shift limit ($12 to $40 depending on the job level). Any bonus earned is added directly to Funds right away and recorded in the [Log](ui-elements/#log) under Career.
+
+:::illustration career-minigame-offer
+
+:::illustration career-minigame-modal
+
 ## Bills {#bills}
 
 The household pays four bills on the first day of each month: Rent, Electricity, Water and Transportation. A new household starts with enough money for its first month's bills. Each bill charges for the month that just ended. A month is seven days, so every month starts on a Monday.
@@ -89,6 +101,12 @@ Confirmed walls and doorways define the home's rooms. Room names help you identi
 Doorways permit travel and daylight. Windows permit daylight while blocking travel. [Build](home-and-controls/#build) keeps edits in a draft. If the draft cuts off ground or makes people or objects unreachable, the game highlights the affected area and asks you to review it before confirming.
 
 Floor grime comes from actual use on eligible flooring. Grass and street do not accumulate it. Surfaces can become dirty through use, and food preparation creates dishes and bin waste. These are household work rather than seasonal weather effects.
+
+## Persistent neighbors and visitors {#neighborhood}
+
+Six neighbors live in four nearby households outside your lot. Each neighbor keeps an individual name, career, work shift, personality, recurring habit, and directional feeling history toward your housemates and other neighbors. Their background schedules and locations update on the hour so someone working a day or night shift is away at their workplace while others are at home.
+
+You can view every neighbor's current status under Neighbors in [People](ui-elements/#people), and invite neighbors over for a [dinner get-together](activities/#gatherings). While visiting your lot, guests arrive as live characters who can socialize, sit down, eat, and act out recurring personal habits. Visitors are kept separate from your household: they cannot be selected as your active person, do not share your household bank account beyond the host's meal prep, do not claim household beds, and do not take jobs or chores from your housemates. When a visit ends or a visitor's own work shift approaches, they walk off the lot and carry any updated friendships, habits, and memories back to their neighborhood household.
 
 ## Death and grief {#death}
 

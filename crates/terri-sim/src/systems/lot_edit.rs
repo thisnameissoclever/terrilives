@@ -151,6 +151,78 @@ pub fn drain_commands(world: &mut World) {
                 flush_ordinary(world);
                 crate::illness::set_common(world, enabled);
             }
+            SimCommand::StartCardGame {
+                host,
+                table,
+                guests,
+                duration_ticks,
+            } => {
+                flush_ordinary(world);
+                crate::card_games::start_from_command(world, host, table, guests, duration_ticks);
+            }
+            SimCommand::EndCardGame { session_id } => {
+                flush_ordinary(world);
+                crate::card_games::end_from_command(world, session_id);
+            }
+            SimCommand::ScheduleGathering {
+                host,
+                start_hour,
+                guest_sim_ids,
+                include_plus_ones,
+            } => {
+                flush_ordinary(world);
+                crate::gatherings::schedule_from_command(
+                    world,
+                    host,
+                    start_hour,
+                    guest_sim_ids,
+                    include_plus_ones,
+                );
+            }
+            SimCommand::IntroduceGatheringGuest {
+                actor,
+                guest_sim_id,
+                target_sim_id,
+            } => {
+                flush_ordinary(world);
+                crate::gatherings::introduce_from_command(
+                    world,
+                    actor,
+                    guest_sim_id,
+                    target_sim_id,
+                );
+            }
+            SimCommand::CallGatheringDinner { actor } => {
+                flush_ordinary(world);
+                crate::gatherings::call_dinner_from_command(world, actor);
+            }
+            SimCommand::EndGathering { cancel } => {
+                flush_ordinary(world);
+                crate::gatherings::end_from_command(world, cancel);
+            }
+            SimCommand::SetCareerMinigamesEnabled { enabled } => {
+                flush_ordinary(world);
+                crate::career_minigames::set_enabled_from_command(world, enabled);
+            }
+            SimCommand::DismissCareerMinigame { offer_id, expired } => {
+                flush_ordinary(world);
+                crate::career_minigames::dismiss_from_command(world, offer_id, expired);
+            }
+            SimCommand::SettleCareerMinigame {
+                offer_id,
+                bonus_cents,
+                score,
+                max_score,
+            } => {
+                flush_ordinary(world);
+                crate::career_minigames::settle_from_command(
+                    world,
+                    offer_id,
+                    bonus_cents,
+                    score,
+                    max_score,
+                );
+            }
             SimCommand::PlaceObject {
                 object,
                 x,

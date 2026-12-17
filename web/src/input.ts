@@ -70,6 +70,7 @@ import {
   screenY,
 } from './render/iso.js';
 import {
+  NOTHING,
   NOTHING_MENU,
   menuEntries,
   surfaceMenuEntries,
@@ -77,6 +78,7 @@ import {
   floorMenuEntries,
   socialMenuEntries,
   type MenuAction,
+  type MenuEntry,
   type Menu,
 } from './ui/object-menu.js';
 
@@ -786,6 +788,7 @@ export interface CommandSink {
   talkToFirst(agent: number, target: number, interaction: number): boolean;
   cancelIntents(agent: number): boolean;
   selectedIndex(): number | null;
+  isVisitor?(entity: number): boolean;
 }
 
 /**
@@ -856,6 +859,10 @@ export interface InteractionSource {
   pendingBookCommands?(): number;
   choreOptions?(entity:number):Uint32Array;
   floorChoreAt?(x:number,y:number):Uint32Array;
+  activeCardGames?(): readonly { readonly table: number }[];
+  cardGameSetup?(host: number, table: number): unknown;
+  entityCardGame?(entity: number): { readonly table: number } | null;
+  activeGathering?(): unknown;
   interactionLabels(entity: number): readonly string[];
   /**
    * What to call the thing under the pointer, for the flyout's heading.
@@ -921,6 +928,7 @@ export function handleLeftClick(
   onOrderAttempt: () => void = () => {},
   onBookPicked: (copy: number) => void = () => {},
   displayedPick:Pick|null|undefined=undefined,
+  onVisitorPicked: (entity: number) => void = () => {},
 ): LeftClickOutcome {
   if (point === null) return { kind: 'none' };
   const pick = displayedPick===undefined?pickSprite(
@@ -933,6 +941,10 @@ export function handleLeftClick(
     reducedMotion,
   ):displayedPick;
   if (pick?.bookCopy !== undefined) { onBookPicked(pick.bookCopy); return { kind: 'none' }; }
+  if (pick !== null && pick.isAgent && target.isVisitor?.(pick.entity) === true) {
+    onVisitorPicked(pick.entity);
+    return { kind: 'none' };
+  }
   const interaction = pick !== null && !pick.isAgent
     ? target.defaultInteraction?.(pick.entity) ?? LEFT_CLICK_INTERACTION
     : LEFT_CLICK_INTERACTION;
@@ -1059,17 +1071,46 @@ export function resolveRightClick(
   }
   if (pick.bookCopy !== undefined) return { title: 'Book', book: pick.bookCopy, entries: [{ label: 'Recover book', enabled: (target.canRecoverBook?.(pick.bookCopy) ?? false) && (target.pendingBookCommands?.() ?? 0) === 0, action: { kind: 'recover-book', copy: pick.bookCopy } }] };
   if (pick.isAgent) {
-    if (target.selectedIndex() === null) return null;
-    // The selected sim itself: nothing to do but close. A DIFFERENT
+    const inCardGame = target.entityCardGame?.(pick.entity) != null;
+    const visitor = target.isVisitor?.(pick.entity) === true;
+    if (target.selectedIndex() === null) {
+      if (!inCardGame && !visitor) return null;
+      const entries: MenuEntry[] = [];
+      if (inCardGame) {
+        entries.push({ label: 'View card game', enabled: true, action: { kind: 'view-card-game', entity: pick.entity } });
+      }
+      if (visitor) {
+        entries.push({ label: 'View get-together', enabled: true, action: { kind: 'view-gathering' } });
+      }
+      return {
+        title: target.entityName(pick.entity),
+        person: pick.entity,
+        entries,
+      };
+    }
+    // The selected sim itself: nothing to do but close, unless in a card game. A DIFFERENT
     // sim: the social vocabulary - "walk over and chat" - which is the
     // [A-11] talk command's front door. The comparison is by entity
     // index because that is what selection stores and what the TalkTo
     // command will carry.
-    if (pick.entity === target.selectedIndex()) return NOTHING_MENU;
+    if (pick.entity === target.selectedIndex()) {
+      return inCardGame
+        ? {
+            title: target.entityName(pick.entity),
+            person: pick.entity,
+            entries: [
+              { label: 'View card game', enabled: true, action: { kind: 'view-card-game', entity: pick.entity } },
+              NOTHING,
+            ],
+          }
+        : NOTHING_MENU;
+    }
     return socialMenuEntries(
       target.entityName(pick.entity),
       target.socialLabels(),
       pick.entity,
+      inCardGame,
+      visitor,
     );
   }
   if (pick.cleanup) return dishMenuEntries(pick.cleanup.surface, pick.cleanup.dishes, target.selectedIndex() !== null);
@@ -1158,7 +1199,7 @@ export function dispatchMenuAction(
   placement: OrderPlacement = 'front',
   onOrderAttempt: () => void = () => {},
 ): boolean {
-  if (action.kind === 'build' || action.kind === 'buy-book' || action.kind === 'sell-book' || action.kind === 'recover-book') return false;
+  if (action.kind === 'build' || action.kind === 'buy-book' || action.kind === 'sell-book' || action.kind === 'recover-book' || action.kind === 'play-cards' || action.kind === 'view-card-game' || action.kind === 'plan-gathering' || action.kind === 'view-gathering') return false;
   const agent = sink.selectedIndex();
   if (agent === null) return false;
   if (action.kind !== 'cancel') onOrderAttempt();
@@ -1392,6 +1433,7 @@ export function attachPointerInput(
   onBookPicked: (copy: number) => void = () => {},
   displayedPick?:(point:CanvasPoint)=>Promise<Pick|null|undefined>,
   adminCorner?: AdminCornerPress,
+  onVisitorPicked: (entity: number) => void = () => {},
 ): void {
   let pickGeneration=0;
   const withPick=(point:CanvasPoint|null,apply:(pick:Pick|null|undefined)=>void)=>{
@@ -1619,6 +1661,7 @@ export function attachPointerInput(
       onOrderAttempt,
       onBookPicked,
       pick,
+      onVisitorPicked,
     );
     reportCommandOutcome(outcome, onCommandAccepted, onCommandRejected);
     });

@@ -7,7 +7,9 @@ use terri_core::{
 };
 
 fn people(world: &World) -> Vec<(u32, Entity)> {
-    let Some(mut q) = world.try_query_filtered::<(Entity, &SimId), With<Agent>>() else {
+    let Some(mut q) =
+        world.try_query_filtered::<(Entity, &SimId), (With<Agent>, Without<terri_core::Visitor>)>()
+    else {
         return vec![];
     };
     let mut people: Vec<_> = q

@@ -32,6 +32,7 @@ On a narrow screen, scroll a table sideways to read its remaining columns. With 
 | Desk chair: Sit | Comfort | No correspondence benefit | No Social |
 | Pool lounger: Sit | Comfort | Sitting provides no swimming or sun-related need reward | No Social |
 | Dining table: Sit | Comfort through a real chair | No Hunger; requires a usable chair | No Social |
+| Dining table: Play cards | Fun, Social, and occupied chair's Comfort | Requires at least two free, reachable chairs and no conflicting shift or commitment | Playing together warms friendships; catching a cheat harms feelings |
 | Bookcase: Read book | Fun, with actual reading-seat effects | Requires an available reachable copy; taste and familiarity matter | Conditional shared reading |
 | Ottoman, sofa, armchair, dining chair or desk chair: Read a book | Fun and the reading action's Comfort | Real book and usable seat required; models differ | Conditional shared reading |
 | Reading armchair: Sit and read | Fun and Comfort | Real book required; differs from its plain Sit action | Conditional shared reading |
@@ -153,6 +154,20 @@ A book left on the floor, by someone who had to leave for work or by someone who
 Handle correspondence at a desk supplies Social and Fun while the person works alone, with an Energy cost. It is an option for a one-person household. It does not directly change their opinion of another named housemate.
 
 Exercise supplies Fun and practice in Fitness while costing Energy and Hygiene. Watching fish supplies Fun and Comfort. Two eligible people can gain company from matching use on separate bikes or aquariums; one person standing nearby is not a participant.
+
+## Household card games {#card-games}
+
+Select a living housemate, open an idle dining table's menu, and choose **Play cards** to invite one to three companions for 1, 2, or 3 game hours, or let housemates sit down for a game on their own during free daytime hours. A dining table needs at least two free, reachable chairs. Inviting someone pulls them away from ordinary leisure or casual chat, while nobody joins if they have player orders, are eating, cooking, bathing, swimming, carrying a book, doing a chore, sleeping, urgently needing care, refusing a known cheater, or due for a work shift before the planned game and travel buffer finish.
+
+Playing cards refills Fun and Social alongside each chair's Comfort without pausing household time. Select **View card game** on an active table or any player, or **View game** in the bottom dock, to inspect the live table, hands won, friendship progress, or any caught cheat, or press **End game** to stop it early. Closing the panel leaves the game running. See [card games and cheating](relationships/#card-games).
+
+## Hosting dinner get-togethers {#gatherings}
+
+Select a living housemate to host, then choose **Plan get-together** in [People](ui-elements/#people) or from a clean dining table's right-click or long-press menu to open **Invite neighbors** without pausing game time. Pick **Now** or an upcoming evening start hour (rolling over to the next weekday once an evening hour has passed), select one or more neighbors (plus any available sibling as an optional plus-one), review the $9-per-diner meal preparation bill covering your housemates plus attending guests, and choose **Pay and send invitations**.
+
+Neighbors whose work shift overlaps the first three hours starting at the chosen start time (within the four-hour get-together) or who still distrust the host after catching them cheating at cards are disabled directly in **Invite neighbors**, while exhausted neighbors decline automatically after invitations are sent without adding to your bill. Choosing **Cancel get-together** on a scheduled future-hour get-together before its start time refunds 100% of that bill; choosing **Now** starts the get-together immediately with **End get-together** and no refund, even while guests are still **On the way**.
+
+Once guests arrive, open **Dinner at ...** from **View get-together** in the bottom dock or on any dining table or visiting guest. Choose **Greet** or **Introduce** to help an arrived guest and an unmet on-lot resident get to know each other, choose **Call everyone to dinner** once per get-together after a guest arrives to refill Hunger and warm feelings from diners toward the host and half as much back (whether or not every diner has a table chair), or choose **End get-together** to send visitors home early. See [get-togethers and neighbors](relationships/#gatherings).
 
 ## Chat and Fight {#talk-and-fight}
 

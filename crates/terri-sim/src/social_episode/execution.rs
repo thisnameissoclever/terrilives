@@ -267,6 +267,11 @@ pub(super) fn cancel_waits_for_departure(world: &mut World, recipient: Entity) {
     }
 }
 
+pub(crate) fn interrupt_casual(world: &mut World, person: Entity) {
+    redirect_recipient(world, person);
+    detach(world, person, true);
+}
+
 pub(crate) fn forget_person(world: &mut World, person: Entity) {
     redirect_recipient(world, person);
     detach(world, person, true);

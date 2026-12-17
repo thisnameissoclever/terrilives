@@ -30,6 +30,8 @@ export const KIND = {
   illnessEnded: 15,
   /** Illness slice 2: a worker stayed home sick when a shift started, under Career. */
   sickDay: 16,
+  /** Career minigames (#397): a shift minigame settled with a positive cash bonus. */
+  careerBonus: 17,
 } as const;
 
 /** Flags in bits 16 to 23 of word 2: the actor's or the other person's Social total is partial. */

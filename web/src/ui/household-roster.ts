@@ -7,6 +7,7 @@ export interface HouseholdRosterSource {
   ids(): Uint32Array;
   simIds(): Uint32Array;
   simName(entityIndex: number): string;
+  isVisitor?(entityIndex: number): boolean;
   deathWarning?(entityIndex: number): string;
   /** The kind label of a housemate's illness, such as "Cold", or '' when they are well (issue 380). */
   illnessLabelOf?(entityIndex: number): string;
@@ -64,6 +65,7 @@ export function householdMembers(source: HouseholdRosterSource): HouseholdMember
     const entity = ids[row];
     const simId = simIds[row];
     if (simId === 0xffff_ffff) continue;
+    if (source.isVisitor?.(entity) === true) continue;
     const name = source.simName(entity);
     if (name === '') continue;
     const warning = source.deathWarning?.(entity);

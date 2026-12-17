@@ -150,4 +150,45 @@ describe('keyboard targets', () => {
       textContent: 'That person could not be selected',
     });
   });
+
+  it('opens View get-together menu for visiting neighbors even when nobody is selected', () => {
+    const visitorSource = (selected: number | null): KeyboardTargetSource => ({
+      ...source(selected),
+      isVisitor: (entity) => entity === 9,
+    });
+
+    const unselected = new KeyboardTargetController(visitorSource(null), {
+      hidden: true,
+      textContent: '',
+    });
+    unselected.cycle(-1);
+    expect(unselected.activate()).toEqual({
+      kind: 'menu',
+      menu: {
+        title: 'Nadia',
+        person: 9,
+        entries: [
+          { label: 'View get-together', enabled: true, action: { kind: 'view-gathering' } },
+        ],
+      },
+    });
+
+    const selected = new KeyboardTargetController(visitorSource(4), {
+      hidden: true,
+      textContent: '',
+    });
+    selected.cycle(-1);
+    expect(selected.activate()).toEqual({
+      kind: 'menu',
+      menu: {
+        title: 'Nadia',
+        person: 9,
+        entries: [
+          { label: 'View get-together', enabled: true, action: { kind: 'view-gathering' } },
+          { label: 'Talk', action: { kind: 'talk', target: 9, interaction: 0 } },
+          { label: 'Clear orders', divider: true, action: { kind: 'cancel' } },
+        ],
+      },
+    });
+  });
 });

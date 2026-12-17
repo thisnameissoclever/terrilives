@@ -182,6 +182,16 @@
     "harmsFeelings": false
   },
   {
+    "label": "Dining table: Play cards",
+    "helps": [
+      "Fun",
+      "Social",
+      "Comfort"
+    ],
+    "costs": [],
+    "harmsFeelings": true
+  },
+  {
     "label": "Bookcase: Read book",
     "helps": [
       "Fun",

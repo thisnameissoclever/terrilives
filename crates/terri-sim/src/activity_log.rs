@@ -99,10 +99,14 @@ pub enum LogKind {
     /// Illness slice 2: a worker stayed home sick when a shift started.
     /// `label` is the illness kind's label and `v0` its code.
     SickDay = 16,
+    /// Career minigames (issue #397): a worker earned a positive bonus from
+    /// an optional shift minigame. `label` is the job's title, `v0` is
+    /// `bonus_cents`, `v1` is `score`, and `v2` is `max_score`.
+    CareerBonus = 17,
 }
 
 impl LogKind {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::ActionDone,
         Self::ChatDone,
         Self::FightDone,
@@ -119,6 +123,7 @@ impl LogKind {
         Self::IllnessBegan,
         Self::IllnessEnded,
         Self::SickDay,
+        Self::CareerBonus,
     ];
 
     pub fn from_code(code: u8) -> Option<Self> {
@@ -1046,6 +1051,35 @@ impl ActivityLog {
         );
     }
 
+    /// Kind 17: a shift minigame settled with a positive cash bonus (`#397`).
+    /// `label` is the held job's title, `v0` is `bonus_cents`, `v1` is `score`,
+    /// and `v2` is `max_score`.
+    pub(crate) fn career_bonus(
+        &mut self,
+        pack: &'static ContentPack,
+        tick: u64,
+        actor: u32,
+        career: u32,
+        bonus_cents: i64,
+        score_out_of: (u16, u16),
+    ) {
+        if !self.enabled || bonus_cents <= 0 {
+            return;
+        }
+        let (score, max_score) = score_out_of;
+        let label = pack
+            .careers
+            .get(career as usize)
+            .map_or(NONE, |job| labels(pack).index(&job.label));
+        self.push(
+            LogRecord::new(LogKind::CareerBonus, CAREER, tick, actor)
+                .with_label(label)
+                .with_value(0, bonus_cents.clamp(0, i64::from(i32::MAX)) as i32)
+                .with_value(1, i32::from(score))
+                .with_value(2, i32::from(max_score)),
+        );
+    }
+
     /// Kind 9: each skill `actor` took to a new level. The link pass makes
     /// it a child of the action or chat in the same tick that crossed it; a
     /// recipe step's level-up before its recipe finishes stays its own line.
@@ -1144,7 +1178,14 @@ impl ActivityLog {
             return;
         }
         self.close_nuisances(pack, tick, day_ticks);
-        self.link(labels(pack).index(RelationshipCause::MealShared.log_label()));
+        let labels = labels(pack);
+        let meal = labels.index(RelationshipCause::MealShared.log_label());
+        let standalone = [
+            labels.index(RelationshipCause::CardGame.log_label()),
+            labels.index(RelationshipCause::GatheringIntroduction.log_label()),
+            labels.index(RelationshipCause::GatheringDinner.log_label()),
+        ];
+        self.link(meal, &standalone);
         self.unlinked = self.next_seq;
         self.scratch.feelings.clear();
     }
@@ -1181,7 +1222,7 @@ impl ActivityLog {
     /// washed batch of dishes, joins the appreciated person's own action
     /// line instead; with neither it stays a line of its own. Every feeling
     /// shows under Social, so none is a line no filter shows.
-    fn link(&mut self, meal: u32) {
+    fn link(&mut self, meal: u32, standalone: &[u32]) {
         // Sequence numbers rise through the ring, so this pass's records
         // are its tail.
         let first = (0..self.len)
@@ -1192,6 +1233,7 @@ impl ActivityLog {
             let Some(kind) = record.kind() else {
                 continue;
             };
+            let is_standalone = standalone.contains(&record.label());
             let nearest = |rule: &dyn Fn(&LogRecord) -> bool| {
                 (first..child)
                     .rev()
@@ -1199,9 +1241,9 @@ impl ActivityLog {
                     .map(|offset| *self.at(offset))
                     .find(|candidate| rule(candidate))
             };
-            let parent =
-                nearest(&|candidate| adopts(candidate, kind, &record, meal)).or_else(|| {
-                    (kind == LogKind::Feeling && record.label() != meal)
+            let parent = nearest(&|candidate| adopts(candidate, kind, &record, meal, standalone))
+                .or_else(|| {
+                    (kind == LogKind::Feeling && record.label() != meal && !is_standalone)
                         .then(|| nearest(&|candidate| adopts_unclaimed_feeling(candidate, &record)))
                         .flatten()
                 });
@@ -1224,8 +1266,15 @@ impl ActivityLog {
 /// a performed chore to the action that did it, a feeling to the chore
 /// outcome it answers, a diner's appreciation of the cook to the meal the
 /// diner finished, and a skill level to the action or chat that crossed it
-/// ([AL-record]). `meal` is the label of the meal appreciation cause.
-fn adopts(parent: &LogRecord, kind: LogKind, child: &LogRecord, meal: u32) -> bool {
+/// ([AL-record]). `meal` is the label of the meal appreciation cause and
+/// `standalone` social causes stay top-level Social entries.
+fn adopts(
+    parent: &LogRecord,
+    kind: LogKind,
+    child: &LogRecord,
+    meal: u32,
+    standalone: &[u32],
+) -> bool {
     match (kind, parent.kind()) {
         (LogKind::Duty, Some(LogKind::ChoresThisWeek)) => parent.actor() == child.actor(),
         (LogKind::ChoreOutcome, Some(LogKind::ActionDone)) => {
@@ -1233,7 +1282,9 @@ fn adopts(parent: &LogRecord, kind: LogKind, child: &LogRecord, meal: u32) -> bo
                 && parent.actor() == child.actor()
         }
         (LogKind::Feeling, Some(LogKind::ChoreOutcome)) => {
-            child.label() != meal && parent.involves(child.other())
+            child.label() != meal
+                && !standalone.contains(&child.label())
+                && parent.involves(child.other())
         }
         (LogKind::Feeling, Some(LogKind::ActionDone)) => {
             child.label() == meal && parent.actor() == child.actor()

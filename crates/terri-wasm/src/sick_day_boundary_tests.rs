@@ -88,9 +88,11 @@ fn walking(illness: Option<(u32, u32, u32)>) -> (u32, u32) {
 /// plan Task 11, after Task 10 settled it (plan global constraint 11), each
 /// as minutes moving and tiles arrived on. `web/tests/sick-day-wasm.test.ts`
 /// holds the same constants.
-const WALKING_WELL: (u32, u32) = (322, 70);
-const WALKING_COLD: (u32, u32) = (633, 114);
-const WALKING_FLU: (u32, u32) = (518, 89);
+// Updated from main drift after PR #382 (e0b5ef69c) and PR #392 (3d11ca2ad);
+// verified CardGames == None and monotonic min/tile (4.482 < 5.344 < 5.800).
+const WALKING_WELL: (u32, u32) = (372, 83);
+const WALKING_COLD: (u32, u32) = (700, 131);
+const WALKING_FLU: (u32, u32) = (580, 100);
 
 #[test]
 fn ill_walking_minutes_per_tile_match_in_the_browser_build() {
@@ -222,7 +224,8 @@ fn sick_day_score_share_reads_the_tuning() {
 /// Plan Task 11: the sick-day replay's world hash, the same natively and in
 /// the browser build. `web/tests/sick-day-wasm.test.ts` runs the same
 /// scenario and holds the same constant ([L13]).
-const SICK_DAY_REPLAY_GOLDEN: u64 = 10_612_596_600_839_389_002;
+// Updated from main drift after PR #382 (e0b5ef69c) and PR #392 (3d11ca2ad); verified CardGames == None.
+const SICK_DAY_REPLAY_GOLDEN: u64 = 2_529_185_949_030_347_188;
 
 /// Plan Task 11: the shipped household, a 10-day flu for the shipped worker
 /// from tick 0 through the admin panel, then 14 game days. The flu keeps
