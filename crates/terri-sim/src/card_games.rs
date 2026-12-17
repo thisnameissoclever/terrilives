@@ -2100,10 +2100,12 @@ pub(crate) fn setup_view(world: &World, host: u32, table: u32) -> Option<CardGam
         .min(u8::MAX as usize) as u8;
     let host_reason = if table_busy {
         Some(CardDeclineReason::TableBusy)
+    } else if let Some(reason) = host_personal_reason {
+        Some(reason)
     } else if free_chairs < MIN_PLAYERS as u8 {
         Some(CardDeclineReason::NoSeat)
     } else {
-        host_personal_reason
+        None
     };
     Some(CardGameSetupView {
         table,

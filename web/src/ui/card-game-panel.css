@@ -14,7 +14,6 @@
   border: 1px solid var(--hud-edge);
   border-radius: 8px;
   box-shadow: 0 10px 28px #0008;
-  overflow-y: auto;
   overscroll-behavior: contain;
   z-index: 7;
 }
@@ -29,6 +28,7 @@ body[data-building='true'] #card-game-panel {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .card-game-header h2 {
@@ -46,6 +46,8 @@ body[data-building='true'] #card-game-panel {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .card-game-body p {
@@ -56,12 +58,14 @@ body[data-building='true'] #card-game-panel {
   font-size: 12px;
   font-weight: 700;
   color: var(--hud-muted);
+  flex-shrink: 0;
 }
 
 .card-game-subtitle {
   font-size: 13px;
   color: var(--hud-muted);
   font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
 }
 
 .card-game-note {
@@ -72,12 +76,14 @@ body[data-building='true'] #card-game-panel {
 
 .card-game-warning {
   color: var(--hud-danger);
+  flex-shrink: 0;
 }
 
 .card-game-durations {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .card-game-pill[aria-pressed='true'] {
@@ -85,10 +91,35 @@ body[data-building='true'] #card-game-panel {
   border-color: var(--need-fill);
 }
 
+.card-game-pill:hover:not(:disabled):not([aria-pressed='true']) {
+  border-color: #5c687c;
+  background: #252b36;
+}
+
 .card-game-companions {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+}
+
+.card-game-companions::-webkit-scrollbar {
+  width: 8px;
+}
+
+.card-game-companions::-webkit-scrollbar-track {
+  background: #14171f;
+  border-radius: 4px;
+}
+
+.card-game-companions::-webkit-scrollbar-thumb {
+  background: #9aa9bf;
+  border-radius: 4px;
+  border: 1px solid #14171f;
 }
 
 .card-game-companion {
@@ -122,6 +153,7 @@ body[data-building='true'] #card-game-panel {
 .card-game-summary {
   font-size: 12px;
   color: var(--hud-text);
+  flex-shrink: 0;
 }
 
 .card-game-box {
@@ -156,20 +188,46 @@ body[data-building='true'] #card-game-panel {
   font-variant-numeric: tabular-nums;
 }
 
+.card-game-tally-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--hud-muted);
+}
+
+#card-game-panel .hud-button:disabled {
+  opacity: 1;
+  color: #a6b4c8;
+  background: #1b2029;
+  border-color: #414a59;
+  cursor: not-allowed;
+}
+
 .card-game-warmth {
   font-size: 12px;
+  color: var(--hud-muted);
+  flex-shrink: 0;
+}
+
+.card-game-warmth.is-active {
   color: var(--career-up, #7fc98a);
 }
 
 .card-game-cheat-method {
   font-size: 13px;
   color: var(--hud-text);
+  flex-shrink: 0;
 }
 
 .card-game-cards {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .card-game-witness {
@@ -187,29 +245,31 @@ body[data-building='true'] #card-game-panel {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .card-game-primary,
-.card-game-secondary {
+.card-game-secondary,
+.card-game-end {
   flex: 1 1 auto;
 }
 
-.card-game-end {
-  padding-inline: 14px;
-}
-
 #dock-card-game {
-  min-height: 20px;
-  padding: 1px 7px;
+  min-height: 22px;
+  padding: 2px 8px;
   font-size: 11px;
+  font-weight: 600;
   line-height: 1.2;
+  color: var(--hud-text);
+  background: #242934;
+  border-color: #556275;
   flex: 0 0 auto;
 }
 
 #dock-card-game[aria-pressed='true'] {
-  background: #29313a;
+  background: #233340;
   border-color: var(--need-fill);
-  color: var(--need-fill);
+  color: var(--hud-text);
 }
 
 #dock-card-game[hidden] {
@@ -223,14 +283,17 @@ body[data-building='true'] #card-game-panel {
     left: max(8px, env(safe-area-inset-left));
     width: auto;
     max-height: calc(100dvh - var(--card-game-bottom, 180px) - max(8px, env(safe-area-inset-top)));
-    gap: 8px;
-    padding: 10px;
+    gap: 6px;
+    padding: 8px 10px;
   }
   #card-game-panel .card-game-body {
-    gap: 8px;
+    gap: 6px;
+  }
+  #card-game-panel .card-game-companions {
+    gap: 5px;
   }
   #card-game-panel .card-game-companion {
-    padding: 6px 8px;
+    padding: 5px 8px;
   }
 }
 

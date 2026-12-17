@@ -543,8 +543,11 @@ fn assert_log_never_changes_the_world(days: usize) -> (Vec<u64>, Vec<LogRecord>)
 /// 0x3d5e_8842_c5c1_4ae3, because Sit there can start and the household's
 /// choices change; measured in a debug build from the failing assertion.
 /// Reconsidering chores and changing their assignment weights changes this run.
-/// Per-tick hashes and the final random state agree in both logging modes.
-const TWO_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x4bef_a6e9_8508_23b9;
+/// Issue #397's `career-minigames-v1` hash block joins per-tick world hashes
+/// while shift offers or shift-end records are active during Days 1-2.
+/// Per-tick hashes and the final random state agree in both logging modes,
+/// and the work-knobs-off run produces this same fold.
+const TWO_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0xba93_f034_6151_3f94;
 
 /// The same fold over twenty game days, measured the same way. Main at
 /// 6d92fc561 measured 0x8381_918c_1bdb_58be; issue 296 moved it for the
@@ -606,7 +609,9 @@ const TWO_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x4bef_a6e9_8508_23b9;
 /// in a release build from the failing assertion.
 /// The chore changes also move the twenty-day run.
 /// The higher empty-need mood penalty moves the twenty-day fold.
-const TWENTY_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0x3284_ea88_570f_a0f3;
+/// Issues #394, #396, and #397 move the twenty-day fold via autonomous
+/// card games, persistent neighborhood initialization, and shift minigame hashes.
+const TWENTY_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0xfbec_dfb2_76a8_4d7a;
 
 /// Issue 309: the two-day fold with the log off, the work lateness limit at
 /// 0 and the work Bladder relief at 0 is the shipped two-day value above
@@ -651,7 +656,8 @@ fn the_twenty_day_fold_without_the_work_knobs_is_unchanged() {
     // from 0x9a0a_3c9b_8e8d_3a26; measured in a release build from the
     // failing assertion.
     // The higher empty-need mood penalty moves this fold too.
-    assert_eq!(fold_without_the_work_knobs(20), 0x9b34_4a29_9860_08d7);
+    // Issues #394, #396, and #397 also move the twenty-day work-knobs-off run.
+    assert_eq!(fold_without_the_work_knobs(20), 0xcb7b_2ab8_54f5_7dc0);
 }
 
 /// The fold of the shipped household's per-tick hashes over `days` game

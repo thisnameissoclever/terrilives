@@ -118,6 +118,7 @@ function guestStatusText(guest: GatheringGuestView): string {
           return 'Declined';
       }
     case 'invited':
+      return 'Invited';
     case 'en_route':
       return 'On the way';
     case 'departed':
@@ -239,7 +240,10 @@ export class GatheringPanel {
     const list = this.root.querySelector<HTMLElement>('.gathering-list');
     if (!list) return;
     const remaining = list.scrollHeight - list.scrollTop - list.clientHeight;
-    list.dataset.moreBelow = remaining > 2 ? 'true' : 'false';
+    const more = remaining > 2;
+    list.dataset.moreBelow = more ? 'true' : 'false';
+    const hint = this.root.querySelector<HTMLElement>('[data-more-hint="true"]');
+    if (hint) hint.hidden = !more;
   }
 
   private fitAboveDock(): void {
@@ -289,11 +293,6 @@ export class GatheringPanel {
           resolvedHour === planner.startHour
             ? planner
             : (this.source.gatheringPlanner(this.target.hostEntity, resolvedHour) ?? planner);
-        this.target = {
-          kind: 'planner',
-          hostEntity: this.target.hostEntity,
-          startHour: livePlanner.startHour,
-        };
         this.syncPlannerSelection(livePlanner);
         const sig = JSON.stringify({
           mode: 'planner',
@@ -490,7 +489,10 @@ export class GatheringPanel {
       pill.setAttribute('aria-pressed', String(planner.startHour === hour));
       pill.addEventListener('click', () => {
         if (this.target.kind === 'planner') {
-          this.target = { ...this.target, startHour: hour };
+          this.target = {
+            ...this.target,
+            startHour: hour === planner.currentHour ? null : hour,
+          };
           this.lastSignature = '';
           this.renderNow(false);
         }
@@ -624,9 +626,14 @@ export class GatheringPanel {
     sendBtn.disabled = invitedTotal === 0 || !canAfford || planner.activeGathering;
     setActionIntent(sendBtn, 'affirmative');
     sendBtn.addEventListener('click', () => {
+      let submitHour = planner.startHour;
+      if (this.target.kind === 'planner' && this.target.startHour === null) {
+        const fresh = this.source.gatheringPlanner(planner.hostEntity, planner.currentHour);
+        submitHour = fresh ? fresh.currentHour : planner.currentHour;
+      }
       const ok = this.source.scheduleGathering(
         planner.hostEntity,
-        planner.startHour,
+        submitHour,
         invitedGuests,
         invitedPlusOnes,
       );
@@ -642,7 +649,13 @@ export class GatheringPanel {
     });
     actions.append(sendBtn);
 
-    body.append(titleBlock, hours, list, costRow);
+    const moreHint = doc.createElement('p');
+    moreHint.className = 'gathering-meta gathering-more-hint';
+    moreHint.setAttribute('data-more-hint', 'true');
+    moreHint.hidden = true;
+    moreHint.textContent = 'More neighbors below';
+
+    body.append(titleBlock, hours, list, moreHint, costRow);
     if (!canAfford && invitedTotal > 0) {
       const fundsWarning = doc.createElement('p');
       fundsWarning.className = 'gathering-meta gathering-warning';
@@ -672,9 +685,15 @@ export class GatheringPanel {
       leftStatus.className = 'gathering-count-ok';
       leftStatus.textContent = `${onLotCount} ${onLotCount === 1 ? 'guest' : 'guests'} here`;
     } else if (pendingCount > 0) {
-      leftStatus.textContent = active.phase === 'planned'
-        ? `Starts at ${formatTickClock(active.startTick, dayTicks)}`
-        : `${pendingCount} on the way`;
+      if (active.phase === 'planned') {
+        const nowDay = Math.floor(Math.max(0, this.source.clockTick()) / dayTicks);
+        const startDay = Number(active.startTick / BigInt(dayTicks));
+        const clockText = formatTickClock(active.startTick, dayTicks);
+        leftStatus.textContent =
+          startDay > nowDay ? `Starts tomorrow at ${clockText}` : `Starts at ${clockText}`;
+      } else {
+        leftStatus.textContent = `${pendingCount} on the way`;
+      }
     } else {
       leftStatus.textContent = 'No guests attending';
     }
@@ -749,7 +768,19 @@ export class GatheringPanel {
       dinnerBtn.disabled = true;
     } else {
       dinnerBtn.textContent = 'Call everyone to dinner';
-      dinnerBtn.disabled = !active.canCallDinner || actorEntity === null;
+      const dinnerBlocked = !active.canCallDinner || actorEntity === null;
+      dinnerBtn.disabled = dinnerBlocked;
+      if (dinnerBlocked) {
+        const reasonEl = doc.createElement('p');
+        reasonEl.className = 'gathering-meta';
+        reasonEl.textContent =
+          active.phase === 'planned'
+            ? 'Available once the get-together starts and a guest arrives.'
+            : onLotCount === 0
+              ? 'Available once a guest arrives.'
+              : 'Available while the host is home during the get-together.';
+        actions.append(reasonEl);
+      }
       dinnerBtn.addEventListener('click', () => {
         if (actorEntity !== null) this.source.callGatheringDinner(actorEntity);
       });
@@ -768,6 +799,12 @@ export class GatheringPanel {
       }
     });
     actions.append(endBtn);
+    if (isCancel && active.foodCostCents > 0) {
+      const refundNote = doc.createElement('p');
+      refundNote.className = 'gathering-meta';
+      refundNote.textContent = `Canceling before start refunds ${formatDollars(active.foodCostCents)} (100%).`;
+      actions.append(refundNote);
+    }
 
     body.append(statusRow, guestList, actions);
     this.root.replaceChildren(header, body);

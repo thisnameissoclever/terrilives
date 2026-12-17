@@ -107,6 +107,11 @@ body[data-building='true'] #gathering-panel {
   color: var(--hud-text);
 }
 
+.gathering-pill:hover:not(:disabled):not([aria-pressed='true']) {
+  border-color: #5c687c;
+  background: #252b36;
+}
+
 .gathering-list {
   display: flex;
   flex-direction: column;
@@ -116,26 +121,34 @@ body[data-building='true'] #gathering-panel {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-right: 4px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--hud-edge) transparent;
 }
 
 .gathering-list::-webkit-scrollbar {
-  width: 6px;
+  width: 8px;
 }
 
 .gathering-list::-webkit-scrollbar-track {
-  background: transparent;
+  background: #14171f;
+  border-radius: 4px;
 }
 
 .gathering-list::-webkit-scrollbar-thumb {
-  background: var(--hud-edge);
-  border-radius: 3px;
+  background: #9aa9bf;
+  border-radius: 4px;
+  border: 1px solid #14171f;
 }
 
 .gathering-list[data-more-below='true'] {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-  padding-bottom: 4px;
+  box-shadow: inset 0 -14px 12px -12px rgba(0, 0, 0, 0.85);
+}
+
+.gathering-more-hint {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.gathering-more-hint[hidden] {
+  display: none;
 }
 
 .gathering-option {
@@ -227,11 +240,23 @@ body[data-building='true'] #gathering-panel {
   min-height: 36px;
 }
 
+#gathering-panel .hud-button:disabled {
+  opacity: 1;
+  color: #a6b4c8;
+  background: #1b2029;
+  border-color: #414a59;
+  cursor: not-allowed;
+}
+
 #dock-gathering {
-  min-height: 20px;
+  min-height: 22px;
   padding: 2px 8px;
   font-size: 11px;
+  font-weight: 600;
   line-height: 1.2;
+  color: var(--hud-text);
+  background: #242934;
+  border-color: #556275;
   flex: 0 0 auto;
 }
 
@@ -317,6 +342,20 @@ body[data-building='true'] #gathering-panel {
   margin-top: 2px;
   padding: 2px 10px;
   font-size: 12px;
+}
+
+#sim-sheet-more {
+  display: none;
+  margin: 0;
+  padding: 2px 10px 6px;
+  font-size: 12px;
+  color: var(--hud-muted);
+  text-align: right;
+  flex-shrink: 0;
+}
+
+#sim-sheet-content:has(> #sim-people:not([hidden]))[data-more-below='true'] + #sim-sheet-more {
+  display: block;
 }
 
 @media (max-width: 600px) {

@@ -35,11 +35,11 @@ export function formatDeclineReason(reason: CardDeclineReason | null, dayTicks: 
     case 'urgent-need':
       return 'Needs care or rest first';
     case 'busy':
-      return 'Busy with something else';
+      return 'Busy right now';
     case 'refused-cheat':
       return 'Refuses to play after catching them cheating';
     case 'no-seat':
-      return 'No free chair at this table';
+      return 'Not enough free chairs at this table';
     case 'table-busy':
       return 'This table is already in use';
     case 'invalid-duration':
@@ -152,39 +152,61 @@ export function buildSetupModel(
   const validDuration = setup.validDurations.includes(durationTicks)
     ? durationTicks
     : (setup.validDurations[0] ?? Math.max(1, Math.floor(safeDay / 24)));
-  const maxGuests = Math.max(0, Math.min(3, setup.freeChairs - 1));
+  const maxPlayers = Math.min(4, setup.freeChairs);
+  const maxGuests = Math.max(0, maxPlayers - 1);
+  const seatWord = maxPlayers === 1 ? 'seat' : 'seats';
+  const hostBlocked = setup.hostReason !== null;
   const companions = setup.companions.map((option) => {
-    const checked = option.available && selectedGuests.has(option.entity);
-    const atCap = !checked && selectedGuests.size >= maxGuests;
+    const checked = !hostBlocked && option.available && selectedGuests.has(option.entity);
+    const noTableSeats = !hostBlocked && option.available && setup.freeChairs < 2;
+    const atCap = !hostBlocked && !checked && maxGuests > 0 && selectedGuests.size >= maxGuests;
+    const note = !option.available
+      ? companionNote(option, safeDay)
+      : hostBlocked
+        ? (option.nextShiftTick === null ? 'Available once host is free' : companionNote(option, safeDay))
+        : noTableSeats
+          ? 'Not enough free chairs'
+          : atCap
+            ? `Table full (${maxPlayers} ${seatWord})`
+            : companionNote(option, safeDay);
     return {
       entity: option.entity,
       simId: option.simId,
       name: option.name,
       checked,
-      disabled: !option.available || atCap,
-      note: companionNote(option, safeDay),
+      disabled: hostBlocked || !option.available || noTableSeats || atCap,
+      note,
     };
   });
   const chosenNames = companions.filter((c) => c.checked).map((c) => c.name);
-  const eligibleCount = setup.companions.filter((option) => option.available).length;
-  const guestWord = chosenNames.length === 1 ? 'guest' : 'guests';
+  const seatedCount = 1 + chosenNames.length;
   const hostPrefix = hostName ? `Host: ${hostName} · ` : '';
   const endClock = formatGameClock(nowTick + validDuration, safeDay);
-  let guestStatus = `${chosenNames.length} ${guestWord}`;
-  if (chosenNames.length === 0) {
-    guestStatus = 'Select at least 1 guest';
-  } else if (chosenNames.length >= maxGuests && eligibleCount > maxGuests) {
-    guestStatus = `${chosenNames.length} ${guestWord} (table full)`;
-  }
-  const seatSummary = setup.freeChairs < 2
-    ? 'At least two free dining chairs are needed at this table.'
-    : `${hostPrefix}${guestStatus} · Ends by ${endClock}`;
+  const seatStatus = chosenNames.length === 0
+    ? `Select at least 1 player (${maxPlayers} ${seatWord})`
+    : `${seatedCount} of ${maxPlayers} ${seatWord}`;
+  const rawHostReason = formatDeclineReason(setup.hostReason, safeDay);
+  const isTableWideReason = setup.hostReason?.kind === 'no-seat' || setup.hostReason?.kind === 'table-busy';
+  const hostReason = rawHostReason && hostName && !isTableWideReason
+    ? `Host ${hostName}: ${rawHostReason}`
+    : rawHostReason;
+  const seatSummary = setup.hostReason?.kind === 'no-seat' || (!hostBlocked && setup.freeChairs < 2)
+    ? setup.freeChairs === 1
+      ? '1 free dining chair here; at least 2 are needed.'
+      : 'At least two free dining chairs are needed at this table.'
+    : setup.hostReason?.kind === 'table-busy'
+      ? 'A card game is already active at this table.'
+      : hostBlocked
+        ? setup.freeChairs < 2
+          ? `${setup.freeChairs} free ${setup.freeChairs === 1 ? 'chair' : 'chairs'} right now (at least 2 needed).`
+          : `${maxPlayers} ${seatWord} ready once ${hostName || 'the host'} is free.`
+        : `${hostPrefix}${seatStatus} · Ends by ${endClock}`;
 
   return {
     kind: 'setup',
     table: setup.table,
     host: setup.host,
-    hostReason: formatDeclineReason(setup.hostReason, safeDay),
+    hostReason,
     durations: setup.validDurations.map((ticks) => ({
       ticks,
       label: formatDurationLabel(ticks, safeDay),
@@ -193,7 +215,7 @@ export function buildSetupModel(
     companions,
     seatSummary,
     inviteLabel: 'Invite to play',
-    canStart: setup.hostReason === null && chosenNames.length >= 1 && setup.freeChairs >= 2,
+    canStart: !hostBlocked && chosenNames.length >= 1 && setup.freeChairs >= 2,
   };
 }
 
@@ -248,11 +270,11 @@ export function buildSessionModel(
   }
 
   const statusLine = session.phase === 'gathering'
-    ? `Gathering at the table · Ends by ${endClock}`
+    ? `Waiting for everyone to sit down · Ends by ${endClock}`
     : `Hand ${Math.max(1, session.handNumber)} · Ends by ${endClock}`;
   const nameBySim = new Map(session.participants.map((p) => [p.simId, p.name]));
   const lastWinner = session.lastWinnerSimId !== null ? nameBySim.get(session.lastWinnerSimId) ?? null : null;
-  let lastHandLabel = 'Waiting for everyone to sit down.';
+  let lastHandLabel = '';
   if (session.phase === 'playing') {
     lastHandLabel = lastWinner
       ? `${lastWinner} won hand ${session.handNumber}`

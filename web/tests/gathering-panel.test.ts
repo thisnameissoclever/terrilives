@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import {
   decodeActiveGathering,
   decodeGatheringPlanner,
@@ -764,5 +765,91 @@ describe('GatheringPanel and PeoplePanel neighbors', () => {
     hourPill.dispatch('click');
     expect(doc.activeElement?.getAttribute('data-hour')).toBe('19');
     expect(doc.activeElement?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('keeps Now live across an hour rollover instead of scheduling tomorrow at the stale hour', () => {
+    const doc = fakeDocument();
+    const root = new FakeNode('section');
+    let currentHour = 0;
+    const scheduleGathering = vi.fn(() => true);
+    const source: GatheringPanelSource = {
+      clockTick: () => (currentHour === 0 ? 55 : 65),
+      dayTicks: () => 1440,
+      weekdayIndex: () => 0,
+      gatheringPlanner: (_host, startHour) => samplePlanner({ startHour, currentHour }),
+      activeGathering: () => null,
+      scheduleGathering,
+      introduceGatheringGuest: () => true,
+      callGatheringDinner: () => true,
+      endGathering: () => true,
+      takeGatheringFeedback: () => null,
+    };
+    const panel = new GatheringPanel(doc, root as unknown as HTMLElement, source);
+    panel.openPlanner(2);
+
+    // Clock advances from 00:55 into hour 1 before the user clicks Pay and send invitations.
+    currentHour = 1;
+    panel.update();
+    const sendBtn = root.findAll((n) => n.tag === 'button' && n.textContent === 'Pay and send invitations')[0];
+    sendBtn.dispatch('click');
+    expect(scheduleGathering).toHaveBeenCalledWith(2, 1, [10001], []);
+  });
+
+  it('explains disabled Call everyone to dinner, labels Invited tomorrow guests, and notes refund on cancel', () => {
+    const doc = fakeDocument();
+    const root = new FakeNode('section');
+    let current = sampleActive({
+      phase: 'planned',
+      startTick: 1440n,
+      endTick: 1680n,
+      foodCostCents: 3600,
+      canCallDinner: false,
+      guests: [
+        {
+          ...sampleActive().guests[1],
+          name: 'Tessa Bell',
+          plusOneOf: null,
+          status: 'invited',
+        },
+      ],
+    });
+    const source: GatheringPanelSource = {
+      clockTick: () => 74,
+      dayTicks: () => 1440,
+      count: 1,
+      ids: () => new Uint32Array([2]),
+      simIds: () => new Uint32Array([2]),
+      gatheringPlanner: () => null,
+      activeGathering: () => current,
+      scheduleGathering: () => true,
+      introduceGatheringGuest: () => true,
+      callGatheringDinner: () => true,
+      endGathering: () => true,
+      takeGatheringFeedback: () => null,
+    };
+    const panel = new GatheringPanel(doc, root as unknown as HTMLElement, source);
+    expect(panel.openActive()).toBe(true);
+    expect(root.textJoined()).toContain('Starts tomorrow at 00:00');
+    expect(root.textJoined()).toContain('Invited');
+    expect(root.textJoined()).not.toContain('On the way');
+    expect(root.textJoined()).toContain('Available once the get-together starts and a guest arrives.');
+    expect(root.textJoined()).toContain('Canceling before start refunds $36 (100%).');
+
+    current = sampleActive({
+      phase: 'arriving',
+      canCallDinner: false,
+      guests: [{ ...sampleActive().guests[1], status: 'en_route' }],
+    });
+    panel.update();
+    expect(root.textJoined()).toContain('1 on the way');
+    expect(root.textJoined()).toContain('Available once a guest arrives.');
+  });
+
+  it('shows a non-masked More neighbors below cue when the People sheet overflows', () => {
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../src/ui/gathering-panel.css', import.meta.url), 'utf8');
+    expect(html).toContain('id="sim-sheet-more"');
+    expect(html).toContain('More neighbors below');
+    expect(css).toContain("#sim-sheet-content:has(> #sim-people:not([hidden]))[data-more-below='true'] + #sim-sheet-more");
   });
 });
