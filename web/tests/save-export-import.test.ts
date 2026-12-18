@@ -444,8 +444,8 @@ describe('Import save', () => {
   });
 
   it.each([41, 40, 39, 38, 37, 36, 35])('makes version 42 current and still imports a version %i save', async (version) => {
-    // Slower pace and faster walking: version 42 adds walk_ticks_per_tile so
-    // existing packs stay readable while new saves move at 2 ticks per tile.
+    // Gatherings and pace pass: version 42 adds gathering dinner runtime state
+    // and autonomous cooldowns (none in pre-V42 saves).
     // Career minigames (#397): version 41 adds minigame offers, settlements,
     // and enable flag. Gatherings (#396): version 40 adds persistent
     // neighborhood, visitors, and gatherings. Card games (#394): version 39 adds

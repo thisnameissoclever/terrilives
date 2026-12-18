@@ -341,7 +341,7 @@ mod tests {
     #[test]
     fn travel_cost_uses_the_tuned_walk_speed() {
         // Nothing else in this file constrains the pace; every other test
-        // passes identically at 1, 2, 4 or 16 minutes a tile, so the "travel
+        // passes identically at 1, 2, 4, or 16 minutes a tile, so the "travel
         // and duration are commensurable" claim would be untested. Here 5
         // tiles of travel must cost the same as 10 ticks of interaction: both
         // denominators equal 26 only at the shipped pace of 2 minutes a tile.

@@ -15,8 +15,8 @@ const FLU = 2;
  * `shipped_household_illness_replay_matches_its_golden_vector` in
  * crates/terri-wasm/src/illness_boundary_tests.rs.
  */
-// Updated for 2x walk pace + 3 Hz chat timing (#394/#396/#397): matches third-housemate 28-day replay.
-const ILLNESS_REPLAY_GOLDEN = 6590572488355647128n;
+// Updated for 2x walk pace and autonomous card-game/gathering tuning (#394/#396/#397): matches third-housemate 28-day replay.
+const ILLNESS_REPLAY_GOLDEN = 5854954910906621473n;
 
 let memory: WebAssembly.Memory;
 beforeAll(async () => {

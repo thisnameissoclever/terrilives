@@ -62,6 +62,18 @@ pub(crate) fn is_eating_dinner(world: &World, person: Entity) -> bool {
         .is_some_and(|g| g.has_diner(sim))
 }
 
+pub(crate) fn is_visitor_leaving(world: &World, entity: Entity) -> bool {
+    let Some(sim) = world.get::<SimId>(entity).copied() else {
+        return false;
+    };
+    world.get_resource::<Gatherings>().is_some_and(|g| {
+        g.state
+            .on_lot_visitors
+            .iter()
+            .any(|v| v.sim == sim && v.leaving)
+    })
+}
+
 pub(crate) fn is_actively_eating_dinner(world: &World, person: Entity) -> bool {
     if world.get::<Path>(person).is_some()
         || world.get::<AtWork>(person).is_some()
@@ -1072,7 +1084,10 @@ fn eating_is_non_interruptible_for_dinner(pack: &terri_data::ContentPack, eating
 }
 
 fn has_blocking_activity(world: &World, entity: Entity, autonomous: bool) -> bool {
-    if world.get::<AtWork>(entity).is_some() || world.get::<Commuting>(entity).is_some() {
+    if world.get::<AtWork>(entity).is_some()
+        || world.get::<Commuting>(entity).is_some()
+        || is_visitor_leaving(world, entity)
+    {
         return true;
     }
     if world
@@ -1096,9 +1111,12 @@ fn has_blocking_activity(world: &World, entity: Entity, autonomous: bool) -> boo
         return true;
     }
     if autonomous
-        && world
+        && (world
             .get::<crate::reading::ReadingJourney>(entity)
             .is_some()
+            || (world.get::<Path>(entity).is_some()
+                && world.get::<Wander>(entity).is_none()
+                && world.get::<Target>(entity).is_none()))
     {
         return true;
     }
@@ -1184,18 +1202,13 @@ fn has_blocking_activity(world: &World, entity: Entity, autonomous: bool) -> boo
                     }
                 }
             }
-        }
-    }
-    if let Some(social) = world.get::<Socialising>(entity) {
-        let is_fight = pack
-            .social
-            .get(social.interaction as usize)
-            .is_some_and(crate::fights::is_fight);
-        if is_fight || crate::social_episode::request_order_id(world, entity).is_some() {
+        } else if world.get::<Agent>(target.object).is_some()
+            && crate::card_games::social_is_non_interruptible(world, entity, target.interaction)
+        {
             return true;
         }
     }
-    false
+    crate::card_games::social_busy_for_invite(world, entity, autonomous)
 }
 
 fn release_casual_for_dinner(world: &mut World, entity: Entity) {
@@ -2948,6 +2961,17 @@ pub(crate) fn validate_runtime_live(world: &World) -> Result<(), SaveError> {
             };
             if !crate::dining::dining_seat(world, chair_entity)
                 || crate::card_games::uses_chair(world, chair_idx)
+                || world
+                    .get_resource::<terri_core::save::SavedDining>()
+                    .is_some_and(|s| {
+                        s.diners
+                            .iter()
+                            .any(|d| d.station == chair_idx || d.chair == Some(chair_idx))
+                    })
+                || world.get::<Reserved>(chair_entity).is_some()
+                || world
+                    .try_query::<&crate::seating::PhysicalClaim>()
+                    .is_some_and(|mut q| q.iter(world).any(|c| c.furniture == chair_entity))
             {
                 return Err(SaveError::InvalidValue);
             }

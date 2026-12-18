@@ -43,7 +43,7 @@ const WALKING_FLU: [number, number] = [548, 144];
  * `shipped_worker_sick_day_replay_matches_its_golden_vector` in
  * crates/terri-wasm/src/sick_day_boundary_tests.rs.
  */
-const SICK_DAY_REPLAY_GOLDEN = 14257187304115624959n;
+const SICK_DAY_REPLAY_GOLDEN = 6983524760883046400n;
 
 /**
  * The Go to work estimate for the ill worker 150 minutes into the kept-home

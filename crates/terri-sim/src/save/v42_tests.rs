@@ -449,4 +449,241 @@ fn corrupt_v42_runtime_payloads_rejected_atomically() {
             "failed load ({label}) must not mutate live world"
         );
     }
+
+    if let Some(diner) = rt.diners.iter().find(|d| d.chair.is_some()).cloned() {
+        let chair_idx = diner.chair.unwrap();
+        let mut live_check = Sim::new_from_shipped_lot();
+        live_check
+            .load_snapshot_v42(valid)
+            .expect("valid mid-dinner V42 loads cleanly");
+        let chair_entity = crate::dining::entity(live_check.world(), chair_idx)
+            .expect("chair entity exists after restore");
+        let owner_idx = resident_list(&live_check)[0].1.index_u32();
+
+        live_check
+            .world_mut()
+            .get_resource_or_insert_with(SavedDining::default)
+            .diners
+            .push(terri_core::save::SavedDiner {
+                person: owner_idx,
+                station: chair_idx,
+                chair: Some(chair_idx),
+                setting: None,
+                endpoint: diner.endpoint,
+                obstructing: Vec::new(),
+            });
+        assert!(
+            crate::gatherings::validate_runtime_live(live_check.world()).is_err(),
+            "SavedDining claiming a dinner chair must be rejected by validate_runtime_live"
+        );
+        live_check
+            .world_mut()
+            .resource_mut::<SavedDining>()
+            .diners
+            .clear();
+
+        live_check
+            .world_mut()
+            .entity_mut(chair_entity)
+            .insert(terri_core::Reserved);
+        assert!(
+            crate::gatherings::validate_runtime_live(live_check.world()).is_err(),
+            "reserved dinner chair must be rejected by validate_runtime_live"
+        );
+        live_check
+            .world_mut()
+            .entity_mut(chair_entity)
+            .remove::<terri_core::Reserved>();
+
+        let claim_owner = resident_list(&live_check)[0].1;
+        live_check
+            .world_mut()
+            .entity_mut(claim_owner)
+            .insert(crate::seating::PhysicalClaim {
+                furniture: chair_entity,
+                seat: String::new(),
+                target: terri_core::Target {
+                    object: chair_entity,
+                    interaction: 0,
+                },
+                all: false,
+            });
+        assert!(
+            crate::gatherings::validate_runtime_live(live_check.world()).is_err(),
+            "physically claimed dinner chair must be rejected by validate_runtime_live"
+        );
+    }
+}
+
+#[test]
+fn gathering_dinner_protects_player_social_recipient_and_approaching_fight() {
+    let mut sim = Sim::new_from_shipped_lot();
+    sim.world_mut().resource_mut::<SimClock>().tick = 18 * 60;
+    let res = resident_list(&sim);
+    let host = res[0].1;
+    let recipient = res[1].1;
+    let fighter = res[2].1;
+    let (chat_idx, fight_idx) = {
+        let social = &sim.world().resource::<Content>().0.social;
+        let chat = social
+            .iter()
+            .position(|a| !crate::fights::is_fight(a))
+            .expect("social interaction exists") as u32;
+        let fight = social
+            .iter()
+            .position(crate::fights::is_fight)
+            .expect("fight social interaction exists") as u32;
+        (chat, fight)
+    };
+
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::ScheduleGathering {
+            host: host.index_u32(),
+            start_hour: 18,
+            guest_sim_ids: vec![
+                terri_core::neighborhood::NEIGHBOR_SIM_ID_BASE,
+                terri_core::neighborhood::NEIGHBOR_SIM_ID_BASE + 1,
+            ],
+            include_plus_ones: vec![],
+        });
+    sim.flush_commands();
+    for _ in 0..45 {
+        sim.tick();
+    }
+
+    // Issue a player-ordered chat from host -> recipient and place fighter approaching
+    // the arriving guest with a Fight target.
+    let guest_entity = sim
+        .world_mut()
+        .query_filtered::<Entity, With<Visitor>>()
+        .iter(sim.world())
+        .next()
+        .expect("neighbor guest on lot");
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::TalkTo {
+            agent: host.index_u32(),
+            target: recipient.index_u32(),
+            interaction: chat_idx,
+        });
+    sim.flush_commands();
+    sim.tick();
+    assert!(
+        crate::social_episode::request_order_id(sim.world(), host).is_some(),
+        "player TalkTo order must be active before dinner call"
+    );
+
+    crate::neighborhood::clear_social_and_target_links(sim.world_mut(), fighter);
+    crate::neighborhood::clear_social_and_target_links(sim.world_mut(), guest_entity);
+    sim.world_mut().entity_mut(fighter).remove::<(
+        terri_core::IntentQueue,
+        terri_core::Reserved,
+        terri_core::Path,
+        terri_core::Target,
+        terri_core::Eating,
+    )>();
+    sim.world_mut().entity_mut(guest_entity).remove::<(
+        terri_core::Reserved,
+        terri_core::Path,
+        terri_core::Target,
+        terri_core::Eating,
+    )>();
+    crate::social_episode::commit_autonomous(
+        sim.world_mut(),
+        fighter,
+        guest_entity,
+        fight_idx,
+        Vec::new(),
+    );
+    assert!(
+        sim.world().get::<terri_core::Target>(fighter).is_some(),
+        "fight target must be active before dinner call"
+    );
+
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::CallGatheringDinner {
+            actor: host.index_u32(),
+        });
+    sim.flush_commands();
+
+    assert!(
+        crate::social_episode::request_order_id(sim.world(), host).is_some(),
+        "calling dinner must not cancel an active player TalkTo via its recipient"
+    );
+    assert!(
+        !crate::gatherings::is_eating_dinner(sim.world(), host)
+            && !crate::gatherings::is_eating_dinner(sim.world(), recipient),
+        "neither player social initiator nor recipient may be drafted into dinner"
+    );
+    assert!(
+        !crate::gatherings::is_eating_dinner(sim.world(), fighter),
+        "approaching Fight initiator must not be drafted into dinner"
+    );
+}
+
+#[test]
+fn gathering_dinner_uses_seated_eat_projection_when_chairs_exist() {
+    let mut sim = Sim::new_from_shipped_lot();
+    sim.world_mut().resource_mut::<SimClock>().tick = 18 * 60;
+    let res = resident_list(&sim);
+    let host = res[0].1;
+
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::ScheduleGathering {
+            host: host.index_u32(),
+            start_hour: 18,
+            guest_sim_ids: vec![terri_core::neighborhood::NEIGHBOR_SIM_ID_BASE],
+            include_plus_ones: vec![],
+        });
+    sim.flush_commands();
+    for _ in 0..45 {
+        sim.tick();
+    }
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::CallGatheringDinner {
+            actor: host.index_u32(),
+        });
+    sim.flush_commands();
+
+    let has_chair_diner = sim
+        .world()
+        .resource::<Gatherings>()
+        .runtime
+        .diners
+        .iter()
+        .any(|d| d.chair.is_some());
+    assert!(
+        has_chair_diner,
+        "shipped lot with dining chairs must assign chairs to dinner diners"
+    );
+
+    let mut saw_seated_eat = false;
+    for _ in 0..70 {
+        sim.tick();
+        sim.sync_render_buffer();
+        let rb = sim.render_buffer();
+        for row in 0..rb.count {
+            if rb.kinds[row] == 0
+                && rb.visual_actions[row] == render_buffer::visual_action::SEATED_EAT
+                && rb.activities[row] == render_buffer::activity::EATING
+            {
+                assert_ne!(
+                    rb.interaction_targets[row],
+                    render_buffer::NO_INTERACTION_TARGET
+                );
+                saw_seated_eat = true;
+            }
+        }
+        if saw_seated_eat {
+            break;
+        }
+    }
+    assert!(
+        saw_seated_eat,
+        "seated gathering diner on a lot with chairs must emit SEATED_EAT + EATING"
+    );
 }

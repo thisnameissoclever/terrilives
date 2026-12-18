@@ -1836,3 +1836,133 @@ fn autonomous_card_game_interrupts_casual_tv_and_prioritizes_low_social() {
         "lonely Sim must autonomously invite casual TV watcher to cards while skipping ordered Sim"
     );
 }
+
+#[test]
+fn autonomous_card_game_skips_departing_visitors_and_non_wander_pathers() {
+    let mut sim = Sim::new_from_shipped_lot();
+    free_from_work_and_illness(&mut sim);
+    let people = people_sorted(&mut sim);
+    let table = dining_table(&mut sim);
+    add_dining_chairs(&mut sim, table);
+
+    // Promote a visiting guest onto the lot via a live get-together.
+    sim.world_mut().resource_mut::<SimClock>().tick = 18 * 60;
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::ScheduleGathering {
+            host: people[0].1.index_u32(),
+            start_hour: 18,
+            guest_sim_ids: vec![terri_core::neighborhood::NEIGHBOR_SIM_ID_BASE],
+            include_plus_ones: vec![],
+        });
+    sim.flush_commands();
+    let mut visitor_pair = None;
+    for _ in 0..45 {
+        sim.tick();
+        if let Some((e, id)) = sim
+            .world_mut()
+            .query_filtered::<(Entity, &SimId), With<terri_core::Visitor>>()
+            .iter(sim.world())
+            .next()
+        {
+            visitor_pair = Some((e, *id));
+            break;
+        }
+    }
+    let (visitor_entity, visitor_id) = visitor_pair.expect("neighbor promoted as visitor");
+
+    // Put the visitor in leaving state walking toward the exit with Path and no Target,
+    // and give resident 1 a non-Wander, non-Target Path (e.g. privacy reroute).
+    let pathing_resident = people[1].1;
+    let pather_steps = vec![(3, 3), (4, 3), (5, 3), (6, 3)];
+    let mut low_social = Needs::all_at(85.0);
+    low_social.set(NeedId::Social, 8.0);
+    sim.world_mut()
+        .entity_mut(visitor_entity)
+        .insert((
+            low_social,
+            Path {
+                steps: vec![(5, 5), (6, 5), (7, 5)],
+                cursor: 0,
+            },
+        ))
+        .remove::<Wander>()
+        .remove::<Target>();
+    let depart_tick = sim.world().resource::<SimClock>().tick + 120;
+    if let Some(mut g) = sim
+        .world_mut()
+        .get_resource_mut::<crate::gatherings::Gatherings>()
+    {
+        if let Some(row) = g
+            .state
+            .on_lot_visitors
+            .iter_mut()
+            .find(|v| v.sim == visitor_id)
+        {
+            row.leaving = true;
+            row.depart_after_tick = depart_tick;
+        }
+    }
+    sim.world_mut()
+        .entity_mut(pathing_resident)
+        .insert((
+            low_social,
+            Path {
+                steps: pather_steps.clone(),
+                cursor: 0,
+            },
+        ))
+        .remove::<Wander>()
+        .remove::<Target>();
+    for &(_, e) in &people {
+        if e != pathing_resident {
+            sim.world_mut().entity_mut(e).insert(Needs::all_at(45.0));
+        }
+    }
+
+    assert_eq!(
+        person_decline_reason_for(sim.world(), visitor_entity, Some(60), 0.0, &[], true),
+        Some(CardDeclineReason::Busy)
+    );
+    assert_eq!(
+        person_decline_reason_for(sim.world(), pathing_resident, Some(60), 0.0, &[], true),
+        Some(CardDeclineReason::Busy)
+    );
+
+    for seed in 1_u64..100 {
+        let mut r = SimRng::from_seed(seed);
+        if r.next_f32() < AUTONOMOUS_START_CHANCE {
+            sim.world_mut().insert_resource(CardGames {
+                state: SavedCardGames {
+                    rng: SimRng::from_seed(seed),
+                    ..Default::default()
+                },
+                feedback: None,
+            });
+            break;
+        }
+    }
+
+    // Advance onto an autonomous check tick and confirm neither the leaving visitor nor
+    // the non-wander pathing resident gets drafted, and live save validation stays clean.
+    sim.world_mut().resource_mut::<SimClock>().tick =
+        ((18 * 60) / AUTONOMOUS_CHECK_INTERVAL + 1) * AUTONOMOUS_CHECK_INTERVAL - 1;
+    sim.tick();
+
+    assert!(
+        !crate::card_games::is_participating(sim.world(), visitor_entity),
+        "leaving visitor must not be drafted into autonomous card games"
+    );
+    assert!(
+        !crate::card_games::is_participating(sim.world(), pathing_resident),
+        "Sim walking a non-Wander, non-Target Path must not be drafted into autonomous card games"
+    );
+    assert!(
+        sim.world().get::<Path>(pathing_resident).is_some(),
+        "non-wander pather must keep its Path"
+    );
+    assert!(
+        crate::card_games::validate_live(sim.world()).is_ok(),
+        "CardGames state must stay valid without dangling visitor references"
+    );
+}

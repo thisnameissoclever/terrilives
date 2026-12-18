@@ -224,9 +224,9 @@ fn sick_day_score_share_reads_the_tuning() {
 /// Plan Task 11: the sick-day replay's world hash, the same natively and in
 /// the browser build. `web/tests/sick-day-wasm.test.ts` runs the same
 /// scenario and holds the same constant ([L13]).
-// Updated from main drift after PR #382 (e0b5ef69c), PR #392 (3d11ca2ad), and 2x walk pace (#394/#396/#397);
-// verified CardGames == None and settled >= 2.
-const SICK_DAY_REPLAY_GOLDEN: u64 = 14_257_187_304_115_624_959;
+// Updated from main drift after PR #382 (e0b5ef69c), PR #392 (3d11ca2ad), 2x walk pace,
+// and autonomous card-game/gathering tuning (#394/#396/#397); verified settled >= 2.
+const SICK_DAY_REPLAY_GOLDEN: u64 = 6_983_524_760_883_046_400;
 
 /// Plan Task 11: the shipped household, a 10-day flu for the shipped worker
 /// from tick 0 through the admin panel, then 14 game days. The flu keeps

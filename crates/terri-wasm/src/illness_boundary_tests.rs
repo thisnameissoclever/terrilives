@@ -144,12 +144,11 @@ fn set_common_illness_enabled_is_queue_acceptance_only() {
 /// timing (#394/#396/#397), the second housemate rolled nothing by day 28; a
 /// deterministic search over the shipped-household variants found that the
 /// same seven-day flu on the third housemate at tick 0 rolls an illness for
-/// another housemate around tick 28,739 (about 20 days in), early enough
-/// for the 28-day window to hold the rolled illness's whole course.
+/// another housemate within the 28-day window (`onsets >= 1` verified below).
 /// When a later change loses the onset again, repeat that search: replay each
 /// variant from a fresh shipped household, stop at the first onset or day 28,
 /// and prefer the variant closest to this one with an onset by about day 21.
-const ILLNESS_REPLAY_GOLDEN: u64 = 6_590_572_488_355_647_128;
+const ILLNESS_REPLAY_GOLDEN: u64 = 5_854_954_910_906_621_473;
 
 #[test]
 fn shipped_household_illness_replay_matches_its_golden_vector() {

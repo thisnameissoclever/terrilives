@@ -40,11 +40,11 @@ pub const SHIFT_TRAVEL_BUFFER_TICKS: u64 = 45;
 pub const TRUST_RECOVERY_FEELING: f32 = 0.10;
 pub const AUTONOMOUS_START_MIN_TICK: u64 = 660;
 pub const AUTONOMOUS_CHECK_INTERVAL: u64 = 15;
-pub const AUTONOMOUS_COOLDOWN_TICKS: u64 = 180;
+pub const AUTONOMOUS_COOLDOWN_TICKS: u64 = 300;
 pub const GATHER_TIMEOUT_TICKS: u64 = 45;
 pub const BASE_WITNESS_DETECT_PROB: f32 = 0.28;
 pub const FRIENDSHIP_PER_HAND: f32 = 0.025;
-pub const AUTONOMOUS_START_CHANCE: f32 = 0.55;
+pub const AUTONOMOUS_START_CHANCE: f32 = 0.45;
 
 const CARD_BODILY_NEEDS: [NeedId; 5] = [
     NeedId::Hunger,
@@ -562,7 +562,11 @@ fn eating_is_non_interruptible(
     interaction_is_non_interruptible(pack, eating.object, eating.interaction, has_journey)
 }
 
-fn social_is_non_interruptible(world: &World, initiator: Entity, interaction: u32) -> bool {
+pub(crate) fn social_is_non_interruptible(
+    world: &World,
+    initiator: Entity,
+    interaction: u32,
+) -> bool {
     let pack = world.resource::<Content>().0;
     let is_fight = pack
         .social
@@ -571,31 +575,32 @@ fn social_is_non_interruptible(world: &World, initiator: Entity, interaction: u3
     is_fight || crate::social_episode::request_order_id(world, initiator).is_some()
 }
 
-fn social_busy_for_invite(world: &World, person: Entity) -> bool {
+pub(crate) fn social_busy_for_invite(world: &World, person: Entity, autonomous: bool) -> bool {
     if let Some(social) = world.get::<Socialising>(person) {
-        if social_is_non_interruptible(world, person, social.interaction) {
+        if autonomous || social_is_non_interruptible(world, person, social.interaction) {
             return true;
         }
     }
+    if crate::social_episode::has_non_interruptible_request(world, person)
+        || (autonomous && crate::social_episode::has_talking_request(world, person))
+    {
+        return true;
+    }
     if let Some(episodes) = world.get_resource::<crate::social_episode::SocialEpisodes>() {
-        if let Some(exec) = episodes.executions.get(&person) {
-            if !crate::social_episode::is_casual(world, exec.interaction)
+        let blocks_exec = |exec: &crate::social_episode::Execution| {
+            !crate::social_episode::is_casual(world, exec.interaction)
                 || !matches!(
                     exec.owner,
                     crate::social_episode::ExecutionOwner::Autonomous
                 )
-            {
-                return true;
-            }
-        }
-        if episodes.executions.values().any(|exec| {
-            exec.recipient == person
-                && (!crate::social_episode::is_casual(world, exec.interaction)
-                    || !matches!(
-                        exec.owner,
-                        crate::social_episode::ExecutionOwner::Autonomous
-                    ))
-        }) {
+                || (autonomous && exec.phase == crate::social_episode::ExecutionPhase::Running)
+        };
+        if episodes.executions.get(&person).is_some_and(blocks_exec)
+            || episodes
+                .executions
+                .values()
+                .any(|exec| exec.recipient == person && blocks_exec(exec))
+        {
             return true;
         }
     }
@@ -603,7 +608,7 @@ fn social_busy_for_invite(world: &World, person: Entity) -> bool {
     if let Some(mut query) = world.try_query::<(Entity, &Socialising)>() {
         for (initiator, social) in query.iter(world) {
             if social.partner == person {
-                if social_is_non_interruptible(world, initiator, social.interaction) {
+                if autonomous || social_is_non_interruptible(world, initiator, social.interaction) {
                     return true;
                 }
                 has_casual_partner = true;
@@ -611,7 +616,8 @@ fn social_busy_for_invite(world: &World, person: Entity) -> bool {
         }
     }
     if world.get::<Reserved>(person).is_some() {
-        let has_casual_incoming = has_casual_partner
+        let has_casual_incoming = (!autonomous && has_casual_partner)
+            || crate::social_episode::has_casual_incoming_request(world, person, !autonomous)
             || world
                 .get_resource::<crate::social_episode::SocialEpisodes>()
                 .is_some_and(|ep| {
@@ -622,6 +628,8 @@ fn social_busy_for_invite(world: &World, person: Entity) -> bool {
                                 exec.owner,
                                 crate::social_episode::ExecutionOwner::Autonomous
                             )
+                            && (!autonomous
+                                || exec.phase != crate::social_episode::ExecutionPhase::Running)
                     })
                 });
         if !has_casual_incoming {
@@ -658,9 +666,11 @@ fn interaction_is_solo_casual_leisure(
         )
 }
 
-fn person_busy_for_cards(world: &World, person: Entity, autonomous: bool) -> bool {
+pub(crate) fn person_busy_for_cards(world: &World, person: Entity, autonomous: bool) -> bool {
     let pack = world.resource::<Content>().0;
-    if crate::gatherings::is_eating_dinner(world, person) {
+    if crate::gatherings::is_eating_dinner(world, person)
+        || crate::gatherings::is_visitor_leaving(world, person)
+    {
         return true;
     }
     let has_orders = world
@@ -677,6 +687,9 @@ fn person_busy_for_cards(world: &World, person: Entity, autonomous: bool) -> boo
             || world
                 .get::<crate::reading::ReadingJourney>(person)
                 .is_some()
+            || (world.get::<Path>(person).is_some()
+                && world.get::<Wander>(person).is_none()
+                && world.get::<Target>(person).is_none())
         {
             return true;
         }
@@ -698,7 +711,7 @@ fn person_busy_for_cards(world: &World, person: Entity, autonomous: bool) -> boo
                 return true;
             }
         }
-        return social_busy_for_invite(world, person);
+        return social_busy_for_invite(world, person, true);
     }
     if has_orders
         || world.get::<StepWork>(person).is_some()
@@ -733,9 +746,13 @@ fn person_busy_for_cards(world: &World, person: Entity, autonomous: bool) -> boo
             {
                 return true;
             }
+        } else if world.get::<Agent>(target.object).is_some()
+            && social_is_non_interruptible(world, person, target.interaction)
+        {
+            return true;
         }
     }
-    social_busy_for_invite(world, person)
+    social_busy_for_invite(world, person, false)
 }
 
 fn person_decline_reason(
@@ -1587,7 +1604,10 @@ pub(crate) fn maybe_start_autonomous(world: &mut World) {
         .min(MAX_PLAYERS);
     let mut chosen: Option<(Vec<Entity>, Vec<SimId>)> = None;
     for &(host_entity, host_id, ref needs) in &people {
-        if (needs.get(NeedId::Social) > 78.0 && needs.get(NeedId::Fun) > 78.0)
+        if world.get::<terri_core::Visitor>(host_entity).is_some() {
+            continue;
+        }
+        if (needs.get(NeedId::Social) > 65.0 && needs.get(NeedId::Fun) > 50.0)
             || person_decline_reason(world, host_entity, Some(durations[0]), 15.0, &[]).is_some()
         {
             continue;

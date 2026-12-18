@@ -740,15 +740,15 @@
     {
       "id": "overview",
       "section": "overview",
-      "desktop": "images/ui-build-release-overview-desktop.png",
-      "mobile": "images/ui-build-release-overview-mobile.png",
-      "description": "The game view with the clock, funds, bills, save status, speed controls, Build, Options, Player guide and selected-person dock.",
+      "desktop": "images/ui-guide-shortcut-desktop.png",
+      "mobile": "images/ui-guide-shortcut-mobile.png",
+      "description": "The game view with the clock, funds, bills, save status, speed controls, Build, Options, Player guide, and selected-person dock.",
       "access": "Open the game. Select a name at the bottom of the screen.",
       "desktopDetail": "images/ui-guide-shortcut-detail-desktop.png",
-      "sourceSnapshot": "career-tab-2026-11-20",
+      "sourceSnapshot": "2026-12-18-slower-pace-and-gatherings",
       "imageSha256": {
-        "desktop": "f562193f89c380e3b9f78a8b8ee22b385046c367b053055639c0f46046e70c20",
-        "mobile": "d2fd158d1b9873a37ebd49795241eb112793b32be3fd15068490ce941c222d3d",
+        "desktop": "1196ceeb1e6a23fa38b6983a388de0605e5f8bb48b08c24c9e478352f11ce050",
+        "mobile": "6740261abecda1bac64a781193a06a975f929c4bf524d1000005ec3bbfeae351",
         "desktopDetail": "20f9efc6cdb7ad7854a1397cc4187c183d897ac1de3874f9fa53d072395e8d34",
         "mobileDetail": "9ffce4357785cd5c78c48de6ba830fba4940fd4ed716f5e9e5686860a80fcdbc"
       },
@@ -756,8 +756,8 @@
       "imageSourceSnapshots": {
         "desktopDetail": "2026-12-18-slower-pace-and-gatherings",
         "mobileDetail": "2026-12-18-slower-pace-and-gatherings",
-        "desktop": "career-tab-2026-11-20",
-        "mobile": "career-tab-2026-11-20"
+        "desktop": "2026-12-18-slower-pace-and-gatherings",
+        "mobile": "2026-12-18-slower-pace-and-gatherings"
       },
       "captureMetadata": {
         "desktop": {
@@ -770,7 +770,7 @@
           "devicePixelRatio": 1,
           "captureMethod": "Playwright Chrome viewport PNG at device pixel ratio 1, no image edits",
           "dialogs": [],
-          "sourceImageSha256": "f562193f89c380e3b9f78a8b8ee22b385046c367b053055639c0f46046e70c20"
+          "sourceImageSha256": "1196ceeb1e6a23fa38b6983a388de0605e5f8bb48b08c24c9e478352f11ce050"
         },
         "mobile": {
           "width": 390,
@@ -782,7 +782,7 @@
           "devicePixelRatio": 1,
           "captureMethod": "Playwright Chrome viewport PNG at device pixel ratio 1, no image edits",
           "dialogs": [],
-          "sourceImageSha256": "d2fd158d1b9873a37ebd49795241eb112793b32be3fd15068490ce941c222d3d"
+          "sourceImageSha256": "6740261abecda1bac64a781193a06a975f929c4bf524d1000005ec3bbfeae351"
         }
       }
     },
