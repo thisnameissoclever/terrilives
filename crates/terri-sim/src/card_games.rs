@@ -220,6 +220,18 @@ pub(crate) fn is_participating(world: &World, person: Entity) -> bool {
         .is_some_and(|cg| cg.has_sim(sim))
 }
 
+pub(crate) fn is_in_player_session(world: &World, person: Entity) -> bool {
+    let Some(sim) = world.get::<SimId>(person).copied() else {
+        return false;
+    };
+    world.get_resource::<CardGames>().is_some_and(|cg| {
+        cg.state
+            .sessions
+            .iter()
+            .any(|s| !s.autonomous && s.participants.iter().any(|p| p.sim == sim))
+    })
+}
+
 pub(crate) fn is_seated(world: &World, person: Entity) -> bool {
     let Some(sim) = world.get::<SimId>(person).copied() else {
         return false;

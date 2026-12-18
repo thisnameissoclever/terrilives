@@ -1110,6 +1110,13 @@ fn has_blocking_activity(world: &World, entity: Entity, autonomous: bool) -> boo
     {
         return true;
     }
+    if if autonomous {
+        crate::card_games::is_participating(world, entity)
+    } else {
+        crate::card_games::is_in_player_session(world, entity)
+    } {
+        return true;
+    }
     if autonomous
         && (world
             .get::<crate::reading::ReadingJourney>(entity)
@@ -1662,6 +1669,11 @@ fn start_dinner_service(world: &mut World, actor_name: &str, autonomous: bool) -
         }
     }
 
+    let completed_at_start: Vec<SimId> = runtime_diners
+        .iter()
+        .filter(|d| d.seated)
+        .map(|d| d.sim)
+        .collect();
     let mut gatherings = world.resource_mut::<Gatherings>();
     gatherings.runtime.diners = runtime_diners;
     if let Some(active) = &mut gatherings.state.active {
@@ -1669,6 +1681,11 @@ fn start_dinner_service(world: &mut World, actor_name: &str, autonomous: bool) -
         active.dinner_called_tick = Some(now);
         active.dinners_served = total_diners as u16;
         active.extra_dinners_served = 0;
+        for sim in completed_at_start {
+            if let Some(guest) = active.guests.iter_mut().find(|row| row.sim == sim) {
+                guest.ate_dinner = true;
+            }
+        }
         let summary =
             format!("{actor_name} called everyone to dinner ({total_diners} gathering to eat).");
         push_note(&mut active.activity_notes, summary);
@@ -1688,6 +1705,107 @@ pub(crate) fn call_dinner_from_command(world: &mut World, actor: u32) -> bool {
     start_dinner_service(world, &actor_name, false)
 }
 
+fn clear_diner_path(world: &mut World, person: Entity) {
+    if world.get::<Target>(person).is_none()
+        && world.get::<ChainState>(person).is_none()
+        && world.get::<Wander>(person).is_none()
+        && world.get::<Commuting>(person).is_none()
+        && world.get::<AtWork>(person).is_none()
+        && world.get::<StepWork>(person).is_none()
+        && world.get::<terri_core::chores::ChoreWork>(person).is_none()
+        && world
+            .get::<crate::reading::ReadingJourney>(person)
+            .is_none()
+        && world.get::<crate::pool::PoolEpisode>(person).is_none()
+        && world.get::<crate::bath::BathEpisode>(person).is_none()
+        && world.get::<Eating>(person).is_none()
+        && world.get::<Socialising>(person).is_none()
+        && !crate::card_games::is_participating(world, person)
+        && !is_visitor_leaving(world, person)
+    {
+        if let Ok(mut em) = world.get_entity_mut(person) {
+            em.remove::<Path>();
+        }
+    }
+}
+
+fn has_diner_override(
+    world: &World,
+    person: Entity,
+    sim_id: SimId,
+    pack: &terri_data::ContentPack,
+    leaving_sims: &BTreeSet<SimId>,
+) -> bool {
+    world.get::<AtWork>(person).is_some()
+        || world.get::<Commuting>(person).is_some()
+        || leaving_sims.contains(&sim_id)
+        || world
+            .get::<IntentQueue>(person)
+            .is_some_and(|q| !q.is_empty())
+        || crate::systems::circadian::is_asleep(pack, world.get::<Eating>(person))
+        || world.get::<crate::bath::BathEpisode>(person).is_some()
+        || world.get::<crate::pool::PoolEpisode>(person).is_some()
+        || world.get::<StepWork>(person).is_some()
+        || world.get::<ChainState>(person).is_some()
+        || world.get::<terri_core::chores::ChoreWork>(person).is_some()
+        || world
+            .get::<crate::reading::ReadingJourney>(person)
+            .is_some()
+        || world.get::<Eating>(person).is_some()
+        || world.get::<Target>(person).is_some()
+        || world.get::<Socialising>(person).is_some()
+        || crate::card_games::is_participating(world, person)
+}
+
+pub(crate) fn maintain_diners(world: &mut World) {
+    let (live, diners_snapshot, leaving_sims) = {
+        let Some(g) = world.get_resource::<Gatherings>() else {
+            return;
+        };
+        if g.runtime.diners.is_empty() {
+            return;
+        }
+        let live = g
+            .state
+            .active
+            .as_ref()
+            .is_some_and(|a| a.phase.is_live() && a.dinner_called_tick.is_some());
+        let leaving: BTreeSet<SimId> = g
+            .state
+            .on_lot_visitors
+            .iter()
+            .filter(|v| v.leaving)
+            .map(|v| v.sim)
+            .collect();
+        (live, g.runtime.diners.clone(), leaving)
+    };
+    if !live {
+        clear_all_diners(world);
+        return;
+    }
+    let pack = world.resource::<Content>().0;
+    let mut kept = Vec::with_capacity(diners_snapshot.len());
+    let mut clear_paths = Vec::new();
+    for diner in diners_snapshot {
+        let Some(person) = neighborhood::present_sim_entity(world, diner.sim) else {
+            continue;
+        };
+        if has_diner_override(world, person, diner.sim, pack, &leaving_sims) {
+            if !diner.seated {
+                clear_paths.push(person);
+            }
+            continue;
+        }
+        kept.push(diner);
+    }
+    for person in clear_paths {
+        clear_diner_path(world, person);
+    }
+    if let Some(mut g) = world.get_resource_mut::<Gatherings>() {
+        g.runtime.diners = kept;
+    }
+}
+
 fn remove_diner(world: &mut World, sim_id: SimId) {
     let walking_entity = {
         let Some(mut g) = world.get_resource_mut::<Gatherings>() else {
@@ -1704,9 +1822,7 @@ fn remove_diner(world: &mut World, sim_id: SimId) {
         }
     };
     if let Some(entity) = walking_entity {
-        if let Ok(mut em) = world.get_entity_mut(entity) {
-            em.remove::<Path>();
-        }
+        clear_diner_path(world, entity);
     }
 }
 
@@ -1727,9 +1843,7 @@ fn clear_all_diners(world: &mut World) {
     };
     for sim_id in walking_sims {
         if let Some(entity) = neighborhood::present_sim_entity(world, sim_id) {
-            if let Ok(mut em) = world.get_entity_mut(entity) {
-                em.remove::<Path>();
-            }
+            clear_diner_path(world, entity);
         }
     }
 }
@@ -2249,25 +2363,7 @@ fn tick_gathering_diners(world: &mut World, now: u64) {
             reserved_endpoints.remove(&diner.endpoint);
             continue;
         };
-        let has_override = world.get::<AtWork>(person).is_some()
-            || world.get::<Commuting>(person).is_some()
-            || leaving_sims.contains(&diner.sim)
-            || world
-                .get::<IntentQueue>(person)
-                .is_some_and(|q| !q.is_empty())
-            || crate::systems::circadian::is_asleep(pack, world.get::<Eating>(person))
-            || world.get::<crate::bath::BathEpisode>(person).is_some()
-            || world.get::<crate::pool::PoolEpisode>(person).is_some()
-            || world.get::<StepWork>(person).is_some()
-            || world.get::<ChainState>(person).is_some()
-            || world.get::<terri_core::chores::ChoreWork>(person).is_some()
-            || world
-                .get::<crate::reading::ReadingJourney>(person)
-                .is_some()
-            || world.get::<Eating>(person).is_some()
-            || world.get::<Target>(person).is_some()
-            || world.get::<Socialising>(person).is_some()
-            || crate::card_games::is_participating(world, person);
+        let has_override = has_diner_override(world, person, diner.sim, pack, &leaving_sims);
         if has_override {
             reserved_endpoints.remove(&diner.endpoint);
             if !diner.seated {
@@ -2380,7 +2476,7 @@ fn tick_gathering_diners(world: &mut World, now: u64) {
     }
 
     for person in clear_paths {
-        world.entity_mut(person).remove::<Path>();
+        clear_diner_path(world, person);
     }
     for (person, path) in assign_paths {
         world.entity_mut(person).insert(path);
@@ -2957,11 +3053,16 @@ pub(crate) fn reconcile_runtime(world: &mut World) {
             }
         }
     } else {
+        enum ReconcileSlot {
+            Keep(SavedGatheringDiner),
+            Relocate(Entity, SavedGatheringDiner),
+        }
         let mut seen_sims = BTreeSet::new();
         let mut seen_chairs = BTreeSet::new();
-        let mut seen_endpoints = BTreeSet::new();
+        let mut reserved_endpoints = BTreeSet::new();
+        let mut slots = Vec::new();
         for mut diner in raw_diners {
-            if kept.len() >= crate::save::MAX_LIST_ENTRIES {
+            if slots.len() >= crate::save::MAX_LIST_ENTRIES {
                 if !diner.seated {
                     if let Some(person) = neighborhood::present_sim_entity(world, diner.sim) {
                         clear_paths.push(person);
@@ -3020,39 +3121,45 @@ pub(crate) fn reconcile_runtime(world: &mut World) {
             let endpoint_ok = {
                 let grid = world.resource::<TileGrid>();
                 grid.is_walkable(diner.endpoint.0, diner.endpoint.1)
-                    && !seen_endpoints.contains(&diner.endpoint)
+                    && !reserved_endpoints.contains(&diner.endpoint)
             };
-            if !endpoint_ok {
-                diner.chair = None;
-                diner.table = None;
-                let relocated = world.get::<Position>(person).and_then(|pos| {
-                    let from = (pos.x.round() as i32, pos.y.round() as i32);
-                    let grid = world.resource::<TileGrid>();
-                    (grid.is_walkable(from.0, from.1) && !seen_endpoints.contains(&from))
-                        .then_some(from)
-                });
-                if let Some(from) = relocated {
-                    diner.endpoint = from;
-                    diner.seated = true;
-                    clear_paths.push(person);
-                } else {
-                    if !diner.seated {
+            if endpoint_ok {
+                if let Some(chair_idx) = diner.chair {
+                    seen_chairs.insert(chair_idx);
+                }
+                reserved_endpoints.insert(diner.endpoint);
+                slots.push(ReconcileSlot::Keep(diner));
+            } else {
+                slots.push(ReconcileSlot::Relocate(person, diner));
+            }
+        }
+        for slot in slots {
+            match slot {
+                ReconcileSlot::Keep(diner) => kept.push(diner),
+                ReconcileSlot::Relocate(person, mut diner) => {
+                    diner.chair = None;
+                    diner.table = None;
+                    let relocated = world.get::<Position>(person).and_then(|pos| {
+                        let from = (pos.x.round() as i32, pos.y.round() as i32);
+                        let grid = world.resource::<TileGrid>();
+                        (grid.is_walkable(from.0, from.1) && !reserved_endpoints.contains(&from))
+                            .then_some(from)
+                    });
+                    if let Some(from) = relocated {
+                        reserved_endpoints.insert(from);
+                        diner.endpoint = from;
+                        diner.seated = true;
+                        clear_paths.push(person);
+                        kept.push(diner);
+                    } else if !diner.seated {
                         clear_paths.push(person);
                     }
-                    continue;
                 }
             }
-            if let Some(chair_idx) = diner.chair {
-                seen_chairs.insert(chair_idx);
-            }
-            seen_endpoints.insert(diner.endpoint);
-            kept.push(diner);
         }
     }
     for person in clear_paths {
-        if let Ok(mut em) = world.get_entity_mut(person) {
-            em.remove::<Path>();
-        }
+        clear_diner_path(world, person);
     }
     if let Some(mut g) = world.get_resource_mut::<Gatherings>() {
         g.runtime.diners = kept;

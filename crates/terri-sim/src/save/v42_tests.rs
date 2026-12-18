@@ -948,3 +948,414 @@ fn dying_gathering_diner_is_removed_from_runtime_before_save() {
     let mut loaded = Sim::new_from_shipped_lot();
     loaded.load_snapshot_v42(snap).expect("V42 snapshot loads");
 }
+
+#[test]
+fn overriding_use_object_and_commute_preserve_path_while_walking_to_gathering_dinner() {
+    use terri_core::{Commuting, Eating, Path, Position, Target, TileGrid};
+
+    let mut sim = Sim::new_from_shipped_lot();
+    sim.world_mut().resource_mut::<SimClock>().tick = 18 * 60;
+    let res = resident_list(&sim);
+    let host = res[0].1;
+
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::ScheduleGathering {
+            host: host.index_u32(),
+            start_hour: 18,
+            guest_sim_ids: vec![terri_core::neighborhood::NEIGHBOR_SIM_ID_BASE],
+            include_plus_ones: vec![],
+        });
+    sim.flush_commands();
+    for _ in 0..45 {
+        sim.tick();
+    }
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::CallGatheringDinner {
+            actor: host.index_u32(),
+        });
+    sim.flush_commands();
+
+    let (walking_sim, walking_entity, d_pos) = sim
+        .world()
+        .resource::<Gatherings>()
+        .runtime
+        .diners
+        .iter()
+        .find_map(|d| {
+            let e = crate::neighborhood::present_sim_entity(sim.world(), d.sim)?;
+            let pos = sim.world().get::<Position>(e)?;
+            (!d.seated
+                && sim.world().get::<Visitor>(e).is_none()
+                && sim.world().get::<Path>(e).is_some())
+            .then_some((d.sim, e, (pos.x.round() as i32, pos.y.round() as i32)))
+        })
+        .expect("at least one walking resident diner present");
+
+    let pack = sim.world().resource::<Content>().0;
+    let tv_obj = sim
+        .world()
+        .try_query::<(Entity, &SmartObject, &Position)>()
+        .unwrap()
+        .iter(sim.world())
+        .find(|(_, smart, pos)| {
+            pack.object(smart.0).id == "television"
+                && (pos.x.round() as i32 - d_pos.0).abs() + (pos.y.round() as i32 - d_pos.1).abs()
+                    >= 3
+        })
+        .map(|(entity, _, _)| entity)
+        .expect("shipped lot has television at least 3 tiles away");
+
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::UseObject {
+            agent: walking_entity.index_u32(),
+            object: tv_obj.index_u32(),
+            interaction: 0,
+        });
+    sim.flush_commands();
+    sim.tick();
+
+    assert!(
+        !sim.world()
+            .resource::<Gatherings>()
+            .runtime
+            .diners
+            .iter()
+            .any(|d| d.sim == walking_sim),
+        "overriding player UseObject removes diner from gathering dinner"
+    );
+    assert!(
+        sim.world().get::<Target>(walking_entity).is_some(),
+        "overriding player UseObject keeps its Target"
+    );
+    assert!(
+        sim.world().get::<Path>(walking_entity).is_some()
+            || sim.world().get::<Eating>(walking_entity).is_some(),
+        "gatherings::tick must not strip the active player order's Path"
+    );
+    let started_tv = sim.world().get::<Eating>(walking_entity).is_some()
+        || (0..40).any(|_| {
+            sim.tick();
+            sim.world().get::<Eating>(walking_entity).is_some()
+        });
+    assert!(
+        started_tv,
+        "sim reaches and starts overriding UseObject instead of stalling with Target and no Path"
+    );
+
+    // Verify Commuting::Outbound inserted mid-tick keeps its path when gatherings::tick runs.
+    let mut commute_sim = Sim::new_from_shipped_lot();
+    commute_sim.world_mut().resource_mut::<SimClock>().tick = 18 * 60;
+    let c_host = resident_list(&commute_sim)[0].1;
+    commute_sim
+        .world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::ScheduleGathering {
+            host: c_host.index_u32(),
+            start_hour: 18,
+            guest_sim_ids: vec![terri_core::neighborhood::NEIGHBOR_SIM_ID_BASE],
+            include_plus_ones: vec![],
+        });
+    commute_sim.flush_commands();
+    for _ in 0..45 {
+        commute_sim.tick();
+    }
+    commute_sim
+        .world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::CallGatheringDinner {
+            actor: c_host.index_u32(),
+        });
+    commute_sim.flush_commands();
+
+    let (c_sim_id, c_entity, c_pos) = commute_sim
+        .world()
+        .resource::<Gatherings>()
+        .runtime
+        .diners
+        .iter()
+        .find_map(|d| {
+            let e = crate::neighborhood::present_sim_entity(commute_sim.world(), d.sim)?;
+            let pos = commute_sim.world().get::<Position>(e)?;
+            (!d.seated && commute_sim.world().get::<Visitor>(e).is_none()).then_some((
+                d.sim,
+                e,
+                (pos.x.round() as i32, pos.y.round() as i32),
+            ))
+        })
+        .expect("walking resident diner for commute override check");
+
+    let steps = {
+        let grid = commute_sim.world().resource::<TileGrid>();
+        let mut found = None;
+        for y in 0..grid.height() as i32 {
+            for x in 0..grid.width() as i32 {
+                if grid.is_walkable(x, y) && (x - c_pos.0).abs() + (y - c_pos.1).abs() >= 3 {
+                    if let Some(path) = grid.find_path(c_pos, (x, y)) {
+                        if path.len() >= 2 {
+                            found = Some(path);
+                            break;
+                        }
+                    }
+                }
+            }
+            if found.is_some() {
+                break;
+            }
+        }
+        found.expect("walkable distant commute path exists")
+    };
+    commute_sim
+        .world_mut()
+        .entity_mut(c_entity)
+        .insert((Commuting::Outbound, Path { steps, cursor: 0 }));
+
+    crate::gatherings::tick(commute_sim.world_mut());
+
+    assert!(
+        !commute_sim
+            .world()
+            .resource::<Gatherings>()
+            .runtime
+            .diners
+            .iter()
+            .any(|d| d.sim == c_sim_id),
+        "commuting diner drops out of gathering dinner"
+    );
+    assert_eq!(
+        commute_sim.world().get::<Commuting>(c_entity),
+        Some(&Commuting::Outbound),
+        "outbound commute state preserved"
+    );
+    assert!(
+        commute_sim.world().get::<Path>(c_entity).is_some(),
+        "outbound commute Path must remain intact across gatherings::tick"
+    );
+}
+
+#[test]
+fn autonomous_and_manual_dinner_respect_active_card_games() {
+    let mut sim = Sim::new_from_shipped_lot();
+    sim.world_mut().resource_mut::<SimClock>().tick = 18 * 60;
+    let res = resident_list(&sim);
+    let host = res[0].1;
+    let p1 = res[1].1;
+    let p2 = res[2].1;
+
+    for person in [host, p1, p2] {
+        if let Some(mut needs) = sim.world_mut().get_mut::<Needs>(person) {
+            for need in [
+                NeedId::Hunger,
+                NeedId::Social,
+                NeedId::Fun,
+                NeedId::Energy,
+                NeedId::Hygiene,
+                NeedId::Bladder,
+            ] {
+                needs.set(need, 95.0);
+            }
+        }
+    }
+
+    let table = sim
+        .world()
+        .try_query_filtered::<Entity, With<SmartObject>>()
+        .unwrap()
+        .iter(sim.world())
+        .find(|e| crate::dining::table_role(sim.world(), *e))
+        .expect("shipped lot has dining table");
+
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::ScheduleGathering {
+            host: host.index_u32(),
+            start_hour: 18,
+            guest_sim_ids: vec![terri_core::neighborhood::NEIGHBOR_SIM_ID_BASE],
+            include_plus_ones: vec![],
+        });
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::StartCardGame {
+            host: p1.index_u32(),
+            table: table.index_u32(),
+            guests: vec![p2.index_u32()],
+            duration_ticks: 120,
+        });
+    sim.flush_commands();
+    sim.tick();
+    assert!(crate::card_games::is_participating(sim.world(), p1));
+    assert!(crate::card_games::is_participating(sim.world(), p2));
+    assert!(crate::card_games::is_in_player_session(sim.world(), p1));
+
+    for _ in 0..44 {
+        sim.tick();
+    }
+
+    // Set card players moderately hungry/social (<= 68, above critical) to test autonomous dinner.
+    for player in [p1, p2] {
+        let mut needs = sim.world_mut().get_mut::<Needs>(player).unwrap();
+        needs.set(NeedId::Hunger, 50.0);
+        needs.set(NeedId::Social, 50.0);
+    }
+    if let Some(mut needs) = sim.world_mut().get_mut::<Needs>(host) {
+        needs.set(NeedId::Hunger, 95.0);
+        needs.set(NeedId::Social, 95.0);
+    }
+
+    // Advance past min_time_ok (start_tick + 75); guest arrives well before 45 ticks.
+    for _ in 0..40 {
+        sim.tick();
+    }
+    assert!(
+        crate::card_games::is_participating(sim.world(), p1)
+            && crate::card_games::is_participating(sim.world(), p2),
+        "autonomous dinner check must not interrupt an active card game"
+    );
+
+    // Manual CallGatheringDinner also preserves a player-started card game.
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::CallGatheringDinner {
+            actor: host.index_u32(),
+        });
+    sim.flush_commands();
+    assert!(
+        crate::card_games::is_participating(sim.world(), p1)
+            && crate::card_games::is_participating(sim.world(), p2),
+        "manual dinner call preserves a player-started card game"
+    );
+
+    // Switch card game to autonomous and clear dinner state: autonomous dinner still skips them.
+    {
+        let mut g = sim.world_mut().resource_mut::<Gatherings>();
+        if let Some(active) = &mut g.state.active {
+            active.phase = GatheringPhase::Active;
+            active.dinner_called_tick = None;
+        }
+        g.runtime.diners.clear();
+    }
+    {
+        let mut cg = sim
+            .world_mut()
+            .resource_mut::<crate::card_games::CardGames>();
+        cg.state.sessions[0].autonomous = true;
+    }
+    for _ in 0..5 {
+        sim.tick();
+    }
+    assert!(
+        crate::card_games::is_participating(sim.world(), p1)
+            && crate::card_games::is_participating(sim.world(), p2),
+        "autonomous dinner must also skip an autonomous card game"
+    );
+
+    // Manual CallGatheringDinner can still draft idle autonomous card-game participants.
+    {
+        let mut g = sim.world_mut().resource_mut::<Gatherings>();
+        if let Some(active) = &mut g.state.active {
+            active.phase = GatheringPhase::Active;
+            active.dinner_called_tick = None;
+        }
+        g.runtime.diners.clear();
+    }
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::CallGatheringDinner {
+            actor: host.index_u32(),
+        });
+    sim.flush_commands();
+    assert!(
+        !crate::card_games::is_participating(sim.world(), p1)
+            && !crate::card_games::is_participating(sim.world(), p2),
+        "manual dinner call can pull participants out of an autonomous card game"
+    );
+}
+
+#[test]
+fn reconcile_runtime_two_pass_preserves_later_diner_endpoint() {
+    use terri_core::{Position, TileGrid};
+
+    let mut sim = Sim::new_from_shipped_lot();
+    sim.world_mut().resource_mut::<SimClock>().tick = 18 * 60;
+    let res = resident_list(&sim);
+    let host = res[0].1;
+
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::ScheduleGathering {
+            host: host.index_u32(),
+            start_hour: 18,
+            guest_sim_ids: vec![terri_core::neighborhood::NEIGHBOR_SIM_ID_BASE],
+            include_plus_ones: vec![],
+        });
+    sim.flush_commands();
+    for _ in 0..45 {
+        sim.tick();
+    }
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::CallGatheringDinner {
+            actor: host.index_u32(),
+        });
+    sim.flush_commands();
+
+    let blocked_tile = {
+        let grid = sim.world().resource::<TileGrid>();
+        let mut found = None;
+        for y in 0..grid.height() as i32 {
+            for x in 0..grid.width() as i32 {
+                if !grid.is_walkable(x, y) {
+                    found = Some((x, y));
+                    break;
+                }
+            }
+            if found.is_some() {
+                break;
+            }
+        }
+        found.expect("shipped lot has an unwalkable tile")
+    };
+
+    let (diner_a_sim, diner_a_entity, diner_b_sim, protected_ep) = {
+        let g = sim.world().resource::<Gatherings>();
+        assert!(g.runtime.diners.len() >= 2, "at least 2 diners present");
+        let a_sim = g.runtime.diners[0].sim;
+        let b_sim = g.runtime.diners[1].sim;
+        let b_ep = g.runtime.diners[1].endpoint;
+        let a_ent = crate::neighborhood::present_sim_entity(sim.world(), a_sim)
+            .expect("diner A entity present");
+        (a_sim, a_ent, b_sim, b_ep)
+    };
+
+    {
+        let mut g = sim.world_mut().resource_mut::<Gatherings>();
+        let diner_a = &mut g.runtime.diners[0];
+        diner_a.endpoint = blocked_tile;
+        diner_a.seated = false;
+        diner_a.chair = None;
+        diner_a.table = None;
+    }
+    sim.world_mut().entity_mut(diner_a_entity).insert(Position {
+        x: protected_ep.0 as f32,
+        y: protected_ep.1 as f32,
+    });
+
+    crate::gatherings::reconcile_runtime(sim.world_mut());
+
+    let diners = &sim.world().resource::<Gatherings>().runtime.diners;
+    assert!(
+        diners
+            .iter()
+            .any(|d| d.sim == diner_b_sim && d.endpoint == protected_ep),
+        "later diner B keeps its valid original endpoint"
+    );
+    assert!(
+        !diners
+            .iter()
+            .any(|d| d.sim == diner_a_sim && d.endpoint == protected_ep),
+        "displaced diner A must not steal diner B's valid endpoint"
+    );
+    assert!(crate::gatherings::validate_runtime_live(sim.world()).is_ok());
+}

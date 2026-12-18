@@ -2806,6 +2806,7 @@ impl Sim {
                     careers::tick,
                     reading::reconcile,
                     card_games::maintain,
+                    gatherings::maintain_diners,
                     social_episode::maintain,
                     systems::career::start_shift,
                     media::maintain,
