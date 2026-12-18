@@ -1966,3 +1966,65 @@ fn autonomous_card_game_skips_departing_visitors_and_non_wander_pathers() {
         "CardGames state must stay valid without dangling visitor references"
     );
 }
+
+#[test]
+fn autonomous_card_game_skips_target_of_queued_player_talk_to() {
+    let mut sim = Sim::new_from_shipped_lot();
+    free_from_work_and_illness(&mut sim);
+    let people = people_sorted(&mut sim);
+    let table = dining_table(&mut sim);
+    add_dining_chairs(&mut sim, table);
+
+    for &(_, e) in &people {
+        if let Some(mut needs) = sim.world_mut().get_mut::<Needs>(e) {
+            needs.set(NeedId::Social, 45.0);
+            needs.set(NeedId::Fun, 45.0);
+        }
+    }
+
+    let chat_idx = sim
+        .world()
+        .resource::<Content>()
+        .0
+        .social
+        .iter()
+        .position(|a| !crate::fights::is_fight(a))
+        .expect("casual chat interaction exists") as u32;
+
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::TalkTo {
+            agent: people[0].1.index_u32(),
+            target: people[1].1.index_u32(),
+            interaction: chat_idx,
+        });
+    sim.flush_commands();
+
+    assert_eq!(
+        person_decline_reason_for(sim.world(), people[1].1, Some(60), 0.0, &[], true),
+        Some(CardDeclineReason::Busy),
+        "target of a queued player TalkTo must read as Busy for autonomous card games"
+    );
+
+    for seed in 1_u64..100 {
+        let mut r = SimRng::from_seed(seed);
+        if r.next_f32() < AUTONOMOUS_START_CHANCE {
+            sim.world_mut().insert_resource(CardGames {
+                state: SavedCardGames {
+                    rng: SimRng::from_seed(seed),
+                    ..Default::default()
+                },
+                feedback: None,
+            });
+            break;
+        }
+    }
+
+    sim.world_mut().resource_mut::<SimClock>().tick = AUTONOMOUS_START_MIN_TICK - 1;
+    sim.tick();
+
+    assert!(
+        !crate::card_games::is_participating(sim.world(), people[1].1),
+        "autonomous card game must not draft the target of a queued player TalkTo"
+    );
+}

@@ -982,7 +982,7 @@ fn each_pool_catalogue_change_moves_the_published_content_fingerprint() {
     let mut before_pool = shipped.clone();
     // Issues #394, #396, and #397 updated tuning (`walk_ticks_per_tile = 2`)
     // and social interaction timing (`chat = 21`), shifting the non-pool base
-    // fingerprints while still proving each pool catalogue change moves them.
+    // fingerprints while still proving each pool catalog change moves them.
     let in_ground = before_pool.find("pool_in_ground_5x7").unwrap();
     before_pool.objects.truncate(in_ground.0 as usize);
     assert_eq!(

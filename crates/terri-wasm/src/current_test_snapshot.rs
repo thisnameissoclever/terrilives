@@ -120,9 +120,9 @@ pub(crate) fn materialized_v14(
     source
 }
 
-/// Fingerprint for the catalogue with 3 Hz re-padded voice clips (#394/#396/#397).
+/// Fingerprint for the catalog with 3 Hz re-padded voice clips (#394/#396/#397).
 pub(crate) const CURRENT_CATALOGUE_FINGERPRINT: u64 = 0xda76_7d22_45f5_2c05;
-/// Pre-3 Hz voice-clip catalogue digest emitted when tests restore historical
+/// Pre-3 Hz voice-clip catalog digest emitted when tests restore historical
 /// 10 Hz clip durations via `published_v15_tests::pre_balance_content()`.
 pub(crate) const PRE_3HZ_CATALOGUE_FINGERPRINT: u64 = 0x45cd_e098_33f3_fc3a;
 
@@ -131,7 +131,7 @@ fn project_catalogue_fingerprint(source: u64, captured: &mut u64, expected: u64)
         source, 17481476517581295759,
         "authenticated V14/V15 catalogue"
     );
-    assert_eq!(*captured, expected, "current catalogue");
+    assert_eq!(*captured, expected, "current catalog");
     *captured = source;
 }
 

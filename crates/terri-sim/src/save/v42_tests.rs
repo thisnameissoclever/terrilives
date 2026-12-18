@@ -687,3 +687,264 @@ fn gathering_dinner_uses_seated_eat_projection_when_chairs_exist() {
         "seated gathering diner on a lot with chairs must emit SEATED_EAT + EATING"
     );
 }
+
+#[test]
+fn gathering_dinner_survives_rear_right_land_growth() {
+    let mut sim = Sim::new_from_shipped_lot();
+    sim.world_mut()
+        .insert_resource(Funds::from_dollars(500_000));
+    sim.world_mut().resource_mut::<SimClock>().tick = 18 * 60;
+    let res = resident_list(&sim);
+    let host = res[0].1;
+
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::ScheduleGathering {
+            host: host.index_u32(),
+            start_hour: 18,
+            guest_sim_ids: vec![terri_core::neighborhood::NEIGHBOR_SIM_ID_BASE],
+            include_plus_ones: vec![],
+        });
+    sim.flush_commands();
+    for _ in 0..45 {
+        sim.tick();
+    }
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::CallGatheringDinner {
+            actor: host.index_u32(),
+        });
+    sim.flush_commands();
+
+    let before_diners: Vec<_> = sim
+        .world()
+        .resource::<Gatherings>()
+        .runtime
+        .diners
+        .iter()
+        .map(|d| (d.sim, d.endpoint, d.face_target))
+        .collect();
+    assert!(!before_diners.is_empty());
+
+    let strip_depth = sim.world().resource::<Content>().0.tuning.land_strip_depth as i32;
+    sim.begin_build().expect("begin build succeeds");
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::BuyLand { side: 0 });
+    sim.flush_commands();
+    let review = sim
+        .prepare_build_commit(crate::rooms::RoomChoices::default())
+        .expect("prepare_build_commit succeeds after rear land purchase");
+    sim.commit_build(review.token)
+        .expect("commit_build succeeds after rear land purchase");
+
+    let after = &sim.world().resource::<Gatherings>().runtime.diners;
+    assert_eq!(after.len(), before_diners.len());
+    for ((sim_id, old_ep, old_face), diner) in before_diners.iter().zip(after.iter()) {
+        assert_eq!(diner.sim, *sim_id);
+        assert_eq!(diner.endpoint, (old_ep.0 + strip_depth, old_ep.1));
+        assert_eq!(diner.face_target, (old_face.0 + strip_depth, old_face.1));
+    }
+
+    let snap = sim.try_save_snapshot_v42().expect("V42 snapshot valid");
+    let mut loaded = Sim::new_from_shipped_lot();
+    loaded.load_snapshot_v42(snap).expect("V42 snapshot loads");
+}
+
+#[test]
+fn build_over_walking_standing_diner_endpoint_reconciles_cleanly() {
+    let mut sim = Sim::new_from_shipped_lot();
+    sim.world_mut()
+        .insert_resource(Funds::from_dollars(500_000));
+    let chairs: Vec<Entity> = sim
+        .world()
+        .try_query_filtered::<Entity, With<SmartObject>>()
+        .unwrap()
+        .iter(sim.world())
+        .filter(|e| crate::dining::dining_seat(sim.world(), *e))
+        .collect();
+    for chair in chairs {
+        sim.world_mut()
+            .resource_mut::<CommandQueue>()
+            .push(SimCommand::SellObject {
+                object: chair.index_u32(),
+            });
+    }
+    sim.flush_commands();
+    assert_eq!(
+        sim.world()
+            .try_query_filtered::<Entity, With<SmartObject>>()
+            .unwrap()
+            .iter(sim.world())
+            .filter(|e| crate::dining::dining_seat(sim.world(), *e))
+            .count(),
+        0,
+        "all dining chairs sold before test setup continues"
+    );
+
+    sim.world_mut().resource_mut::<SimClock>().tick = 18 * 60;
+    let res = resident_list(&sim);
+    let host = res[0].1;
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::ScheduleGathering {
+            host: host.index_u32(),
+            start_hour: 18,
+            guest_sim_ids: vec![terri_core::neighborhood::NEIGHBOR_SIM_ID_BASE],
+            include_plus_ones: vec![],
+        });
+    sim.flush_commands();
+    for _ in 0..45 {
+        sim.tick();
+    }
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::CallGatheringDinner {
+            actor: host.index_u32(),
+        });
+    sim.flush_commands();
+
+    let plant_def = sim
+        .world()
+        .resource::<Content>()
+        .0
+        .objects
+        .iter()
+        .position(|o| o.id == "potted_plant")
+        .expect("potted_plant object exists") as u32;
+    let facing = sim
+        .world()
+        .resource::<Content>()
+        .0
+        .object(terri_core::ObjectDefId(plant_def))
+        .base_facing;
+    let plant_entity = sim
+        .world()
+        .try_query::<(Entity, &SmartObject)>()
+        .unwrap()
+        .iter(sim.world())
+        .find(|(_, smart)| smart.0 .0 == plant_def)
+        .map(|(entity, _)| entity.index_u32())
+        .expect("shipped lot has a potted_plant entity");
+
+    sim.begin_build().expect("begin build succeeds");
+    let walking_ep = sim
+        .world()
+        .resource::<Gatherings>()
+        .runtime
+        .diners
+        .iter()
+        .find_map(|d| {
+            let e = crate::neighborhood::present_sim_entity(sim.world(), d.sim)?;
+            let pos = sim.world().get::<terri_core::Position>(e)?;
+            let tile = (pos.x.round() as i32, pos.y.round() as i32);
+            (!d.seated
+                && d.chair.is_none()
+                && d.endpoint != tile
+                && d.endpoint.0 >= 0
+                && d.endpoint.1 >= 0
+                && crate::placement::validate_placement(
+                    sim.world(),
+                    plant_entity,
+                    (d.endpoint.0 as u32, d.endpoint.1 as u32),
+                    facing,
+                )
+                .is_ok())
+            .then_some(d.endpoint)
+        })
+        .expect(
+            "at least one walking standing diner endpoint accepts a placed object in build mode",
+        );
+
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::PlaceObject {
+            object: plant_entity,
+            x: walking_ep.0 as u32,
+            y: walking_ep.1 as u32,
+            facing,
+        });
+    sim.flush_commands();
+    assert_eq!(
+        sim.world()
+            .resource::<crate::placement::LotEditState>()
+            .last_result
+            .expect("placement result recorded")
+            .reason,
+        None,
+        "object placement succeeds in build mode"
+    );
+    assert!(
+        !sim.world()
+            .resource::<terri_core::TileGrid>()
+            .is_walkable(walking_ep.0, walking_ep.1),
+        "placed object occupies the standing diner's former endpoint"
+    );
+
+    let review = sim
+        .prepare_build_commit(crate::rooms::RoomChoices::default())
+        .expect("prepare_build_commit reconciles covered standing endpoint cleanly");
+    sim.commit_build(review.token)
+        .expect("commit_build succeeds");
+    assert!(crate::gatherings::validate_runtime_live(sim.world()).is_ok());
+
+    let snap = sim.try_save_snapshot_v42().expect("V42 snapshot valid");
+    let mut loaded = Sim::new_from_shipped_lot();
+    loaded.load_snapshot_v42(snap).expect("V42 snapshot loads");
+}
+
+#[test]
+fn dying_gathering_diner_is_removed_from_runtime_before_save() {
+    let mut sim = Sim::new_from_shipped_lot();
+    sim.world_mut().resource_mut::<SimClock>().tick = 18 * 60;
+    let res = resident_list(&sim);
+    let host = res[0].1;
+
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::ScheduleGathering {
+            host: host.index_u32(),
+            start_hour: 18,
+            guest_sim_ids: vec![terri_core::neighborhood::NEIGHBOR_SIM_ID_BASE],
+            include_plus_ones: vec![],
+        });
+    sim.flush_commands();
+    for _ in 0..45 {
+        sim.tick();
+    }
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::CallGatheringDinner {
+            actor: host.index_u32(),
+        });
+    sim.flush_commands();
+
+    let (dead_sim, dead_entity) = sim
+        .world()
+        .resource::<Gatherings>()
+        .runtime
+        .diners
+        .iter()
+        .find_map(|d| {
+            crate::neighborhood::present_sim_entity(sim.world(), d.sim)
+                .filter(|&e| sim.world().get::<Visitor>(e).is_none())
+                .map(|e| (d.sim, e))
+        })
+        .expect("active resident diner present");
+
+    crate::mortality::remove_person(sim.world_mut(), dead_entity);
+
+    assert!(
+        !sim.world()
+            .resource::<Gatherings>()
+            .runtime
+            .diners
+            .iter()
+            .any(|d| d.sim == dead_sim),
+        "dead diner must be removed from Gatherings.runtime.diners immediately"
+    );
+    assert!(crate::gatherings::validate_runtime_live(sim.world()).is_ok());
+    let snap = sim.try_save_snapshot_v42().expect("V42 snapshot valid");
+    let mut loaded = Sim::new_from_shipped_lot();
+    loaded.load_snapshot_v42(snap).expect("V42 snapshot loads");
+}

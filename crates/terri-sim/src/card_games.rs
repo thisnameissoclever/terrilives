@@ -675,7 +675,8 @@ pub(crate) fn person_busy_for_cards(world: &World, person: Entity, autonomous: b
     }
     let has_orders = world
         .get::<IntentQueue>(person)
-        .is_some_and(|q| !q.is_empty());
+        .is_some_and(|q| !q.is_empty())
+        || crate::player_actions::has_player_work(world, person);
     if autonomous {
         if has_orders
             || world.get::<StepWork>(person).is_some()
@@ -1344,7 +1345,8 @@ fn should_leave_session(world: &World, person: Entity, table: Entity, p: &SavedC
     }
     let has_orders = world
         .get::<IntentQueue>(person)
-        .is_some_and(|q| !q.is_empty());
+        .is_some_and(|q| !q.is_empty())
+        || crate::player_actions::has_player_work(world, person);
     if has_orders
         || world.get::<AtWork>(person).is_some()
         || world.get::<Commuting>(person).is_some()

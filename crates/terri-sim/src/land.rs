@@ -461,6 +461,19 @@ pub(crate) fn grow(world: &mut World, (dx, dy): (u32, u32), (grow_x, grow_y): (u
             opportunity.room = room(opportunity.room);
         }
     }
+    if let Some(mut gatherings) = world.get_resource_mut::<crate::gatherings::Gatherings>() {
+        for diner in &mut gatherings.runtime.diners {
+            diner.endpoint = shift_tile(diner.endpoint);
+            diner.face_target = shift_tile(diner.face_target);
+        }
+    }
+    if let Some(mut games) = world.get_resource_mut::<crate::card_games::CardGames>() {
+        for session in &mut games.state.sessions {
+            for participant in &mut session.participants {
+                participant.endpoint = shift_tile(participant.endpoint);
+            }
+        }
+    }
     // The social company keeps its own copy of the room map; rebuild it
     // now rather than one tick late.
     crate::social_company::refresh(world);

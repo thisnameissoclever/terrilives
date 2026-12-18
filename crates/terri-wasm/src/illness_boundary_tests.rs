@@ -140,7 +140,7 @@ fn set_common_illness_enabled_is_queue_acceptance_only() {
 /// scenario through the release wasm and holds the same constant.
 ///
 /// Why the third housemate: the roll draws from the world digest, so any
-/// change to behaviour reshuffles it. With the 2x walking pace and 3 Hz chat
+/// change to behavior reshuffles it. With the 2x walking pace and 3 Hz chat
 /// timing (#394/#396/#397), the second housemate rolled nothing by day 28; a
 /// deterministic search over the shipped-household variants found that the
 /// same seven-day flu on the third housemate at tick 0 rolls an illness for
