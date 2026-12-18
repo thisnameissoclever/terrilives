@@ -2372,17 +2372,30 @@ fn tick_gathering_diners(world: &mut World, now: u64) {
             continue;
         }
 
-        if !diner.seated {
-            if let Some(chair_idx) = diner.chair {
-                let chair_ok = crate::dining::entity(world, chair_idx).is_some_and(|c| {
-                    crate::dining::dining_seat(world, c)
-                        && !crate::card_games::uses_chair(world, chair_idx)
-                });
-                if !chair_ok {
-                    diner.chair = None;
-                    diner.table = None;
+        if let Some(chair_idx) = diner.chair {
+            let chair_entity = crate::dining::entity(world, chair_idx).filter(|&c| {
+                crate::dining::dining_seat(world, c)
+                    && crate::dining::chair_contact(world, c, diner.endpoint)
+                    && !crate::card_games::uses_chair(world, chair_idx)
+            });
+            if let Some(chair_entity) = chair_entity {
+                if let Some(table_idx) = diner.table {
+                    let table_ok = crate::dining::entity(world, table_idx).is_some_and(|t| {
+                        crate::dining::table_role(world, t)
+                            && crate::dining::setting_for(world, t, chair_entity).is_some()
+                    });
+                    if !table_ok {
+                        diner.table = None;
+                    }
                 }
+            } else {
+                diner.chair = None;
+                diner.table = None;
             }
+        } else {
+            diner.table = None;
+        }
+        if !diner.seated {
             let Some(pos) = world.get::<Position>(person).copied() else {
                 reserved_endpoints.remove(&diner.endpoint);
                 continue;
@@ -3086,9 +3099,12 @@ pub(crate) fn reconcile_runtime(world: &mut World) {
                 continue;
             }
             if let Some(chair_idx) = diner.chair {
-                let chair_ok = !seen_chairs.contains(&chair_idx)
-                    && crate::dining::entity(world, chair_idx).is_some_and(|chair_entity| {
+                let chair_entity = (!seen_chairs.contains(&chair_idx))
+                    .then(|| crate::dining::entity(world, chair_idx))
+                    .flatten()
+                    .filter(|&chair_entity| {
                         crate::dining::dining_seat(world, chair_entity)
+                            && crate::dining::chair_contact(world, chair_entity, diner.endpoint)
                             && !crate::card_games::uses_chair(world, chair_idx)
                             && !world
                                 .get_resource::<terri_core::save::SavedDining>()
@@ -3104,19 +3120,22 @@ pub(crate) fn reconcile_runtime(world: &mut World) {
                                     q.iter(world).any(|c| c.furniture == chair_entity)
                                 })
                     });
-                if !chair_ok {
+                if let Some(chair_entity) = chair_entity {
+                    if let Some(table_idx) = diner.table {
+                        let table_ok = crate::dining::entity(world, table_idx).is_some_and(|t| {
+                            crate::dining::table_role(world, t)
+                                && crate::dining::setting_for(world, t, chair_entity).is_some()
+                        });
+                        if !table_ok {
+                            diner.table = None;
+                        }
+                    }
+                } else {
                     diner.chair = None;
                     diner.table = None;
                 }
             } else {
                 diner.table = None;
-            }
-            if let Some(table_idx) = diner.table {
-                let table_ok = crate::dining::entity(world, table_idx)
-                    .is_some_and(|t| crate::dining::table_role(world, t));
-                if !table_ok {
-                    diner.table = None;
-                }
             }
             let endpoint_ok = {
                 let grid = world.resource::<TileGrid>();
@@ -3216,6 +3235,7 @@ pub(crate) fn validate_runtime_live(world: &World) -> Result<(), SaveError> {
                 return Err(SaveError::InvalidEntityReference);
             };
             if !crate::dining::dining_seat(world, chair_entity)
+                || !crate::dining::chair_contact(world, chair_entity, diner.endpoint)
                 || crate::card_games::uses_chair(world, chair_idx)
                 || world
                     .get_resource::<terri_core::save::SavedDining>()
@@ -3235,7 +3255,9 @@ pub(crate) fn validate_runtime_live(world: &World) -> Result<(), SaveError> {
                 let Some(table_entity) = crate::dining::entity(world, table_idx) else {
                     return Err(SaveError::InvalidEntityReference);
                 };
-                if !crate::dining::table_role(world, table_entity) {
+                if !crate::dining::table_role(world, table_entity)
+                    || crate::dining::setting_for(world, table_entity, chair_entity).is_none()
+                {
                     return Err(SaveError::InvalidValue);
                 }
             }

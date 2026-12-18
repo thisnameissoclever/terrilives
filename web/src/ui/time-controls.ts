@@ -1,5 +1,5 @@
 /**
- * Pause, 1x, 2x and 6x.
+ * Pause, 1x, 2x, and 6x.
  *
  * Like the need bars, this owns nothing ([D-5]). Picking a speed does two
  * things and neither of them is remembering anything here:

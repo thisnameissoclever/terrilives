@@ -1359,3 +1359,161 @@ fn reconcile_runtime_two_pass_preserves_later_diner_endpoint() {
     );
     assert!(crate::gatherings::validate_runtime_live(sim.world()).is_ok());
 }
+
+#[test]
+fn build_wall_between_gathering_diner_and_chair_demotes_to_standing_and_v42_rejects_broken_contact()
+{
+    use terri_core::layout::{EdgeAxis, WallState};
+    use terri_core::{Position, TileGrid};
+
+    let mut sim = Sim::new_from_shipped_lot();
+    sim.world_mut().resource_mut::<SimClock>().tick = 18 * 60;
+    let res = resident_list(&sim);
+    let host = res[0].1;
+
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::ScheduleGathering {
+            host: host.index_u32(),
+            start_hour: 18,
+            guest_sim_ids: vec![terri_core::neighborhood::NEIGHBOR_SIM_ID_BASE],
+            include_plus_ones: vec![],
+        });
+    sim.flush_commands();
+    for _ in 0..45 {
+        sim.tick();
+    }
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::CallGatheringDinner {
+            actor: host.index_u32(),
+        });
+    sim.flush_commands();
+
+    let (target_sim, chair_entity, ep, chair_tile) = sim
+        .world()
+        .resource::<Gatherings>()
+        .runtime
+        .diners
+        .iter()
+        .find_map(|d| {
+            let chair_idx = d.chair?;
+            let chair_entity = crate::dining::entity(sim.world(), chair_idx)?;
+            let pos = sim.world().get::<Position>(chair_entity)?;
+            let ct = (pos.x.round() as i32, pos.y.round() as i32);
+            let dist = (d.endpoint.0 - ct.0).abs() + (d.endpoint.1 - ct.1).abs();
+            (dist == 1).then_some((d.sim, chair_entity, d.endpoint, ct))
+        })
+        .expect("at least one gathering diner has an orthogonally adjacent chair");
+
+    // Part B: V42 loader rejects a non-adjacent / broken-contact chair claim.
+    let valid_snap = sim.try_save_snapshot_v42().expect("valid V42 snapshot");
+    let occupied: std::collections::BTreeSet<(i32, i32)> = valid_snap
+        .gathering_runtime
+        .as_ref()
+        .unwrap()
+        .diners
+        .iter()
+        .map(|d| d.endpoint)
+        .collect();
+    let other_tile = {
+        let grid = sim.world().resource::<TileGrid>();
+        let mut found = None;
+        for y in 0..grid.height() as i32 {
+            for x in 0..grid.width() as i32 {
+                if grid.is_walkable(x, y)
+                    && !occupied.contains(&(x, y))
+                    && !crate::dining::chair_contact(sim.world(), chair_entity, (x, y))
+                {
+                    found = Some((x, y));
+                    break;
+                }
+            }
+            if found.is_some() {
+                break;
+            }
+        }
+        found.expect("walkable tile without chair contact exists")
+    };
+    let mut tampered = valid_snap;
+    tampered
+        .gathering_runtime
+        .as_mut()
+        .unwrap()
+        .diners
+        .iter_mut()
+        .find(|d| d.sim == target_sim)
+        .unwrap()
+        .endpoint = other_tile;
+    let mut loader = Sim::new_from_shipped_lot();
+    assert_eq!(
+        loader.load_snapshot_v42(tampered).unwrap_err(),
+        crate::SaveError::InvalidValue,
+        "V42 loader rejects gathering diner whose chair has no contact with endpoint"
+    );
+
+    // Part A: Building a wall between endpoint and chair demotes the diner to standing.
+    let (axis, wx, wy) = if ep.1 == chair_tile.1 {
+        (
+            EdgeAxis::Vertical,
+            ep.0.max(chair_tile.0) as u32,
+            chair_tile.1 as u32,
+        )
+    } else {
+        (
+            EdgeAxis::Horizontal,
+            chair_tile.0 as u32,
+            ep.1.max(chair_tile.1) as u32,
+        )
+    };
+    sim.begin_build().expect("begin build succeeds");
+    sim.world_mut()
+        .resource_mut::<CommandQueue>()
+        .push(SimCommand::SetWallEdge {
+            axis,
+            x: wx,
+            y: wy,
+            state: WallState::Wall,
+        });
+    sim.flush_commands();
+    assert_eq!(
+        sim.world()
+            .resource::<crate::placement::LotEditState>()
+            .last_wall_result
+            .expect("wall result recorded")
+            .reason,
+        None,
+        "wall placement succeeds between endpoint and chair"
+    );
+    assert!(
+        !crate::dining::chair_contact(sim.world(), chair_entity, ep),
+        "wall breaks chair contact with endpoint"
+    );
+
+    let review = sim
+        .prepare_build_commit(crate::rooms::RoomChoices::default())
+        .expect("prepare_build_commit reconciles wall-separated chair claim");
+    sim.commit_build_with_access_ack(review.token)
+        .expect("commit_build_with_access_ack succeeds");
+
+    let diner = sim
+        .world()
+        .resource::<Gatherings>()
+        .runtime
+        .diners
+        .iter()
+        .find(|d| d.sim == target_sim)
+        .expect("diner remains standing at walkable endpoint");
+    assert_eq!(diner.endpoint, ep);
+    assert_eq!(diner.chair, None);
+    assert_eq!(diner.table, None);
+    assert!(crate::gatherings::validate_runtime_live(sim.world()).is_ok());
+
+    let post_snap = sim
+        .try_save_snapshot_v42()
+        .expect("post-build V42 snapshot valid");
+    let mut reloaded = Sim::new_from_shipped_lot();
+    reloaded
+        .load_snapshot_v42(post_snap)
+        .expect("post-build V42 snapshot loads");
+}
