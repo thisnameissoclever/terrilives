@@ -143,6 +143,7 @@ fn shared_pool_save_keeps_both_slots_and_refuses_impossible_claims() {
                 .previous
                 .previous
                 .previous
+                .previous
                 .previous,
         )
         .unwrap(),

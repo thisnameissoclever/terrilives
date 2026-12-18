@@ -865,7 +865,7 @@ fn meal_names_follow_the_clock_boundaries() {
 
 #[test]
 fn snack_and_meal_leave_real_dishes_and_every_work_stage_round_trips() {
-    for (row, expected_chain, minimum, dishes) in [(0, SNACK, 50, 2), (1, "cook_dinner", 300, 4)] {
+    for (row, expected_chain, minimum, dishes) in [(0, SNACK, 30, 2), (1, "cook_dinner", 180, 4)] {
         let (mut sim, people, fridge, counter, table) = household();
         let person = people[0];
         sim.world_mut().insert_resource(SavedDomestic {
@@ -1336,13 +1336,13 @@ fn cleanup_collects_each_surface_and_washes_only_its_claimed_dishes() {
     for person in &people {
         *sim.world_mut().get_mut::<Needs>(*person).unwrap() = Needs::all_at(100.0);
     }
-    // Hold bystanders below cleanup readiness throughout this ownership test.
-    // Their zero Energy satisfaction prevents resting from releasing the constraint.
+    // Hold bystanders below cleanup readiness throughout this ownership test
+    // and give them an absorbing Hygiene deficit so zero-utility autonomy never
+    // sends a resting bystander to prepare a stray snack mid-cleanup.
     for other in &people[1..] {
-        sim.world_mut()
-            .get_mut::<Needs>(*other)
-            .unwrap()
-            .set(NeedId::Energy, 0.);
+        let mut needs = sim.world_mut().get_mut::<Needs>(*other).unwrap();
+        needs.set(NeedId::Energy, 0.);
+        needs.set(NeedId::Hygiene, 5.0);
         sim.world_mut()
             .get_mut::<Personality>(*other)
             .unwrap()

@@ -3793,6 +3793,7 @@ mod tests {
         let week_ticks = u64::from(pack.tuning.day_ticks) * 7;
         let mut sums = vec![[0.0_f64; 7]; people.len()];
         let mut observed_work = BTreeMap::<(SimId, u64), u64>::new();
+        let mut gathering_spend = BTreeMap::<u64, i64>::new();
         // Through Monday noon: Sunday's fixed night shift has settled,
         // and Monday's office shift is still running. Count office
         // intervals independently of the saved attendance counter.
@@ -3812,6 +3813,11 @@ mod tests {
                 }
             }
             sim.tick();
+            if let Some(gathering) = sim.active_gathering() {
+                gathering_spend
+                    .entry(gathering.id)
+                    .or_insert(gathering.food_cost_cents);
+            }
             for (slot, person) in people.iter().enumerate() {
                 let needs = sim.world().get::<Needs>(*person).expect("alive");
                 for (need_slot, need) in NeedId::ALL.into_iter().enumerate() {
@@ -3872,8 +3878,9 @@ mod tests {
             .map(crate::bills::Bill::total_cents)
             .sum();
         assert!(bills > 0, "the first month's bills were paid");
+        let total_gathering_spend: i64 = gathering_spend.into_values().sum();
         assert_eq!(
-            sim.world().resource::<Funds>().0 - start + bills,
+            sim.world().resource::<Funds>().0 - start + bills + total_gathering_spend,
             expected,
             "household receives exactly the prorated payments"
         );

@@ -99,7 +99,7 @@ pub(crate) fn table_chairs_with_settings(world: &World, table: Entity) -> Vec<Di
     chairs
 }
 
-fn dining_seat(world: &World, chair: Entity) -> bool {
+pub(crate) fn dining_seat(world: &World, chair: Entity) -> bool {
     if role(world, chair, "dining_seat") {
         return true;
     }
@@ -170,7 +170,7 @@ pub(crate) fn setting_at(
     None
 }
 
-fn chair_approaches(world: &World, chair: Entity) -> Vec<(i32, i32)> {
+pub(crate) fn chair_approaches(world: &World, chair: Entity) -> Vec<(i32, i32)> {
     let p = world.get::<Position>(chair).unwrap();
     let (x, y) = (p.x.round() as i32, p.y.round() as i32);
     let definition = world
@@ -377,6 +377,8 @@ pub(crate) fn advance(world: &mut World) {
             || world.get::<Socialising>(person).is_some()
             || world.get::<AtWork>(person).is_some()
             || world.get::<Commuting>(person).is_some()
+            || crate::card_games::is_participating(world, person)
+            || crate::gatherings::is_eating_dinner(world, person)
             // A waiting order outranks the meal; the running chain's own
             // order, queued until the chain ends, does not.
             || !crate::recipe_actions::continuation(world, person,
@@ -428,6 +430,7 @@ pub(crate) fn advance(world: &mut World) {
                 };
                 if ordinary_occupied
                     || crate::card_games::uses_chair(world, chair.index_u32())
+                    || crate::gatherings::uses_chair(world, chair.index_u32())
                     || world.get::<Reserved>(*chair).is_some()
                     || world
                         .try_query::<&crate::seating::PhysicalClaim>()

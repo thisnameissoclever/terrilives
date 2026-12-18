@@ -724,34 +724,34 @@ describe('legacy Sim atlas compatibility', () => {
         ).toBe(spriteIndex(`${prefix}Talk${suffix}${second}`));
       }
     }
-    expect(TALK_FRAME_TICKS).toBe(8);
+    expect(TALK_FRAME_TICKS).toBe(3);
   });
 
-  it('resolves eating on staggered sixteen-tick boundaries from stable ids', () => {
+  it('resolves eating on staggered six-tick boundaries from stable ids', () => {
     const phaseCases = [
       {
         id: 96,
         prefix: 'sim',
-        before: 15,
-        transition: 16,
-        beforeNext: 31,
-        nextTransition: 32,
+        before: 5,
+        transition: 6,
+        beforeNext: 11,
+        nextTransition: 12,
       },
       {
         id: 97,
         prefix: 'sim2',
-        before: 14,
-        transition: 15,
-        beforeNext: 30,
-        nextTransition: 31,
+        before: 4,
+        transition: 5,
+        beforeNext: 10,
+        nextTransition: 11,
       },
       {
         id: 98,
         prefix: 'sim3',
-        before: 13,
-        transition: 14,
-        beforeNext: 29,
-        nextTransition: 30,
+        before: 3,
+        transition: 4,
+        beforeNext: 9,
+        nextTransition: 10,
       },
     ] as const;
     for (const {
@@ -790,34 +790,34 @@ describe('legacy Sim atlas compatibility', () => {
       new Set(phaseCases.map(({ transition }) => transition)).size,
       'sequential household ids must not change eating frames in lockstep',
     ).toBe(phaseCases.length);
-    expect(EAT_FRAME_TICKS).toBe(16);
+    expect(EAT_FRAME_TICKS).toBe(6);
   });
 
-  it('resolves seated reading on staggered twenty-four-tick boundaries for every look and facing', () => {
+  it('resolves seated reading on staggered eight-tick boundaries for every look and facing', () => {
     const phaseCases = [
       {
         id: 96,
         prefix: 'sim',
-        before: 23,
-        transition: 24,
-        beforeNext: 47,
-        nextTransition: 48,
+        before: 7,
+        transition: 8,
+        beforeNext: 15,
+        nextTransition: 16,
       },
       {
         id: 97,
         prefix: 'sim2',
-        before: 22,
-        transition: 23,
-        beforeNext: 46,
-        nextTransition: 47,
+        before: 6,
+        transition: 7,
+        beforeNext: 14,
+        nextTransition: 15,
       },
       {
         id: 98,
         prefix: 'sim3',
-        before: 21,
-        transition: 22,
-        beforeNext: 45,
-        nextTransition: 46,
+        before: 5,
+        transition: 6,
+        beforeNext: 13,
+        nextTransition: 14,
       },
     ] as const;
 
@@ -856,14 +856,14 @@ describe('legacy Sim atlas compatibility', () => {
       new Set(phaseCases.map(({ transition }) => transition)).size,
       'sequential household ids must not turn reading pages in lockstep',
     ).toBe(phaseCases.length);
-    expect(READ_FRAME_TICKS).toBe(24);
+    expect(READ_FRAME_TICKS).toBe(8);
   });
 
   it('resolves standing reading independently on the same staggered cadence', () => {
     const phaseCases = [
-      { id: 96, prefix: 'sim', before: 23, transition: 24 },
-      { id: 97, prefix: 'sim2', before: 22, transition: 23 },
-      { id: 98, prefix: 'sim3', before: 21, transition: 22 },
+      { id: 96, prefix: 'sim', before: 7, transition: 8 },
+      { id: 97, prefix: 'sim2', before: 6, transition: 7 },
+      { id: 98, prefix: 'sim3', before: 5, transition: 6 },
     ] as const;
 
     for (const { id, prefix, before, transition } of phaseCases) {
@@ -957,10 +957,10 @@ describe('legacy Sim atlas compatibility', () => {
       }
       expect(new Set(transitions).size).toBe(looks.length);
     }
-    expect(EXERCISE_FRAME_TICKS).toBe(8);
-    expect(WATCH_FISH_FRAME_TICKS).toBe(24);
-    expect(SIT_FRAME_TICKS).toBe(24);
-    expect(SLEEP_FRAME_TICKS).toBe(32);
+    expect(EXERCISE_FRAME_TICKS).toBe(3);
+    expect(WATCH_FISH_FRAME_TICKS).toBe(8);
+    expect(SIT_FRAME_TICKS).toBe(8);
+    expect(SLEEP_FRAME_TICKS).toBe(10);
   });
 
   it('resolves both distance-driven walk frames for every look and facing', () => {
@@ -1125,9 +1125,9 @@ describe('legacy Sim atlas compatibility', () => {
 
   it('advances eating phase only when fixed simulation ticks run', () => {
     const driver = new FixedStepDriver(10, 100);
-    // Divisible by the 16-tick hold so this driver test observes only the
+    // Divisible by the 6-tick hold so this driver test observes only the
     // ticks it advances, not an entity phase that starts halfway through.
-    const id = 112;
+    const id = 120;
     let simulationTick = 0;
     const body = (): number =>
       simBodySprite(
@@ -1139,18 +1139,18 @@ describe('legacy Sim atlas compatibility', () => {
       );
     const first = body();
 
-    driver.advance(1599, () => simulationTick++);
-    expect(simulationTick).toBe(15);
+    driver.advance(599, () => simulationTick++);
+    expect(simulationTick).toBe(5);
     expect(body()).toBe(first);
 
     driver.setSpeed(0);
     driver.advance(10_000, () => simulationTick++);
-    expect(simulationTick).toBe(15);
+    expect(simulationTick).toBe(5);
     expect(body()).toBe(first);
 
     driver.setSpeed(2);
     driver.advance(50, () => simulationTick++);
-    expect(simulationTick).toBe(16);
+    expect(simulationTick).toBe(6);
     expect(body()).not.toBe(first);
   });
 
@@ -1262,10 +1262,10 @@ describe('approved rigged Sim selector', () => {
     ['sit', 'Sit', VISUAL_ACTION_SIT, SIT_FRAME_TICKS, 4],
     ['sleep', 'Sleep', VISUAL_ACTION_SLEEP, SLEEP_FRAME_TICKS, 4],
     ['exercise', 'Exercise', VISUAL_ACTION_EXERCISE, EXERCISE_FRAME_TICKS, 2],
-    ['prepare', 'Prepare', 10, 10, 4],
-    ['cook_v2', 'CookV2', 11, 10, 8],
-    ['wash', 'Wash', 12, 10, 4],
-    ['seated_eat', 'SeatedEat', 13, 16, 8],
+    ['prepare', 'Prepare', 10, 4, 4],
+    ['cook_v2', 'CookV2', 11, 4, 8],
+    ['wash', 'Wash', 12, 4, 4],
+    ['seated_eat', 'SeatedEat', 13, EAT_FRAME_TICKS, 8],
   ] as const;
 
   it('selects every authored sample in all supported actions and four actual facings', () => {

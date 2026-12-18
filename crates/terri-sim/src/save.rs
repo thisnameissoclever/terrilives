@@ -194,6 +194,9 @@ mod v40_tests;
 pub(crate) mod v41;
 #[cfg(test)]
 mod v41_tests;
+pub(crate) mod v42;
+#[cfg(test)]
+mod v42_tests;
 #[cfg(test)]
 pub(crate) use v3_tests::assert_materialized_rear_shell;
 pub(crate) mod v6;

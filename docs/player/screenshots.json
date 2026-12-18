@@ -637,6 +637,17 @@
         "wasm": "terri_wasm_bg-jnl3Pmuv.wasm",
         "wasmSha256": "744f5d5c6bc273fff17daf182b0bf92fbfae3c52277c947840a5402bbe48f378",
         "method": "Headless Chromium (1280x720 desktop at DPR 1 and 390x844 mobile at DPR 2) against the muted production build of this branch served locally without focus or desktop interruption. Offers came naturally from live simulated shifts (Tim as Office clerk and Bill hired to Night watch)."
+      },
+      {
+        "id": "2026-12-18-slower-pace-and-gatherings",
+        "url": "http://127.0.0.1:4189/",
+        "capturedAt": "2026-12-18",
+        "htmlSha256": "1f170c709ae9144d47a6fd09cbb5328d4086e8c0162c1309813162b16f1b98d7",
+        "bundle": "index-CbU_cZ4y.js",
+        "bundleSha256": "a514fc8b0727a18df7346a40584327a658c98b12492537ad24dfa89b167f06f3",
+        "wasm": "terri_wasm_bg-DTo1aMJd.wasm",
+        "wasmSha256": "3381853d0a8ec5ff890b670df14b8791c2c28ec0d51f5b375b0ca93ea15fdb24",
+        "method": "Headless Chromium (1440x960 at DPR 1 for overview, 1280x720 desktop at DPR 1 and 390x844 mobile at DPR 1 or DPR 2) against the muted production build served by vite preview; audio muted through ?audio=0 and --mute-audio. Captures show the updated Pause/1x/2x/6x speed controls and a live evening get-together after Call everyone to dinner."
       }
     ],
     "weatherSetup": {
@@ -738,13 +749,13 @@
       "imageSha256": {
         "desktop": "f562193f89c380e3b9f78a8b8ee22b385046c367b053055639c0f46046e70c20",
         "mobile": "d2fd158d1b9873a37ebd49795241eb112793b32be3fd15068490ce941c222d3d",
-        "desktopDetail": "79551361a7214fb10977b9f8cd4a425ba95ddb51203ae6857e320eba2903ac78",
-        "mobileDetail": "f9e96edbef9134be8a772061284c0ac9fd3016f8a20939b0a6fd62e493126ff8"
+        "desktopDetail": "20f9efc6cdb7ad7854a1397cc4187c183d897ac1de3874f9fa53d072395e8d34",
+        "mobileDetail": "9ffce4357785cd5c78c48de6ba830fba4940fd4ed716f5e9e5686860a80fcdbc"
       },
       "mobileDetail": "images/ui-guide-shortcut-detail-mobile.png",
       "imageSourceSnapshots": {
-        "desktopDetail": "career-tab-2026-11-20",
-        "mobileDetail": "career-tab-2026-11-20",
+        "desktopDetail": "2026-12-18-slower-pace-and-gatherings",
+        "mobileDetail": "2026-12-18-slower-pace-and-gatherings",
         "desktop": "career-tab-2026-11-20",
         "mobile": "career-tab-2026-11-20"
       },
@@ -2311,15 +2322,17 @@
       "mobile": "images/ui-guide-shortcut-mobile.png",
       "desktopDetail": "images/ui-guide-shortcut-detail-desktop.png",
       "mobileDetail": "images/ui-guide-shortcut-detail-mobile.png",
-      "description": "The Player guide link directly below Build and Options. The phone closeup shows its keyboard focus outline.",
+      "description": "The Player guide link directly below Build and Options alongside the Pause, 1x, 2x, and 6x speed controls.",
       "access": "Choose Player guide below Build and Options. It opens the guide in a separate tab.",
-      "sourceSnapshot": "career-tab-2026-11-20",
+      "sourceSnapshot": "2026-12-18-slower-pace-and-gatherings",
       "imageSha256": {
-        "desktop": "f562193f89c380e3b9f78a8b8ee22b385046c367b053055639c0f46046e70c20",
-        "mobile": "d2fd158d1b9873a37ebd49795241eb112793b32be3fd15068490ce941c222d3d",
-        "desktopDetail": "79551361a7214fb10977b9f8cd4a425ba95ddb51203ae6857e320eba2903ac78",
-        "mobileDetail": "f9e96edbef9134be8a772061284c0ac9fd3016f8a20939b0a6fd62e493126ff8"
-      }
+        "desktop": "1196ceeb1e6a23fa38b6983a388de0605e5f8bb48b08c24c9e478352f11ce050",
+        "mobile": "6740261abecda1bac64a781193a06a975f929c4bf524d1000005ec3bbfeae351",
+        "desktopDetail": "20f9efc6cdb7ad7854a1397cc4187c183d897ac1de3874f9fa53d072395e8d34",
+        "mobileDetail": "9ffce4357785cd5c78c48de6ba830fba4940fd4ed716f5e9e5686860a80fcdbc"
+      },
+      "htmlSha256": "1f170c709ae9144d47a6fd09cbb5328d4086e8c0162c1309813162b16f1b98d7",
+      "bundleSha256": "a514fc8b0727a18df7346a40584327a658c98b12492537ad24dfa89b167f06f3"
     },
     {
       "id": "guide-shortcut-build",
@@ -3513,7 +3526,7 @@
       "id": "gathering-planner",
       "section": "gathering-panel",
       "description": "The floating Invite neighbors card showing start times, selectable neighbors, an optional sibling plus-one, dinner headcount breakdown, and upfront meal prep cost.",
-      "access": "Choose Plan get-together from Sim details > People or from a clean dining table menu.",
+      "access": "Choose Plan get-together from Sim details > People.",
       "sourceSnapshot": "2026-12-17-card-games-gatherings-fixes",
       "desktop": "images/guide/gathering-planner-desktop.png",
       "mobile": "images/guide/gathering-planner-mobile.png",
@@ -3551,14 +3564,14 @@
     {
       "id": "gathering",
       "section": "gathering-panel",
-      "description": "Live Dinner gathering panel showing arrived guests, introduction and dinner controls, an arriving visitor at the doorway, and the View get-together dock button.",
-      "access": "Send invitations from Invite neighbors or choose View get-together in the bottom dock, View get-together on a visitor, or View get-together on a dining table.",
-      "sourceSnapshot": "2026-12-17-card-games-gatherings-fixes",
+      "description": "Live Dinner gathering panel showing arrived guests eating dinner together, introduction controls, the Dinner served status note (Dinner served for 3 diners. on desktop), and the View get-together dock button.",
+      "access": "Send invitations from Invite neighbors or choose View get-together in the bottom dock, in Sim details > People, or on a visiting guest.",
+      "sourceSnapshot": "2026-12-18-slower-pace-and-gatherings",
       "desktop": "images/guide/gathering-desktop.png",
       "mobile": "images/guide/gathering-mobile.png",
       "imageSha256": {
-        "desktop": "f99d57f3fc662d9291f568e939f1c1c7b1be5545de2449efc3948e6f1662ef28",
-        "mobile": "83cfd2a8d024b61be9fb99602d70b88c26529f5600ce5e02f852c8b4d56cd068"
+        "desktop": "7e269a1f2f23fbe1f0a750e10817e4cec0e6e563ebc3e916d3d05939484b91fa",
+        "mobile": "b22eba0968c9f8953300bca7f1b9e8c1bbb26dfab841cddbc57a4d606e79c812"
       },
       "captureMetadata": {
         "desktop": {
@@ -3569,23 +3582,23 @@
             "height": 720
           },
           "devicePixelRatio": 1,
-          "captureMethod": "Headless Chromium viewport screenshot of a live dinner gathering on the production build of this branch at 1:1 size showing the arriving visitor, live panel, and View get-together dock control.",
-          "sourceImageSha256": "f99d57f3fc662d9291f568e939f1c1c7b1be5545de2449efc3948e6f1662ef28"
+          "captureMethod": "Headless Chromium viewport screenshot of a live evening dinner gathering on the production build at 1:1 size showing Pause/1x/2x/6x, guests eating dinner together, Dinner served for 3 diners., and the View get-together dock button.",
+          "sourceImageSha256": "7e269a1f2f23fbe1f0a750e10817e4cec0e6e563ebc3e916d3d05939484b91fa"
         },
         "mobile": {
           "width": 780,
-          "height": 1138,
+          "height": 1082,
           "viewport": {
             "width": 390,
             "height": 844
           },
           "devicePixelRatio": 2,
-          "captureMethod": "Headless Chromium touch-device viewport screenshot of a live dinner gathering on the production build of this branch, cropped 1:1 around the live panel and View get-together dock control.",
-          "sourceImageSha256": "31bd2a06532b45c6c9218eb9ce325cec99fa99e5a6c8a410a42c3f23cfc7cf7b"
+          "captureMethod": "Headless Chromium touch-device viewport screenshot of a live evening dinner gathering on the production build, cropped 1:1 around the live panel and View get-together dock button.",
+          "sourceImageSha256": "6ae96d3f7735d526853fdc04db8361b545db0896b53442f5164daacd3760db4b"
         }
       },
-      "htmlSha256": "cf378c1c3f8e2592b25058414d96dfc8a979939e79177be8bb6d35086804e83e",
-      "bundleSha256": "44dcc2fb5082694aed67f6f8da548d241eb39fd901d312f3d692c0a41ae0e964"
+      "htmlSha256": "1f170c709ae9144d47a6fd09cbb5328d4086e8c0162c1309813162b16f1b98d7",
+      "bundleSha256": "a514fc8b0727a18df7346a40584327a658c98b12492537ad24dfa89b167f06f3"
     },
     {
       "id": "career-minigame-offer",

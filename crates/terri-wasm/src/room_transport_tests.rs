@@ -10,10 +10,11 @@ fn expected_v14_projection(
     mut source: terri_core::SaveSnapshotV14,
     geometry: FixtureGeometry,
     adopted: bool,
+    catalogue_fingerprint: u64,
 ) -> terri_core::SaveSnapshotV14 {
     let world = &mut source.legacy.legacy.legacy.legacy.legacy.legacy.world;
     assert_eq!(world.content_fingerprint, 0x5111_16ef_ac94_ae24);
-    world.content_fingerprint = current_test_snapshot::CURRENT_CATALOGUE_FINGERPRINT;
+    world.content_fingerprint = catalogue_fingerprint;
     match geometry {
         FixtureGeometry::FramedHouse => current_test_snapshot::materialized_v14(source),
         FixtureGeometry::SparseBlank10x8 => {
@@ -43,6 +44,7 @@ fn assert_current_retains_exact_v16_fixture(
     current: &[u8],
     published: &[u8],
     geometry: FixtureGeometry,
+    baseline_fingerprint: u64,
 ) {
     assert_eq!(&published[..8], SAVE_MAGIC);
     assert_eq!(&published[8..10], &16u16.to_le_bytes());
@@ -54,7 +56,7 @@ fn assert_current_retains_exact_v16_fixture(
     let old = &historical.legacy.legacy;
     assert_eq!(
         snapshot.legacy.legacy,
-        expected_v14_projection(old.clone(), geometry, false)
+        expected_v14_projection(old.clone(), geometry, false, baseline_fingerprint)
     );
     snapshot.legacy.legacy = old.clone();
     assert_eq!(snapshot, historical);
@@ -70,7 +72,12 @@ fn assert_current_retains_exact_v16_fixture(
     let migrated_bytes = migrated.save_bytes();
     let adopted = decode_current(&migrated_bytes);
     let mut expected_adopted = historical.clone();
-    expected_adopted.legacy.legacy = expected_v14_projection(old.clone(), geometry, true);
+    expected_adopted.legacy.legacy = expected_v14_projection(
+        old.clone(),
+        geometry,
+        true,
+        current_test_snapshot::CURRENT_CATALOGUE_FINGERPRINT,
+    );
     assert_eq!(
         adopted.room_world_v16(),
         &expected_adopted,
@@ -333,12 +340,21 @@ fn room_transport_current_person_fixture_has_real_work_and_distinct_identity() {
         &baseline,
         include_bytes!("../tests/fixtures/room-transport-v16/sparse-person-active.sav"),
         FixtureGeometry::SparseBlank10x8,
+        current_test_snapshot::PRE_3HZ_CATALOGUE_FINGERPRINT,
     );
     assert_eq!(handle.begin_build(), [1, 0]);
     assert_eq!(handle.save_bytes(), baseline);
-    let mut roundtrip = SimHandle::new(10, 8);
+    let mut roundtrip = SimHandle {
+        sim: Sim::new_with_lot_and_content(
+            10,
+            8,
+            super::published_v15_tests::pre_balance_content(),
+        ),
+    };
     assert!(roundtrip.load_bytes(&baseline));
     assert_eq!(roundtrip.save_bytes(), baseline);
+    let mut current_roundtrip = SimHandle::new(10, 8);
+    assert!(current_roundtrip.load_bytes(&baseline));
 }
 
 #[test]
@@ -353,6 +369,7 @@ fn room_transport_selection_and_predecessors_follow_both_land_offsets() {
         &baseline,
         include_bytes!("../tests/fixtures/room-transport-v16/funded-fresh.sav"),
         FixtureGeometry::FramedHouse,
+        current_test_snapshot::CURRENT_CATALOGUE_FINGERPRINT,
     );
     let original = handle
         .sim

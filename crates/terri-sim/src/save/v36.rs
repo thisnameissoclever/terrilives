@@ -100,7 +100,7 @@ mod tests {
             },
         ));
         sim.sync_render_buffer();
-        for _ in 0..4 {
+        for _ in 0..2 {
             sim.tick();
             sim.sync_render_buffer();
         }

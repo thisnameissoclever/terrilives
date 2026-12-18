@@ -49,6 +49,7 @@ impl Sim {
             || world.get::<StepWork>(person).is_some()
             || crate::chores::presentation::projection(world, person).is_some()
             || crate::card_games::is_participating(world, person)
+            || crate::gatherings::is_eating_dinner(world, person)
             || world
                 .get::<crate::reading::ReadingJourney>(person)
                 .is_some()

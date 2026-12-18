@@ -110,7 +110,7 @@ function fixture(source = main) {
     overlayPause, optionsMenu: { close() {} }, menu: { close() {}, isShowing: () => false },
     previousFrameMs: 0, frameElapsedMs, syncSystemLighting() {}, driver: {}, frameSimulation: {}, startingNewGame: false,
     adminSkip: { step() {} },
-    MAX_TICKS_PER_FRAME: 5, BACKGROUND_MAX_TICKS: 300,
+    MAX_TICKS_PER_FRAME: 6, BACKGROUND_MAX_TICKS: 180,
     persistence: { updateAutosave() {} }, sim, commandStatus, audio: { emit() {} }, bookResults: { drain() {} },
     orderDiagnostics, feedbackBubbles, floorScene: { visible: true }, graphicsRecovering: false, PreparedBuildCommit, prepareWorldLoungerRig, contactRoster,
     advanceSimulationFrame: () => { sim.flushCommands(); return 0; },

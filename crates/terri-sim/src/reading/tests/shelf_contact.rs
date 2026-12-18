@@ -215,11 +215,12 @@ fn a_returning_reader_is_not_locked_out_by_another_readers_walk_to_the_only_cont
 /// again: it passes, and with the fix in `endpoints_conflict` undone it fails
 /// because Tim waits 40 ticks to return his book.
 /// Chore scheduling (PR #382, e0b5ef69c) shifted seed 182's Monday choices so
-/// Tim no longer returns a book at shift start; seed 1 reaches the case again
-/// and leaves 13 minutes after shift start.
+/// Tim no longer returns a book at shift start; seed 1 reaches the case again.
+/// Issues #394, #396, and #397 (2 ticks/tile walking and 21-tick chats) then
+/// moved seed 1's Monday timing; seed 28 reaches the case cleanly.
 #[test]
 fn the_shipped_household_returns_tims_book_and_sends_him_to_his_first_shift() {
-    let mut sim = Sim::new_from_shipped_lot_with_seed(1);
+    let mut sim = Sim::new_from_shipped_lot_with_seed(28);
     let tim = sim
         .world_mut()
         .query::<(Entity, &SimName)>()

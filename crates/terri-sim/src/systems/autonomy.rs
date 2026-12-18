@@ -648,7 +648,7 @@ mod schedule_tests {
                 assert!(sim.world().get::<Target>(agent).is_none());
             } else {
                 assert!(decisions.iter().any(|d| d.agent == agent.index_u32()));
-                assert!(committed_ticks >= 15);
+                assert!(committed_ticks >= 10);
                 return;
             }
         }

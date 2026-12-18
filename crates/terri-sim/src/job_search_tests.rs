@@ -325,7 +325,10 @@ fn the_shipped_household_hash_and_draws_through_thursday() {
 /// Chore scheduling (PR #382, e0b5ef69c) then moved the hash from
 /// 6247834648342030042; `CardGames` stays absent (`None`) at
 /// `THROUGH_THURSDAY` and draws, jobs, and shifts remain unchanged.
-const SHIPPED_THURSDAY: (u64, u64, u64) = (11452623427263890460, 7, 2);
+/// Issues #394, #396, and #397 (2 ticks/tile walking, 21-tick chats, and
+/// autonomous pacing) moved the hash from 11452623427263890460; the seven
+/// career draws, two shift draws, and all jobs/shifts remain unchanged.
+const SHIPPED_THURSDAY: (u64, u64, u64) = (15224719143321114319, 7, 2);
 const SHIPPED_THURSDAY_JOBS: [(u32, Option<&str>, Option<&str>); 3] = [
     (0, Some("office_job"), Some("standard")),
     (1, Some("kitchen_porter"), Some("standard")),

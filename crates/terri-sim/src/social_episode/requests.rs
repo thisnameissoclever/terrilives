@@ -890,6 +890,7 @@ fn busy(world: &World, person: Entity) -> bool {
             .get::<crate::reading::ReadingJourney>(person)
             .is_some()
         || crate::card_games::is_participating(world, person)
+        || crate::gatherings::is_eating_dinner(world, person)
         || world.get::<terri_core::chores::ChoreWork>(person).is_some()
         || world.get::<crate::reading::PendingShift>(person).is_some()
         || world
@@ -1227,6 +1228,7 @@ pub(crate) fn player_route(
             .get::<crate::reading::ReadingJourney>(recipient)
             .is_none()
         && !crate::card_games::is_participating(world, recipient)
+        && !crate::gatherings::is_eating_dinner(world, recipient)
         && world
             .get::<terri_core::chores::ChoreWork>(recipient)
             .is_none()

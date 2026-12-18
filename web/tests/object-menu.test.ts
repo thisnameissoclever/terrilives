@@ -499,6 +499,7 @@ it('offers Play cards when a dining table is idle and View card game when active
     tableActions: () => new Uint32Array([1, 0]),
     activeCardGames: () => [],
     cardGameSetup: () => null,
+    activeGathering: () => null,
   }, 12);
   expect(idleMenu.entries.map(e => e.label)).toEqual(['Sit', 'Play cards', 'Enter build mode', 'Clear orders']);
   expect(idleMenu.entries[1]).toMatchObject({ enabled: true, action: { kind: 'play-cards', table: 12 } });
@@ -529,6 +530,7 @@ it('offers Play cards when a dining table is idle and View card game when active
     interactionLabels: () => ['Sit'],
     tableActions: () => new Uint32Array([1, 0]),
     activeCardGames: () => [{ table: 12 }],
+    activeGathering: () => ({ id: 1n }),
     dishPiles: () => new Uint32Array([12, 1, 0]),
   }, 12);
   expect(dirtyWithGame.entries.map(e => e.label)).toEqual(['Clean up', 'View card game', 'Enter build mode']);

@@ -545,9 +545,11 @@ fn assert_log_never_changes_the_world(days: usize) -> (Vec<u64>, Vec<LogRecord>)
 /// Reconsidering chores and changing their assignment weights changes this run.
 /// Issue #397's `career-minigames-v1` hash block joins per-tick world hashes
 /// while shift offers or shift-end records are active during Days 1-2.
+/// Issues #394, #396, and #397 (walk pace 2, 21-tick chats, and autonomous
+/// leisure timing) moved this fold from 0xba93_f034_6151_3f94.
 /// Per-tick hashes and the final random state agree in both logging modes,
 /// and the work-knobs-off run produces this same fold.
-const TWO_DAY_FOLD_WITHOUT_THE_LOG: u64 = 0xba93_f034_6151_3f94;
+const TWO_DAY_FOLD_WITHOUT_THE_LOG: u64 = 10135563893257807446;
 
 /// The same fold over twenty game days, measured the same way. Main at
 /// 6d92fc561 measured 0x8381_918c_1bdb_58be; issue 296 moved it for the

@@ -760,16 +760,16 @@ export class GatheringPanel {
       actions.append(introBtn);
     }
 
-    const dinnerBtn = doc.createElement('button');
-    dinnerBtn.type = 'button';
-    dinnerBtn.className = 'hud-button';
     if (active.dinnerCalled) {
-      dinnerBtn.textContent =
-        active.extraDinnersServed > 0
-          ? `Dinner served (${active.dinnersServed}, +${active.extraDinnersServed} extra)`
-          : `Dinner called (${active.dinnersServed} served)`;
-      dinnerBtn.disabled = true;
+      const dinnerStatus = doc.createElement('p');
+      dinnerStatus.className = 'gathering-meta gathering-dinner-status';
+      const dinerWord = active.dinnersServed === 1 ? 'diner' : 'diners';
+      dinnerStatus.textContent = `Dinner served for ${active.dinnersServed} ${dinerWord}.`;
+      actions.append(dinnerStatus);
     } else {
+      const dinnerBtn = doc.createElement('button');
+      dinnerBtn.type = 'button';
+      dinnerBtn.className = 'hud-button';
       dinnerBtn.textContent = 'Call everyone to dinner';
       const dinnerBlocked = !active.canCallDinner || actorEntity === null;
       dinnerBtn.disabled = dinnerBlocked;
@@ -789,8 +789,8 @@ export class GatheringPanel {
       dinnerBtn.addEventListener('click', () => {
         if (actorEntity !== null) this.source.callGatheringDinner(actorEntity);
       });
+      actions.append(dinnerBtn);
     }
-    actions.append(dinnerBtn);
 
     const endBtn = doc.createElement('button');
     endBtn.type = 'button';

@@ -329,7 +329,7 @@ fn card_game_never_steals_diner_seat_or_yields_seat_until_done() {
     let chairs = dining::table_chairs_with_settings(sim.world(), table);
     assert!(chairs.len() >= 3);
     assert_eq!(
-        free_table_chairs(sim.world(), table).len(),
+        free_table_chairs_releasing(sim.world(), table, &[]).len(),
         chairs.len(),
         "every placed chair initially free: {:?}",
         chairs
@@ -374,7 +374,7 @@ fn card_game_never_steals_diner_seat_or_yields_seat_until_done() {
         }
     }
 
-    let free_now = free_table_chairs(sim.world(), table);
+    let free_now = free_table_chairs_releasing(sim.world(), table, &[]);
     assert!(
         !free_now
             .iter()
@@ -1060,14 +1060,15 @@ fn player_invite_interrupts_leisure_reading_fetch_and_casual_chat_cleanly() {
         );
     }
 
-    // Autonomous start MUST still respect Target/Eating/ReadingJourney/Socialising (untouched).
-    assert!(
-        person_decline_reason_for(sim.world(), people[1].1, Some(60), 0.0, &[], true)
-            == Some(CardDeclineReason::Busy)
+    // Autonomous start can interrupt unordered solo casual TV watching, while
+    // strictly respecting ReadingJourney/Socialising.
+    assert_eq!(
+        person_decline_reason_for(sim.world(), people[1].1, Some(60), 0.0, &[], true),
+        None
     );
-    assert!(
-        person_decline_reason_for(sim.world(), people[2].1, Some(60), 0.0, &[], true)
-            == Some(CardDeclineReason::Busy)
+    assert_eq!(
+        person_decline_reason_for(sim.world(), people[2].1, Some(60), 0.0, &[], true),
+        Some(CardDeclineReason::Busy)
     );
 
     // Execute player invitation and verify clean cleanup + valid live game + save roundtrip.
@@ -1454,8 +1455,8 @@ fn seated_players_receive_chair_comfort_scaled_by_personality() {
             "expected comfort {}, got {comfort}",
             30.0 + expected_comfort_gain
         );
-        assert!((needs.get(NeedId::Social) - 30.16).abs() < 1e-4);
-        assert!((needs.get(NeedId::Fun) - 30.14).abs() < 1e-4);
+        assert!((needs.get(NeedId::Social) - 30.55).abs() < 1e-4);
+        assert!((needs.get(NeedId::Fun) - 30.30).abs() < 1e-4);
     }
 }
 
@@ -1683,4 +1684,155 @@ fn setup_view_reports_host_busy_before_no_seat_when_host_holds_chair_to_read() {
     let peer_view = setup_view(sim.world(), peer.index_u32(), table.index_u32()).unwrap();
     assert_eq!(peer_view.free_chairs, 1);
     assert_eq!(peer_view.host_reason, Some(CardDeclineReason::NoSeat));
+}
+
+#[test]
+fn low_social_and_fun_never_block_cards_and_social_fills_strongly() {
+    let mut sim = Sim::new_from_shipped_lot();
+    free_from_work_and_illness(&mut sim);
+    let people = people_sorted(&mut sim);
+    let table = dining_table(&mut sim);
+    add_dining_chairs(&mut sim, table);
+
+    for &(_, person) in &people {
+        if let Some(mut pers) = sim.world_mut().get_mut::<Personality>(person) {
+            pers.satisfaction[NeedId::Social.index()] = 1.0;
+            pers.satisfaction[NeedId::Fun.index()] = 1.0;
+        }
+        let mut needs = Needs::all_at(80.0);
+        needs.set(NeedId::Social, 5.0);
+        needs.set(NeedId::Fun, 5.0);
+        sim.world_mut().entity_mut(person).insert(needs);
+    }
+
+    // Critical bodily need still blocks, whereas critical Social/Fun never blocks.
+    assert_eq!(
+        person_decline_reason_for(sim.world(), people[0].1, Some(120), 0.0, &[], true),
+        None
+    );
+
+    assert!(start_from_command(
+        sim.world_mut(),
+        people[0].1.index_u32(),
+        table.index_u32(),
+        vec![people[1].1.index_u32()],
+        120,
+    ));
+    for _ in 0..75 {
+        sim.tick();
+    }
+    for &(_, person) in &people[..2] {
+        let needs = sim.world().get::<Needs>(person).unwrap();
+        assert!(
+            needs.get(NeedId::Social) > 35.0,
+            "card game must substantially fill Social (got {})",
+            needs.get(NeedId::Social)
+        );
+        assert!(
+            needs.get(NeedId::Fun) > 20.0,
+            "card game must substantially fill Fun (got {})",
+            needs.get(NeedId::Fun)
+        );
+    }
+}
+
+#[test]
+fn autonomous_card_game_interrupts_casual_tv_and_prioritizes_low_social() {
+    let mut sim = Sim::new_from_shipped_lot();
+    free_from_work_and_illness(&mut sim);
+    let people = people_sorted(&mut sim);
+    let table = dining_table(&mut sim);
+    add_dining_chairs(&mut sim, table);
+
+    let tv = {
+        let pack = sim.world().resource::<Content>().0;
+        sim.world_mut()
+            .query::<(Entity, &SmartObject)>()
+            .iter(sim.world())
+            .find(|(_, obj)| pack.object(obj.0).id == "television")
+            .expect("shipped tv")
+            .0
+    };
+    let watch_tv = {
+        let pack = sim.world().resource::<Content>().0;
+        let obj = sim.world().get::<SmartObject>(tv).unwrap().0;
+        pack.object(obj)
+            .interactions
+            .iter()
+            .position(|a| a.id == "watch_tv")
+            .unwrap() as u32
+    };
+
+    for (idx, &(_, person)) in people.iter().enumerate() {
+        let mut needs = Needs::all_at(85.0);
+        needs.set(NeedId::Social, if idx == 0 { 12.0 } else { 72.0 });
+        sim.world_mut().entity_mut(person).insert(needs);
+    }
+
+    // Companion 1 is casually watching TV (no player IntentQueue).
+    let tv_obj = sim.world().get::<SmartObject>(tv).unwrap().0;
+    sim.world_mut().entity_mut(people[1].1).insert((
+        Target {
+            object: tv,
+            interaction: watch_tv,
+        },
+        Eating {
+            object: tv_obj,
+            interaction: watch_tv,
+            remaining_ticks: 40,
+        },
+    ));
+    assert_eq!(
+        person_decline_reason_for(sim.world(), people[1].1, Some(60), 0.0, &[], true),
+        None
+    );
+
+    // Player IntentQueue protects against autonomous card interruption.
+    sim.world_mut()
+        .entity_mut(people[2].1)
+        .insert(terri_core::IntentQueue::from_intents(vec![
+            terri_core::Intent {
+                cleanup: None,
+                chore: None,
+                object: tv,
+                interaction: watch_tv,
+            },
+        ]));
+    assert_eq!(
+        person_decline_reason_for(sim.world(), people[2].1, Some(60), 0.0, &[], true),
+        Some(CardDeclineReason::Busy)
+    );
+
+    // Pin RNG so the autonomous trigger fires reliably at the check interval.
+    for seed in 1_u64..100 {
+        let mut r = SimRng::from_seed(seed);
+        if r.next_f32() < AUTONOMOUS_START_CHANCE {
+            sim.world_mut().insert_resource(CardGames {
+                state: SavedCardGames {
+                    rng: SimRng::from_seed(seed),
+                    ..Default::default()
+                },
+                feedback: None,
+            });
+            break;
+        }
+    }
+
+    sim.world_mut().resource_mut::<SimClock>().tick = AUTONOMOUS_START_MIN_TICK - 1;
+    let mut started_with_tv_companion = false;
+    for _ in 0..120 {
+        sim.tick();
+        if let Some(view) = sim.active_card_games().first() {
+            let ids: Vec<u32> = view.participants.iter().map(|p| p.sim_id).collect();
+            if ids.contains(&people[0].0 .0) && ids.contains(&people[1].0 .0) {
+                started_with_tv_companion = true;
+                assert!(!ids.contains(&people[2].0 .0));
+                break;
+            }
+        }
+    }
+    assert!(
+        started_with_tv_companion,
+        "lonely Sim must autonomously invite casual TV watcher to cards while skipping ordered Sim"
+    );
 }

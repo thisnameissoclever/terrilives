@@ -17,6 +17,11 @@ fn compile_fixture(
     );
     let mut tuning: TuningFile =
         toml::from_str(include_str!("../../../content/tuning.toml")).unwrap();
+    assert_eq!(
+        tuning.walk_ticks_per_tile, 2,
+        "live walk_ticks_per_tile changed"
+    );
+    tuning.walk_ticks_per_tile = terri_data::Tuning::SHIPPED_WALK_TICKS_PER_TILE;
     tuning.duration_variance = 0.0;
     tuning.company_mood = terri_data::pack::CompanyMoodTuning::HISTORICAL;
     tuning.hobby_mood = terri_data::pack::HobbyMoodTuning::HISTORICAL;
@@ -47,6 +52,28 @@ fn compile_fixture(
         .action_template
         .retain(|template| template.id != "hop_in");
     let pack = terri_data::pack();
+    let historical_clips = vec![31u32, 25, 33, 33, 29, 36, 33, 33, 31, 35, 46, 38];
+    let mut social_file: SocialFile =
+        toml::from_str(include_str!("../../../content/social.toml")).unwrap();
+    if let Some(chat) = social_file.interaction.iter_mut().find(|a| a.id == "chat") {
+        assert_eq!(chat.duration_ticks, 21, "live chat duration_ticks changed");
+        assert_eq!(
+            chat.advertises.get("social").copied(),
+            Some(31.5),
+            "live chat social changed"
+        );
+        assert_eq!(
+            chat.advertises.get("fun").copied(),
+            Some(3.15),
+            "live chat fun changed"
+        );
+        chat.duration_ticks = 67;
+        chat.advertises.insert("social".to_string(), 100.5);
+        chat.advertises.insert("fun".to_string(), 10.05);
+    }
+    if let Some(fight) = social_file.interaction.iter_mut().find(|a| a.id == "fight") {
+        fight.duration_ticks = 67;
+    }
     let mut result = compile(
         toml::from_str(include_str!("../../../content/needs.toml")).unwrap(),
         objects,
@@ -55,12 +82,12 @@ fn compile_fixture(
         tuning,
         toml::from_str(include_str!("../../../content/personalities.toml")).unwrap(),
         toml::from_str(include_str!("../../../content/household.toml")).unwrap(),
-        toml::from_str(include_str!("../../../content/social.toml")).unwrap(),
+        social_file,
         toml::from_str(include_str!("../../../content/traits.toml")).unwrap(),
         toml::from_str(include_str!("../../../content/careers.toml")).unwrap(),
         toml::from_str(include_str!("../../../content/chains.toml")).unwrap(),
         toml::from_str(include_str!("../../../content/voice.toml")).unwrap(),
-        pack.voice_clips.iter().map(|v| v.duration_ticks).collect(),
+        historical_clips,
         toml::from_str(include_str!("../../../content/skills.toml")).unwrap(),
     )?;
     // Keep this retained runtime pack on its published balance. Live balance
@@ -81,7 +108,7 @@ fn compile_fixture(
                 .iter_mut()
                 .find(|(need, _)| *need == 4)
                 .unwrap();
-            assert_eq!(social.1, 100.5, "live Chat Social changed");
+            assert_eq!(social.1, 100.5, "historical Chat Social check");
             social.1 = 50.25;
         }
     }

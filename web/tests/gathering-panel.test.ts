@@ -386,7 +386,7 @@ describe('visitor isolation and menus', () => {
     expect(menu?.entries.some((e) => e.action.kind === 'talk')).toBe(true);
   });
 
-  it('adds Plan get-together or View get-together to dining table menus', () => {
+  it('does not add Plan get-together or View get-together to dining table menus', () => {
     let active: { id: bigint } | null = null;
     const base = {
       selectedIndex: () => 1,
@@ -396,11 +396,12 @@ describe('visitor isolation and menus', () => {
       activeGathering: () => active,
     };
     const idleMenu = surfaceMenuEntries(base, 5);
-    expect(idleMenu.entries.some((e) => e.action.kind === 'plan-gathering')).toBe(true);
+    expect(idleMenu.entries.some((e) => e.action.kind === 'plan-gathering')).toBe(false);
+    expect(idleMenu.entries.some((e) => e.action.kind === 'view-gathering')).toBe(false);
 
     active = { id: 1n };
     const activeMenu = surfaceMenuEntries(base, 5);
-    expect(activeMenu.entries.some((e) => e.action.kind === 'view-gathering')).toBe(true);
+    expect(activeMenu.entries.some((e) => e.action.kind === 'view-gathering')).toBe(false);
     expect(activeMenu.entries.some((e) => e.action.kind === 'plan-gathering')).toBe(false);
   });
 });
@@ -480,9 +481,11 @@ describe('GatheringPanel and PeoplePanel neighbors', () => {
     dinner.dispatch('click');
     expect(callGatheringDinner).toHaveBeenCalledWith(2);
 
-    current = sampleActive({ dinnerCalled: true, dinnersServed: 4, extraDinnersServed: 1 });
+    current = sampleActive({ dinnerCalled: true, dinnersServed: 4, extraDinnersServed: 0 });
     panel.update();
-    expect(root.textJoined()).toContain('Dinner served (4, +1 extra)');
+    expect(root.textJoined()).toContain('Dinner served for 4 diners.');
+    expect(root.findAll((n) => n.tag === 'button' && Boolean(n.textContent?.includes('Dinner served')))).toHaveLength(0);
+    expect(root.textJoined()).not.toContain('extra');
 
     const end = root.findAll((n) => n.tag === 'button' && n.textContent === 'End get-together')[0];
     end.dispatch('click');

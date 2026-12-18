@@ -355,37 +355,37 @@ export const FACING_NEGATIVE_X = 2;
 export const FACING_POSITIVE_Y = 3;
 export const FACING_NEGATIVE_Y = 4;
 
-/** A conversational pose holds for eight simulation ticks, or 800 ms at 1x. */
-export const TALK_FRAME_TICKS = 8;
+/** A conversational pose holds for 3 simulation ticks (1.0 s at 1x). */
+export const TALK_FRAME_TICKS = 3;
 
-/** An eating gesture holds for sixteen simulation ticks, or 1.6 s at 1x. */
-export const EAT_FRAME_TICKS = 16;
+/** An eating gesture holds for 6 simulation ticks (2.0 s at 1x). */
+export const EAT_FRAME_TICKS = 6;
 
-/** A reading pose holds for twenty-four simulation ticks, or 2.4 s at 1x. */
-export const READ_FRAME_TICKS = 24;
+/** A reading pose holds for 8 simulation ticks (2.7 s at 1x). */
+export const READ_FRAME_TICKS = 8;
 
-/** A pedal pose holds for eight simulation ticks, or 800 ms at 1x. */
-export const EXERCISE_FRAME_TICKS = 8;
+/** A pedal pose holds for 3 simulation ticks (1.0 s at 1x). */
+export const EXERCISE_FRAME_TICKS = 3;
 
-/** A watching pose holds for twenty-four simulation ticks, or 2.4 s at 1x. */
-export const WATCH_FISH_FRAME_TICKS = 24;
+/** A watching pose holds for 8 simulation ticks (2.7 s at 1x). */
+export const WATCH_FISH_FRAME_TICKS = 8;
 
-/** A sitting adjustment holds for twenty-four ticks, or 2.4 s at 1x. */
-export const SIT_FRAME_TICKS = 24;
+/** A sitting adjustment holds for 8 simulation ticks (2.7 s at 1x). */
+export const SIT_FRAME_TICKS = 8;
 
-/** A lower-bunk breathing frame holds for thirty-two ticks, or 3.2 s at 1x. */
-export const SLEEP_FRAME_TICKS = 32;
+/** A lower-bunk breathing frame holds for 10 simulation ticks (3.3 s at 1x). */
+export const SLEEP_FRAME_TICKS = 10;
 
 /** Fish move at the same calm cadence as the watcher. */
-export const AQUARIUM_FRAME_TICKS = 24;
+export const AQUARIUM_FRAME_TICKS = 8;
 
 const AQUARIUM_FRAME_ZERO_SPRITE = spriteIndex('bookcaseClosedWide');
 const AQUARIUM_FRAME_ONE_SPRITE = spriteIndex('aquariumCabinet1');
 const AQUARIUM_ALTERNATE_FRAMES = new Map([
   [AQUARIUM_FRAME_ZERO_SPRITE, AQUARIUM_FRAME_ONE_SPRITE],
 ]);
-/** Eight swimming samples retain the historical 48-tick complete cycle. */
-export const AQUARIUM_SWIM_FRAME_TICKS = 6;
+/** Eight swimming samples span a smooth 16-tick cycle at 3 Hz. */
+export const AQUARIUM_SWIM_FRAME_TICKS = 2;
 const AQUARIUM_SWIM_FRAMES = new Map(['', 'NW', 'SW', 'NE'].map(suffix => [
   spriteIndex('offlineAquarium' + suffix),
   Array.from({ length: 8 }, (_, frame) => spriteIndex(`offlineAquariumSwim${frame}` + suffix)),
@@ -614,8 +614,8 @@ const RIGGED_ACTIONS: readonly (string | undefined)[] = [
 const ACTION_HALF_CYCLE_TICKS: readonly number[] = [
   1, TALK_FRAME_TICKS, EAT_FRAME_TICKS, READ_FRAME_TICKS, READ_FRAME_TICKS,
   1, EXERCISE_FRAME_TICKS, WATCH_FISH_FRAME_TICKS, SIT_FRAME_TICKS, SLEEP_FRAME_TICKS,
-  10, 10, 10, 16,
-  1, 1, 1, 1, 1, 1, 1, 10, 1,
+  4, 4, 4, EAT_FRAME_TICKS,
+  1, 1, 1, 1, 1, 1, 1, 4, 1,
 ];
 
 /** Sample the baked rig from simulation state, without an animation clock. */

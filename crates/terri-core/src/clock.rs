@@ -5,8 +5,8 @@ use bevy_ecs::prelude::Resource;
 /// change dt, because variable dt would destroy determinism.
 pub const TICKS_PER_SIM_HOUR: u64 = 60;
 
-/// Ticks per real second at 1x speed.
-pub const TICK_HZ: f64 = 10.0;
+/// Ticks per real second at 1x speed (3 game minutes per real second).
+pub const TICK_HZ: f64 = 3.0;
 
 /// Days in a week. Weekday 0 is Monday and 6 is Sunday - [CAL-week] in
 /// `docs/specs/2026-10-06-calendar.md`.

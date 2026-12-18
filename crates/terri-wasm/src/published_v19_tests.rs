@@ -54,8 +54,7 @@ fn issue314_authentic_v19_loads_without_invented_incidents_or_repairs() {
         for record in &mut careers.records {
             record.pay = (record.pay * 3).div_ceil(2);
         }
-        let five = &mut expected
-            .legacy
+        let six = &mut expected
             .legacy
             .legacy
             .legacy
@@ -66,6 +65,15 @@ fn issue314_authentic_v19_loads_without_invented_incidents_or_repairs() {
             .legacy
             .legacy
             .legacy;
+        if !six.actions.voices.is_empty() {
+            let pack = migrated.sim.world().resource::<Content>().0;
+            six.actions.voices = pack
+                .voice_clips
+                .iter()
+                .map(|v| (v.id.clone(), v.duration_ticks))
+                .collect();
+        }
+        let five = &mut six.legacy;
         five.layout = current_test_snapshot::materialized_shell(&five.layout, 0, 0, 16, 12);
         five.world.content_fingerprint = current_test_snapshot::CURRENT_CATALOGUE_FINGERPRINT;
         assert_eq!(

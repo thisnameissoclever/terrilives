@@ -1,5 +1,5 @@
 /**
- * Pause, 1x, 2x and 3x.
+ * Pause, 1x, 2x and 6x.
  *
  * Like the need bars, this owns nothing ([D-5]). Picking a speed does two
  * things and neither of them is remembering anything here:
@@ -33,25 +33,16 @@ export interface SpeedOption {
 }
 
 /**
- * The four speeds [D-8] names.
+ * The four speeds the simulation bar offers: Pause, 1x, 2x, and 6x.
  *
- * These are a DESIGN decision rather than a tuning knob, which is why
- * they are here and not in `content/tuning.toml`: the milestone's
- * definition of done says "pause, 1x, 2x, 3x", so changing the list
- * changes what the milestone shipped rather than how it feels. Contrast
- * `need_bar_refresh_ms`, which is a number somebody balancing the game
- * would want to turn and therefore lives in the tuning file.
- *
- * There is no upper bound worth adding beyond 3. `MAX_TICKS_PER_FRAME` in
- * `main.ts` clamps the driver's per-frame work regardless, so a speed
- * high enough to exhaust it degrades into dropped backlog rather than
- * into a frozen tab.
+ * At 3 ticks/sec baseline (`1x`), `6x` fast-forwards quiet stretches at
+ * 18 ticks/sec while `MAX_TICKS_PER_FRAME` in `main.ts` keeps frame pacing bounded.
  */
 export const SPEED_OPTIONS: readonly SpeedOption[] = [
   { ticksPerFrame: 0, label: 'Pause' },
   { ticksPerFrame: 1, label: '1x' },
   { ticksPerFrame: 2, label: '2x' },
-  { ticksPerFrame: 3, label: '3x' },
+  { ticksPerFrame: 6, label: '6x' },
 ];
 
 /** What a button does when picked. */

@@ -240,6 +240,15 @@ body[data-building='true'] #gathering-panel {
   min-height: 36px;
 }
 
+.gathering-dinner-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  box-sizing: border-box;
+  text-align: center;
+}
+
 #gathering-panel .hud-button:disabled {
   opacity: 1;
   color: #a6b4c8;
@@ -369,9 +378,11 @@ body[data-building='true'] #gathering-panel {
     padding: 10px;
   }
   #gathering-panel .gathering-body,
-  #gathering-panel .gathering-list,
   #gathering-panel .gathering-actions {
     gap: 6px;
+  }
+  #gathering-panel .gathering-list {
+    gap: 4px;
   }
   #gathering-panel .gathering-title-row {
     flex-direction: row;
@@ -380,9 +391,12 @@ body[data-building='true'] #gathering-panel {
     justify-content: space-between;
     gap: 2px 8px;
   }
-  #gathering-panel .gathering-option,
-  #gathering-panel .gathering-guest-card {
+  #gathering-panel .gathering-option {
     padding: 7px 9px;
+  }
+  #gathering-panel .gathering-guest-card {
+    padding: 5px 8px;
+    gap: 2px;
   }
 }
 
@@ -403,6 +417,7 @@ body[data-building='true'] #gathering-panel {
   .gathering-close,
   .gathering-pill,
   .gathering-actions .hud-button,
+  .gathering-dinner-status,
   .people-neighbors-plan,
   .neighbor-visit-btn {
     min-height: 44px;
@@ -418,6 +433,7 @@ body[data-building='true'] #gathering-panel {
   .gathering-close,
   .gathering-pill,
   .gathering-actions .hud-button,
+  .gathering-dinner-status,
   .people-neighbors-plan,
   .neighbor-visit-btn {
     min-height: 44px;

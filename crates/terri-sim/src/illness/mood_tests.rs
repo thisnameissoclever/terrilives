@@ -218,6 +218,17 @@ fn illness_and_concern_name_their_causes_in_the_log() {
     fast.concern_build_days = 0;
     let (mut sim, people) = world_with(vec![fast], 2);
     household(&mut sim, &people, &[(1, 0, 1.0)]);
+    // Keep people[1] separated so faster walking does not bring comfortable
+    // company into the same mood episode while Concern rises.
+    for y in 0..4 {
+        sim.world_mut()
+            .resource_mut::<terri_core::TileGrid>()
+            .set_edge_blocked((5, y), (6, y), true);
+    }
+    let watcher = entity_of(&sim, people[1]);
+    sim.world_mut()
+        .entity_mut(watcher)
+        .insert(terri_core::Position { x: 11.0, y: 1.0 });
     set_clock(&mut sim, START);
     super::start(sim.world_mut(), people[0], 1, START, 1);
     for _ in 0..240 {

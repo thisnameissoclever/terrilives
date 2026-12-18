@@ -83,13 +83,14 @@ pub fn roll_wander_path(
 /// Active strolls and pauses keep ownership until finished or interrupted by
 /// critical needs or player intent. Conversations, chains and commutes retain
 /// their existing ownership. Stable entity order preserves replay.
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
 pub(crate) fn wander(
     mut commands: Commands,
     grid: Res<TileGrid>,
     content: Res<Content>,
     interpersonal: Option<Res<super::interpersonal::InterpersonalPhase>>,
     card_games: Option<Res<crate::card_games::CardGames>>,
+    gatherings: Option<Res<crate::gatherings::Gatherings>>,
     mut rng: ResMut<SimRng>,
     agents: Query<
         (
@@ -131,7 +132,10 @@ pub(crate) fn wander(
     let mut idle: Vec<(Entity, Position, u32)> = agents
         .iter()
         .filter(|(_, _, _, sim_id)| {
-            !sim_id.is_some_and(|id| card_games.as_deref().is_some_and(|cg| cg.has_sim(*id)))
+            !sim_id.is_some_and(|id| {
+                card_games.as_deref().is_some_and(|cg| cg.has_sim(*id))
+                    || gatherings.as_deref().is_some_and(|g| g.has_diner(*id))
+            })
         })
         // Absent means "has never wandered", which is not a pause: a sim
         // that has just run out of things to do should set off rather

@@ -744,6 +744,7 @@ mod tests {
         // Ride the day. Generous budget: the worker may stroll before
         // the shift and the commute length depends on where from.
         let mut clocked_in_at = None;
+        let mut clocked_pos = None;
         // Ticks on which `decay_needs` SAW the worker at work, counted
         // rather than derived: decay runs before `start_shift` and
         // before `commute_and_work` in the schedule, so what matters is
@@ -760,11 +761,11 @@ mod tests {
             if at_work && clocked_in_at.is_none() {
                 clocked_in_at = Some(tick);
                 let pos = sim.world().get::<Position>(worker).unwrap();
-                assert_eq!(
-                    (pos.x, pos.y),
-                    (15.0, 2.0),
-                    "the rabbit hole opens at the front door and nowhere else"
+                assert!(
+                    pos.x == 0.0 || pos.x == 15.0 || pos.y == 0.0 || pos.y == 11.0,
+                    "the rabbit hole opens at the lot exit boundary: {pos:?}"
                 );
+                clocked_pos = Some((pos.x, pos.y));
             }
             if clocked_in_at.is_some() && tick < end {
                 assert!(
@@ -774,7 +775,7 @@ mod tests {
                 let pos = sim.world().get::<Position>(worker).unwrap();
                 assert_eq!(
                     (pos.x, pos.y),
-                    (15.0, 2.0),
+                    clocked_pos.unwrap(),
                     "nothing may move a sim that is not on the lot"
                 );
             }

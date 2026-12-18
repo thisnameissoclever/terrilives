@@ -341,15 +341,14 @@ mod tests {
     #[test]
     fn travel_cost_uses_the_tuned_walk_speed() {
         // Nothing else in this file constrains the pace; every other test
-        // passes identically at 1, 4 or 16 minutes a tile, so the "travel
+        // passes identically at 1, 2, 4 or 16 minutes a tile, so the "travel
         // and duration are commensurable" claim would be untested. Here 5
-        // tiles of travel must cost exactly the same as 20 ticks of
-        // interaction: both denominators equal 36 only at the shipped
-        // pace of 4 minutes a tile.
+        // tiles of travel must cost the same as 10 ticks of interaction: both
+        // denominators equal 26 only at the shipped pace of 2 minutes a tile.
         let pace = terri_data::pack().tuning.walk_ticks_per_tile;
-        assert_eq!(pace, 4);
+        assert_eq!(pace, 2);
         assert_eq!(
-            score_advertisement(0.5, 35.0, 35, 0.0, pace),
+            score_advertisement(0.5, 35.0, 25, 0.0, pace),
             score_advertisement(0.5, 35.0, 15, 5.0, pace)
         );
     }

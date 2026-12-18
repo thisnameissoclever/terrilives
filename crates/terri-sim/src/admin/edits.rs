@@ -158,6 +158,7 @@ pub(super) fn post_condition(world: &World, edits: &[AdminEdit]) -> Result<(), (
     crate::save::v39::validate_live(world).map_err(|_| ())?;
     crate::save::v40::validate_live(world).map_err(|_| ())?;
     crate::save::v41::validate_live(world).map_err(|_| ())?;
+    crate::save::v42::validate_live(world).map_err(|_| ())?;
     #[cfg(test)]
     super::tests_stub::post_condition(world, edits)?;
     Ok(())

@@ -284,7 +284,7 @@ mod tests {
             false,
             true,
         );
-        assert_eq!(food.first_relief_ticks[0], Some(99));
+        assert_eq!(food.first_relief_ticks[0], Some(97));
         assert!(food.net_change[0] > 30. && food.net_change[0] < 40.);
         n.set(NeedId::Hygiene, 10.);
         let hands = predict(
