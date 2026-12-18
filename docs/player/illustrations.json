@@ -1739,10 +1739,10 @@
         "width": 833,
         "height": 335
       },
-      "sourceSnapshot": "2026-12-18-slower-pace-and-gatherings",
+      "sourceSnapshot": "2026-12-18-guide-screenshots-refresh",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "f712251a626eac1e5c5bb99e339d6d9030e190cbe0fb69c52c5132ff0d0d03b2",
-      "outputSha256": "b6cb342296c6b698f1e5a2164eb82d12143be7296b4686cf23acc7de7afef683"
+      "sourceSha256": "bfe2198442229cb8dc6a94484363dd50f5fe89ef04ea08b7af34789c33ba75f1",
+      "outputSha256": "fa6f8f6f45c3c3faca040d7ef11103bdc0804a122a74a4101c0899d5a7c827cd"
     },
     {
       "output": "images/guide/card-game-mobile.png",
@@ -1753,10 +1753,10 @@
         "width": 780,
         "height": 1116
       },
-      "sourceSnapshot": "2026-12-18-slower-pace-and-gatherings",
+      "sourceSnapshot": "2026-12-18-guide-screenshots-refresh",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "5be61fc308dbc7970c90ee72190dee79f5b180ee6837de9a882fa7fecae55130",
-      "outputSha256": "99c35cc3096a496263b6ac217f9884c0ac06b3726f65a2ea78ffe02cc6531e73"
+      "sourceSha256": "f6f0dcfe452a2f1a37ea2acb1e6d6bff5e0cc91a49a4762959129eb14531324c",
+      "outputSha256": "599cae4ef5b6a2a1e7afbdcd2a7484c984bc5978935bf11905984ba4fcf17c56"
     },
     {
       "output": "images/guide/people-neighbors-desktop.png",
@@ -1767,10 +1767,10 @@
         "width": 588,
         "height": 590
       },
-      "sourceSnapshot": "2026-12-18-slower-pace-and-gatherings",
+      "sourceSnapshot": "2026-12-18-guide-screenshots-refresh",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "9276627535fd219405ccfbbf88833b42d31ed83769582e4e94be1d535567458e",
-      "outputSha256": "a8304d87057bd1944be946ed305bd447cfc704980496a5a3f678f829f2d4875f"
+      "sourceSha256": "79cb14898f0a7604f6e91e782dacaecc725ef5c8a174f0306f977489d3729e7e",
+      "outputSha256": "1d0444c3e44a6aed97bffece24440ede771a75ff18b90ce49fc27652f21bd804"
     },
     {
       "output": "images/guide/people-neighbors-mobile.png",
@@ -1781,10 +1781,10 @@
         "width": 780,
         "height": 1138
       },
-      "sourceSnapshot": "2026-12-18-slower-pace-and-gatherings",
+      "sourceSnapshot": "2026-12-18-guide-screenshots-refresh",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "a7363bb5c45a897c508e16b35870841c4d5570ee7bf8ed9a2b69e727b1eb83a1",
-      "outputSha256": "fdc6cafaff4b95c48d2347de0acb9ff0cb660d74aedd0f7fd04b7746fcb61e3e"
+      "sourceSha256": "c6213a1536c6510555372418d8c902aa6f06cbb72d54bebe109f0d661fe0375d",
+      "outputSha256": "d37a1fb59568b81ef5f02314619ca798ad7f30c1687557d6743df90d511aebfc"
     },
     {
       "output": "images/guide/gathering-planner-desktop.png",
@@ -1795,10 +1795,10 @@
         "width": 850,
         "height": 549
       },
-      "sourceSnapshot": "2026-12-18-slower-pace-and-gatherings",
+      "sourceSnapshot": "2026-12-18-guide-screenshots-refresh",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "9553499b385e61f2df159bd92c313b6791a818c4d91248f5fa956e7e12ba19ee",
-      "outputSha256": "8466950c8efb9c2c65dde3b411d1f88d569bef696c71c4796dbcb47ad1dbeae8"
+      "sourceSha256": "9f674b0d7302c41d7208dc822c5c13c267881986006c6d55b0a6038d2d882c76",
+      "outputSha256": "5fbc9b8a81bc151a274f2351f4dfe8a59bb4b17726b7c98efb0d9c7b3ef7aa37"
     },
     {
       "output": "images/guide/gathering-planner-mobile.png",
@@ -1809,10 +1809,10 @@
         "width": 780,
         "height": 1128
       },
-      "sourceSnapshot": "2026-12-18-slower-pace-and-gatherings",
+      "sourceSnapshot": "2026-12-18-guide-screenshots-refresh",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "3101612c2d9204bafa62c08a45d0de39894ddbf8967cd80c881cfe0c57a51d81",
-      "outputSha256": "0ef2c80f1ef70b27ed21fcffb37f1702f6600533f5c9c69b5d49f897b6f5750b"
+      "sourceSha256": "6633eeb56b14facc347420e79eaea34a7f4af6546a2f08507e9b5443a178f819",
+      "outputSha256": "dbace87dae5693207c64b308b122d95cd7aa2891e4b0fb475a2588f8c4b86261"
     },
     {
       "output": "images/guide/gathering-desktop.png",
