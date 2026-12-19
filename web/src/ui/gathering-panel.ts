@@ -811,7 +811,13 @@ export class GatheringPanel {
       actions.append(refundNote);
     }
 
-    body.append(statusRow, guestList, actions);
+    const moreHint = doc.createElement('p');
+    moreHint.className = 'gathering-meta gathering-more-hint';
+    moreHint.setAttribute('data-more-hint', 'true');
+    moreHint.hidden = true;
+    moreHint.textContent = 'More guests below';
+
+    body.append(statusRow, guestList, moreHint, actions);
     this.root.replaceChildren(header, body);
   }
 }

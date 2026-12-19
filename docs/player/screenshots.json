@@ -653,9 +653,9 @@
         "id": "2026-12-18-guide-screenshots-refresh",
         "url": "http://127.0.0.1/",
         "capturedAt": "2026-12-18",
-        "htmlSha256": "36901199c13c15c39aa955bc232c47c13225e0eeedfb079270f80f2a086f7623",
-        "bundle": "index-BtVp1Vtj.js",
-        "bundleSha256": "75869a083fca3e76293fd9154afa7c09a3346f04dde80790b50541a08855bd9d",
+        "htmlSha256": "082554823794bcb2db284ae07e610e3bdb987c469882173a6b2cc40343e874bb",
+        "bundle": "index-CxXEzEjk.js",
+        "bundleSha256": "08a890eaf6eecfb9b96299fd1b4a2fd1c1873f5344448ae13ace085d4081f595",
         "wasm": "terri_wasm_bg-CEI-EHhs.wasm",
         "wasmSha256": "f338553795c99772d0c426b28fb68c89a41fbeea41bc94e28dc01c5ee546112b",
         "method": "Headless Chromium (1280x720 desktop at DPR 1, and 390x844 mobile at DPR 2) against the muted final production build of this branch served locally; audio muted through --mute-audio. Refreshes card-game, people-neighbors, and gathering-planner captures and 1:1 guide crops."

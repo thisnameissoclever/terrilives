@@ -468,6 +468,10 @@ describe('GatheringPanel and PeoplePanel neighbors', () => {
     };
     const panel = new GatheringPanel(doc, root as unknown as HTMLElement, source);
     expect(panel.openActive()).toBe(true);
+    const activeMoreHint = root.querySelector<FakeNode>('[data-more-hint="true"]');
+    expect(activeMoreHint).not.toBeNull();
+    expect(activeMoreHint?.textContent).toBe('More guests below');
+    expect(activeMoreHint?.hidden).toBe(true);
     expect(root.textJoined()).toContain('1 guest here');
     expect(root.textJoined()).toContain('Looking for Bill');
     expect(root.textJoined()).toContain('Habit: Put a coaster under an unattended mug.');
@@ -483,6 +487,11 @@ describe('GatheringPanel and PeoplePanel neighbors', () => {
 
     current = sampleActive({ dinnerCalled: true, dinnersServed: 4, extraDinnersServed: 0 });
     panel.update();
+    const dinnerStatusEl = root.findAll(
+      (n) => n.tag === 'p' && n.className.includes('gathering-dinner-status'),
+    )[0];
+    expect(dinnerStatusEl).toBeDefined();
+    expect(dinnerStatusEl?.textContent).toBe('Dinner served for 4 diners.');
     expect(root.textJoined()).toContain('Dinner served for 4 diners.');
     expect(root.findAll((n) => n.tag === 'button' && Boolean(n.textContent?.includes('Dinner served')))).toHaveLength(0);
     expect(root.textJoined()).not.toContain('extra');

@@ -1797,8 +1797,8 @@
       },
       "sourceSnapshot": "2026-12-18-guide-screenshots-refresh",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "9f674b0d7302c41d7208dc822c5c13c267881986006c6d55b0a6038d2d882c76",
-      "outputSha256": "5fbc9b8a81bc151a274f2351f4dfe8a59bb4b17726b7c98efb0d9c7b3ef7aa37"
+      "sourceSha256": "691e2756f8368b0ed7b0cf6b2e46c2ed762191f256ce50077d6a22609e420dd2",
+      "outputSha256": "c3b12e22e2944e3c9cffb3e2cc6610fa36ec07b982821abcdf2ccfd00aab83bd"
     },
     {
       "output": "images/guide/gathering-planner-mobile.png",
@@ -1811,8 +1811,8 @@
       },
       "sourceSnapshot": "2026-12-18-guide-screenshots-refresh",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "6633eeb56b14facc347420e79eaea34a7f4af6546a2f08507e9b5443a178f819",
-      "outputSha256": "dbace87dae5693207c64b308b122d95cd7aa2891e4b0fb475a2588f8c4b86261"
+      "sourceSha256": "4f0b66e8d8d72d004b21ddfd36e91fdbadf79ef813eaf56a8ecfc03cd7920b98",
+      "outputSha256": "c60a09455f6e2c1aad7f886018af0f8830df0b9dfe2e7c945145320d5def548e"
     },
     {
       "output": "images/guide/gathering-desktop.png",
@@ -1823,24 +1823,24 @@
         "width": 1280,
         "height": 720
       },
-      "sourceSnapshot": "2026-12-18-slower-pace-and-gatherings",
+      "sourceSnapshot": "2026-12-18-guide-screenshots-refresh",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "7e269a1f2f23fbe1f0a750e10817e4cec0e6e563ebc3e916d3d05939484b91fa",
-      "outputSha256": "7e269a1f2f23fbe1f0a750e10817e4cec0e6e563ebc3e916d3d05939484b91fa"
+      "sourceSha256": "b3956a4ca3114543339341b91d4f04b36c2d5424a4d6cadab3442da99c9e38d6",
+      "outputSha256": "b3956a4ca3114543339341b91d4f04b36c2d5424a4d6cadab3442da99c9e38d6"
     },
     {
       "output": "images/guide/gathering-mobile.png",
       "source": "images/ui-gathering-mobile.png",
       "rect": {
         "x": 0,
-        "y": 606,
+        "y": 662,
         "width": 780,
-        "height": 1082
+        "height": 1026
       },
-      "sourceSnapshot": "2026-12-18-slower-pace-and-gatherings",
+      "sourceSnapshot": "2026-12-18-guide-screenshots-refresh",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "6ae96d3f7735d526853fdc04db8361b545db0896b53442f5164daacd3760db4b",
-      "outputSha256": "b22eba0968c9f8953300bca7f1b9e8c1bbb26dfab841cddbc57a4d606e79c812"
+      "sourceSha256": "3657ed2128a157c43683cec84a7f418921950a0f3ad9d5236ea96d7a77b0a893",
+      "outputSha256": "e7e640c637f61473530c4faa4c80ee778909feb9ad16c1a572418867a30e2609"
     },
     {
       "output": "images/guide/career-minigame-offer-desktop.png",
