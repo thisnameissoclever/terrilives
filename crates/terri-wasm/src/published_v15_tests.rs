@@ -57,6 +57,13 @@ pub(super) fn pre_balance_content() -> terri_sim::Content {
     pack.need_mood.very_high_gain_units = 0;
     pack.need_mood.balance_half_life_minutes = 0;
     pack.need_mood.balance_fade_denominator = 0;
+    // Historical V15 pace before the 2x walk-speed bump in #394/#396/#397.
+    pack.tuning.walk_ticks_per_tile = 4;
+    let historical_clips = [31u32, 25, 33, 33, 29, 36, 33, 33, 31, 35, 46, 38];
+    assert_eq!(pack.voice_clips.len(), historical_clips.len());
+    for (clip, ticks) in pack.voice_clips.iter_mut().zip(historical_clips) {
+        clip.duration_ticks = ticks;
+    }
     pack.tuning.relationship_gain_per_talk = 0.17;
     pack.tuning.fight_rules = terri_sim::FightRules::Published;
     pack.tuning.fight_chance_per_tick = 0.01;
@@ -65,13 +72,25 @@ pub(super) fn pre_balance_content() -> terri_sim::Content {
         .iter_mut()
         .find(|action| action.id == "chat")
         .unwrap();
+    assert_eq!(chat.duration_ticks, 21);
+    chat.duration_ticks = 67;
     let social = chat
         .advertises
         .iter_mut()
         .find(|(need, _)| usize::from(*need) == terri_core::NeedId::Social.index())
         .unwrap();
-    assert_eq!(social.1, 100.5);
+    assert_eq!(social.1, 31.5);
     social.1 = 50.25;
+    let fun = chat
+        .advertises
+        .iter_mut()
+        .find(|(need, _)| usize::from(*need) == terri_core::NeedId::Fun.index())
+        .unwrap();
+    assert_eq!(fun.1, 3.15);
+    fun.1 = 10.05;
+    if let Some(fight) = pack.social.iter_mut().find(|action| action.id == "fight") {
+        fight.duration_ticks = 67;
+    }
     for object in &mut pack.objects {
         for action in &mut object.interactions {
             if action.id == "attend_correspondence" {
@@ -132,7 +151,7 @@ fn checksum_control_compares_the_exact_original_published_state() {
         } else {
             sim.save_snapshot_v15()
         };
-        super::current_test_snapshot::project_reviewed_catalogue_fingerprint(
+        super::current_test_snapshot::project_pre_balance_catalogue_fingerprint(
             six(&original).legacy.world.content_fingerprint,
             &mut captured
                 .legacy

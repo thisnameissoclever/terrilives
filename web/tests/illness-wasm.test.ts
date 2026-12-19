@@ -15,8 +15,8 @@ const FLU = 2;
  * `shipped_household_illness_replay_matches_its_golden_vector` in
  * crates/terri-wasm/src/illness_boundary_tests.rs.
  */
-// Updated for PR #382 + PR #392 + #394 autonomous card game (fires once around Day 26; chair comfort and personality scaling).
-const ILLNESS_REPLAY_GOLDEN = 6577587813647234720n;
+// Updated for 2x walk pace and autonomous card-game/gathering tuning (#394/#396/#397): matches third-housemate 28-day replay.
+const ILLNESS_REPLAY_GOLDEN = 17644686150795232600n;
 
 let memory: WebAssembly.Memory;
 beforeAll(async () => {
@@ -99,13 +99,13 @@ describe('illness through the released wasm', () => {
 
   it('replays a flu and a rolled illness over 28 days to the native golden hash', () => {
     withGame(sim => {
-      // The second housemate, for the reason the native golden's comment gives.
-      const person = housemate(sim, 1);
+      // The third housemate, for the reason the native golden's comment gives.
+      const person = housemate(sim, 2);
       expect(sim.adminBegin()).toBe('ok');
       startFlu(sim, person, 0, 1);
       sim.adminEnd();
       // The roll starts an illness for someone the panel did not touch.
-      const others = [0, 2].map(nth => housemate(sim, nth).index);
+      const others = [0, 1].map(nth => housemate(sim, nth).index);
       let rolled = false;
       for (let minute = 0; minute < 28 * sim.dayTicks(); minute += 1) {
         sim.tick();

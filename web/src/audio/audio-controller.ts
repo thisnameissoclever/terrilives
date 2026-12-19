@@ -1144,15 +1144,13 @@ function safelyDisconnect(node: GainNodePort | null): void {
 /**
  * Maps game speed to playback rate.
  *
- * Deliberately far below the speed itself: 2x speed plays at 1.12 and 3x at
- * 1.22, which is about two and three and a half semitones up rather than the
- * twelve and nineteen that matching the speed exactly would cost. The
- * exponent is the whole rule - `speed ** 0.18` - and it exists so that
- * fast-forward sounds quicker without sounding like a different species.
+ * Deliberately far below the speed itself: 2x speed plays at 1.13 and 6x is
+ * capped at 1.38 (under six semitones up), so fast-forward sounds brisk
+ * without turning voices cartoonish.
  */
 export function voiceRateForSpeed(speed: number): number {
   if (!Number.isFinite(speed) || speed <= 1) return 1;
-  return Math.pow(speed, 0.18);
+  return Math.min(1.38, Math.pow(speed, 0.18));
 }
 
 /**

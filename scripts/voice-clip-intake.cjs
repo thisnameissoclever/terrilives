@@ -30,7 +30,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 /** Fixed simulation rate. Must match `TICK_HZ` in the Rust simulation. */
-const TICK_HZ = 10;
+const TICK_HZ = 3;
 
 /**
  * Sentinel target meaning "match the quietest clip in the set".

@@ -165,6 +165,8 @@ fn idle(world: &World, person: Entity) -> bool {
         && !e.contains::<ChainState>()
         && !e.contains::<Commuting>()
         && !e.contains::<AtWork>()
+        && !crate::card_games::is_participating(world, person)
+        && !crate::gatherings::is_eating_dinner(world, person)
         && e.get::<IntentQueue>().is_none_or(|q| q.is_empty())
 }
 

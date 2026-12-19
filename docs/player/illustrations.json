@@ -564,11 +564,11 @@
         "x": 699,
         "y": 391,
         "width": 560,
-        "height": 458
+        "height": 286
       },
       "method": "Browser-native PNG capture of source image at 1:1 size; color managed by the browser",
-      "sourceSha256": "3e9fd5449941118ffbd1e3363282ff86a7a2496d6d3359560b49b02143dd7fa5",
-      "outputSha256": "db22129a8c916c0e3372902c3e8871a5783acdcaa433619a3214ca3f076e716f"
+      "sourceSha256": "4e00c79c25c38a9937150fbb217040a99cd3f91457e04350fd4c4c87c8eb2958",
+      "outputSha256": "a7447c112bda373174bc58288c7df524642251deac1c1ac5cf278b0693e9570d"
     },
     {
       "output": "images/guide/sim-needs-mobile.png",
@@ -577,11 +577,11 @@
         "x": 8,
         "y": 250,
         "width": 374,
-        "height": 420
+        "height": 421
       },
       "method": "Browser-native PNG capture of source image at 1:1 size; color managed by the browser",
-      "sourceSha256": "48880f2dd707d0d6fc3c8cba5476743f7552e1c54ef1383f5722f9290450bf1e",
-      "outputSha256": "4c611fb9c6f6cc63dce2688804fa0cb8f808466ace96fa9a6359cc8168d01c3d"
+      "sourceSha256": "cdd1cf241f39a90c48dca67c589902cbaaed1600eda7ca23156a18b7235e3b9b",
+      "outputSha256": "23ba7a75210ce7e3fc312013836c1fe91d1fbb6648489ec9e229c90cff74313a"
     },
     {
       "output": "images/guide/sim-personality-desktop.png",
@@ -1736,13 +1736,13 @@
       "rect": {
         "x": 440,
         "y": 41,
-        "width": 840,
-        "height": 333
+        "width": 833,
+        "height": 335
       },
-      "sourceSnapshot": "2026-12-15-card-games",
+      "sourceSnapshot": "2026-12-18-guide-screenshots-refresh",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "60b4a5ed739cf15c6e97647c4dfbbe7b3b7e28d56bbdac9de1ef1f3a91d3a823",
-      "outputSha256": "076114d0916599781db3d94db26da1e0643089e99d20a6d0c0112a5200d0e9f6"
+      "sourceSha256": "bfe2198442229cb8dc6a94484363dd50f5fe89ef04ea08b7af34789c33ba75f1",
+      "outputSha256": "fa6f8f6f45c3c3faca040d7ef11103bdc0804a122a74a4101c0899d5a7c827cd"
     },
     {
       "output": "images/guide/card-game-mobile.png",
@@ -1751,12 +1751,12 @@
         "x": 0,
         "y": 560,
         "width": 780,
-        "height": 1128
+        "height": 1116
       },
-      "sourceSnapshot": "2026-12-15-card-games",
+      "sourceSnapshot": "2026-12-18-guide-screenshots-refresh",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "02a966e5e5abeae24bdf6dcc491e4469241bdb9d7f00b76b67183e9fe48337e1",
-      "outputSha256": "02109a68bfd614276e15ba55e1a7c250e021d6af4494224d51bd0ba533cbf6c7"
+      "sourceSha256": "f6f0dcfe452a2f1a37ea2acb1e6d6bff5e0cc91a49a4762959129eb14531324c",
+      "outputSha256": "599cae4ef5b6a2a1e7afbdcd2a7484c984bc5978935bf11905984ba4fcf17c56"
     },
     {
       "output": "images/guide/people-neighbors-desktop.png",
@@ -1764,13 +1764,13 @@
       "rect": {
         "x": 600,
         "y": 0,
-        "width": 610,
-        "height": 578
+        "width": 588,
+        "height": 590
       },
-      "sourceSnapshot": "2026-12-15-gatherings",
+      "sourceSnapshot": "2026-12-18-guide-screenshots-refresh",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "fd28f48706c3da60af445e980236dde980fac8dc2a6ef295f7e7b65562813350",
-      "outputSha256": "92d53945935473ee9ef705c3bd87c9ba4f88921b00573cbbd7a82305aa7dfb59"
+      "sourceSha256": "79cb14898f0a7604f6e91e782dacaecc725ef5c8a174f0306f977489d3729e7e",
+      "outputSha256": "1d0444c3e44a6aed97bffece24440ede771a75ff18b90ce49fc27652f21bd804"
     },
     {
       "output": "images/guide/people-neighbors-mobile.png",
@@ -1781,10 +1781,10 @@
         "width": 780,
         "height": 1138
       },
-      "sourceSnapshot": "2026-12-15-gatherings",
+      "sourceSnapshot": "2026-12-18-guide-screenshots-refresh",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "42af02032573607bec7e3d4955c662e044dd62620571211cbbd9360e3d30c4d5",
-      "outputSha256": "92fdd3398f0f9e3b5a2a29f92dc38a961d4ea34badca1ba0378dd5919e4f463c"
+      "sourceSha256": "c6213a1536c6510555372418d8c902aa6f06cbb72d54bebe109f0d661fe0375d",
+      "outputSha256": "d37a1fb59568b81ef5f02314619ca798ad7f30c1687557d6743df90d511aebfc"
     },
     {
       "output": "images/guide/gathering-planner-desktop.png",
@@ -1792,13 +1792,13 @@
       "rect": {
         "x": 420,
         "y": 40,
-        "width": 860,
-        "height": 540
+        "width": 850,
+        "height": 549
       },
-      "sourceSnapshot": "2026-12-15-gatherings",
+      "sourceSnapshot": "2026-12-18-gathering-panel-polish",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "2d7ca964ab26b78217c154c4385d1b2ec0e9c89b52f93ed3e8ed5ac92d48d05d",
-      "outputSha256": "979a7d63d932cd819bf0c499597a7202ebb01abf3d7f1607431938657e8b019d"
+      "sourceSha256": "691e2756f8368b0ed7b0cf6b2e46c2ed762191f256ce50077d6a22609e420dd2",
+      "outputSha256": "c3b12e22e2944e3c9cffb3e2cc6610fa36ec07b982821abcdf2ccfd00aab83bd"
     },
     {
       "output": "images/guide/gathering-planner-mobile.png",
@@ -1809,10 +1809,10 @@
         "width": 780,
         "height": 1128
       },
-      "sourceSnapshot": "2026-12-15-gatherings",
+      "sourceSnapshot": "2026-12-18-gathering-panel-polish",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "d810e0dd53c543eef0213d296a0db77caf6f5b14f676e505109689b091f3520c",
-      "outputSha256": "2be0b82353854e8388f4e40508d5c5454bc0c7ef683f39cfa75d51c2b411c204"
+      "sourceSha256": "4f0b66e8d8d72d004b21ddfd36e91fdbadf79ef813eaf56a8ecfc03cd7920b98",
+      "outputSha256": "c60a09455f6e2c1aad7f886018af0f8830df0b9dfe2e7c945145320d5def548e"
     },
     {
       "output": "images/guide/gathering-desktop.png",
@@ -1823,24 +1823,24 @@
         "width": 1280,
         "height": 720
       },
-      "sourceSnapshot": "2026-12-15-gatherings",
+      "sourceSnapshot": "2026-12-18-gathering-panel-polish",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "d2115402ace552e60c89ba9e98f9717f54a7d84eacfe1b6a97ccb249dd14903a",
-      "outputSha256": "a0dc4d29e2a9340c9342d74ec4ecd2a1ae641694c43c5bb7e21fc243810d24d1"
+      "sourceSha256": "b3956a4ca3114543339341b91d4f04b36c2d5424a4d6cadab3442da99c9e38d6",
+      "outputSha256": "b3956a4ca3114543339341b91d4f04b36c2d5424a4d6cadab3442da99c9e38d6"
     },
     {
       "output": "images/guide/gathering-mobile.png",
       "source": "images/ui-gathering-mobile.png",
       "rect": {
         "x": 0,
-        "y": 560,
+        "y": 662,
         "width": 780,
-        "height": 1128
+        "height": 1026
       },
-      "sourceSnapshot": "2026-12-15-gatherings",
+      "sourceSnapshot": "2026-12-18-gathering-panel-polish",
       "method": "Pillow crop at 1:1 size without scaling",
-      "sourceSha256": "60162bc42faedbcbb8e544f0f0650403c116cfdaa9e4b11c89d2518cb6c0183b",
-      "outputSha256": "e3ca1ae39ad49b4bce80c6ffae27cc2496d5a5681aae475c08411b72af3165ea"
+      "sourceSha256": "3657ed2128a157c43683cec84a7f418921950a0f3ad9d5236ea96d7a77b0a893",
+      "outputSha256": "e7e640c637f61473530c4faa4c80ee778909feb9ad16c1a572418867a30e2609"
     },
     {
       "output": "images/guide/career-minigame-offer-desktop.png",

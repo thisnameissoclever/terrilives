@@ -1576,10 +1576,11 @@ fn one_chain_payout() -> f32 {
     2.5 * crate::test_content::tuning().hobby_multiplier * terri_core::Satisfaction::REWARD_SCALE
 }
 
-/// Tick 40 of `edit_chain_world` is inside the tagged eating step (the
-/// chain moves to step 1 on tick 32); the chain completes on tick 68.
+/// Tick 40 of `edit_chain_world` is inside the tagged eating step: walk takes
+/// 4 tiles (8 ticks at pace 2), step 0 (16 ticks) moves to step 1 on tick 24,
+/// and the chain completes on tick 52 after walking 4 tiles to Eat (20 ticks).
 const CHAIN_EDIT_TICK: u64 = 40;
-const CHAIN_DONE_TICK: u64 = 68;
+const CHAIN_DONE_TICK: u64 = 52;
 
 #[test]
 fn an_edit_mid_chain_leaves_the_chain_to_finish_once_and_release_its_stations() {
@@ -1636,12 +1637,12 @@ fn an_edit_mid_chain_leaves_the_chain_to_finish_once_and_release_its_stations() 
 }
 
 /// In `edit_chain_world`, a snack ordered after tick 10 is being eaten by
-/// tick 20 with the chain held; the chain resumes on tick 43 and completes
-/// on tick 98.
+/// tick 20 with the chain held; at pace 2 the chain resumes on tick 43 and
+/// completes on tick 88.
 const SNACK_ORDER_TICK: u64 = 10;
 const SNACK_EDIT_TICK: u64 = 20;
 const CHAIN_RESUMED_TICK: u64 = 43;
-const RESUMED_DONE_TICK: u64 = 98;
+const RESUMED_DONE_TICK: u64 = 88;
 
 #[test]
 fn an_edit_during_an_interrupting_order_lets_the_chain_resume_and_pay_once() {

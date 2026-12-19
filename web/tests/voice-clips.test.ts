@@ -230,19 +230,19 @@ describe('VoiceClipPlayer', () => {
     expect(voices.activeConversationCount()).toBe(0);
   });
 
-  it('plays faster and only slightly higher when the world speeds up', () => {
+  it('plays faster and caps pitch rise at 6x fast-forward', () => {
     const { context, player: voices } = player();
-    const rate = voiceRateForSpeed(3);
+    const rate = voiceRateForSpeed(6);
 
     voices.play(0, 1, rate);
 
     const [first, second] = context.sources;
     expect(first?.playbackRate.sets[0]?.value).toBeCloseTo(rate, 6);
     expect(second?.starts[0]).toBeCloseTo(10 + 2.5 / rate, 6);
-    // The whole point of the exponent: triple speed costs about three and a
-    // half semitones, not the nineteen that matching the speed would.
+    // 6x fast-forward caps at 1.38x playback rate (under six semitones up).
     expect(rate).toBeGreaterThan(1);
-    expect(12 * Math.log2(rate)).toBeLessThan(4);
+    expect(rate).toBeLessThanOrEqual(1.38);
+    expect(12 * Math.log2(rate)).toBeLessThan(6);
   });
 
   it('leaves normal speed exactly as recorded', () => {

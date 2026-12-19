@@ -443,14 +443,16 @@ describe('Import save', () => {
     expect(backend.saves).toHaveLength(1);
   });
 
-  it.each([40, 39, 38, 37, 36, 35])('makes version 41 current and still imports a version %i save', async (version) => {
+  it.each([41, 40, 39, 38, 37, 36, 35])('makes version 42 current and still imports a version %i save', async (version) => {
+    // Gatherings and pace pass: version 42 adds gathering dinner runtime state
+    // and autonomous cooldowns (none in pre-V42 saves).
     // Career minigames (#397): version 41 adds minigame offers, settlements,
     // and enable flag. Gatherings (#396): version 40 adds persistent
     // neighborhood, visitors, and gatherings. Card games (#394): version 39 adds
     // honesty and card games. Illness slice 2: version 38 adds sick days.
-    // A version 40, 39, 38, 37, 36, or 35 save still loads; the slot then
+    // A version 41, 40, 39, 38, 37, 36, or 35 save still loads; the slot then
     // receives the current version.
-    expect(CURRENT_SAVE_VERSION).toBe(41);
+    expect(CURRENT_SAVE_VERSION).toBe(42);
     const backend = store(null);
     const game = sim();
     const controller = new PersistenceController(backend, game, status());
@@ -460,7 +462,7 @@ describe('Import save', () => {
     expect(controller.acceptImportFile(file)).toBe(true);
     expect(await controller.importSave(file)).toBe(true);
     expect(game.loaded).toEqual([file]);
-    expect(backend.saves).toEqual([saveBytes(41, [1, 2, 3])]);
+    expect(backend.saves).toEqual([saveBytes(42, [1, 2, 3])]);
   });
 
   it('resumes saving after replacing a protected slot', async () => {

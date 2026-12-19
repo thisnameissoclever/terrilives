@@ -279,6 +279,7 @@ fn idle(world: &World, person: Entity) -> bool {
             .get::<crate::reading::ReadingJourney>(person)
             .is_none()
         && !crate::card_games::is_participating(world, person)
+        && !crate::gatherings::is_eating_dinner(world, person)
         && world.get::<Reserved>(person).is_none()
         && world
             .get::<IntentQueue>(person)
@@ -295,6 +296,7 @@ fn approachable(
         && world.get::<terri_core::Commuting>(person).is_none()
         && world.get::<Socialising>(person).is_none()
         && !crate::card_games::is_participating(world, person)
+        && !crate::gatherings::is_eating_dinner(world, person)
         && !listeners.contains(&person)
 }
 
@@ -2723,43 +2725,46 @@ mod order_tests {
             );
         }
         let mut expected =
-            crate::current_test_snapshot::CurrentV5View(terri_core::SaveSnapshotV41 {
-                previous: terri_core::SaveSnapshotV40 {
-                    previous: terri_core::SaveSnapshotV39 {
-                        previous: terri_core::SaveSnapshotV38 {
-                            previous: terri_core::SaveSnapshotV37 {
-                                previous: terri_core::SaveSnapshotV36 {
-                                    previous: terri_core::SaveSnapshotV35 {
-                                        previous: terri_core::SaveSnapshotV33 {
-                                            previous: terri_core::SaveSnapshotV31 {
-                                                current: saved.clone(),
-                                                topic_memory: Vec::new(),
+            crate::current_test_snapshot::CurrentV5View(terri_core::SaveSnapshotV42 {
+                previous: terri_core::SaveSnapshotV41 {
+                    previous: terri_core::SaveSnapshotV40 {
+                        previous: terri_core::SaveSnapshotV39 {
+                            previous: terri_core::SaveSnapshotV38 {
+                                previous: terri_core::SaveSnapshotV37 {
+                                    previous: terri_core::SaveSnapshotV36 {
+                                        previous: terri_core::SaveSnapshotV35 {
+                                            previous: terri_core::SaveSnapshotV33 {
+                                                previous: terri_core::SaveSnapshotV31 {
+                                                    current: saved.clone(),
+                                                    topic_memory: Vec::new(),
+                                                },
+                                                hobby_mood: Vec::new(),
                                             },
-                                            hobby_mood: Vec::new(),
+                                            company_mood: Vec::new(),
                                         },
-                                        company_mood: Vec::new(),
+                                        walk_steps: Vec::new(),
                                     },
-                                    walk_steps: Vec::new(),
+                                    common_illness_off: false,
+                                    illnesses: Vec::new(),
+                                    queued_common_illness: Vec::new(),
                                 },
-                                common_illness_off: false,
-                                illnesses: Vec::new(),
-                                queued_common_illness: Vec::new(),
+                                kept_home: Vec::new(),
+                                sick_days: Vec::new(),
                             },
-                            kept_home: Vec::new(),
-                            sick_days: Vec::new(),
+                            honesty: Vec::new(),
+                            card_games: None,
+                            queued_card_commands: Vec::new(),
                         },
-                        honesty: Vec::new(),
-                        card_games: None,
-                        queued_card_commands: Vec::new(),
+                        visitors: Vec::new(),
+                        neighborhood: None,
+                        gatherings: None,
+                        met_sims: Vec::new(),
+                        queued_gathering_commands: Vec::new(),
                     },
-                    visitors: Vec::new(),
-                    neighborhood: None,
-                    gatherings: None,
-                    met_sims: Vec::new(),
-                    queued_gathering_commands: Vec::new(),
+                    career_minigames: None,
+                    queued_career_minigame_commands: Vec::new(),
                 },
-                career_minigames: None,
-                queued_career_minigame_commands: Vec::new(),
+                gathering_runtime: None,
             });
         let source_layout = expected.layout.clone();
         let (width, height) = (expected.world.grid_width, expected.world.grid_height);

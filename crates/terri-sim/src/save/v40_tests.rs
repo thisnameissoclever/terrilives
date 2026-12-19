@@ -304,7 +304,17 @@ fn gathering_lifecycle_introduces_serves_five_at_four_chairs_isolates_visitors_a
     let elena_after = crate::neighborhood::feeling_between(sim.world(), bill_sim, SimId(elena_id));
     assert!(elena_after > elena_before);
 
-    // Call dinner with 6+ people present on lot (more than 4 dining chairs).
+    // Pre-dinner V40 backward roundtrip preserves exact world_hash & replay divergence = 0.
+    let v40_snap = sim
+        .try_save_snapshot_v40()
+        .expect("saves V40 mid-gathering");
+    let mut v40_branch = Sim::new_from_shipped_lot();
+    v40_branch
+        .load_snapshot_v40(v40_snap)
+        .expect("loads V40 cleanly");
+    assert_eq!(v40_branch.world_hash(), sim.world_hash());
+
+    // Call dinner with 6+ people present on lot: chairs and dirty dishes never cap guests.
     sim.world_mut()
         .resource_mut::<CommandQueue>()
         .push(SimCommand::CallGatheringDinner { actor: host_entity });
@@ -313,16 +323,14 @@ fn gathering_lifecycle_introduces_serves_five_at_four_chairs_isolates_visitors_a
     let after_dinner = sim.active_gathering().expect("still live");
     assert_eq!(after_dinner.phase, GatheringPhase::DinnerCalled);
     assert!(after_dinner.dinners_served >= 5);
-    assert!(after_dinner.extra_dinners_served >= 1);
+    assert_eq!(after_dinner.extra_dinners_served, 0);
 
-    // Mid-gathering V40 save/load roundtrip preserves exact world_hash & replay divergence = 0.
-    let mid_snap = sim
-        .try_save_snapshot_v40()
-        .expect("saves V40 mid-gathering");
+    // Mid-dinner V42 save/load roundtrip preserves exact world_hash & replay divergence = 0.
+    let mid_snap = sim.try_save_snapshot_v42().expect("saves V42 mid-dinner");
     let mut branch = Sim::new_from_shipped_lot();
     branch
-        .load_snapshot_v40(mid_snap.clone())
-        .expect("loads V40 cleanly");
+        .load_snapshot_v42(mid_snap.clone())
+        .expect("loads V42 cleanly");
     assert_eq!(branch.world_hash(), sim.world_hash());
 
     for _ in 0..20 {

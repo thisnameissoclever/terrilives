@@ -98,7 +98,7 @@ These are the effects at the worst of the illness. A milder illness has a smalle
 
 - Needs: with a cold, Energy falls 1.25 times as fast, Hygiene 1.15 times and Comfort 1.2 times. With the flu, Energy falls 1.6 times as fast, Hygiene 1.25 times, Comfort 1.4 times and Fun 1.15 times.
 - Sleep: a sleep lasts 1.15 times as long with a cold, about an hour more out of eight, and 1.35 times as long with the flu, nearly three hours more out of eight.
-- Walking: a tile takes 5 game minutes with a cold and 6 with the flu, instead of the usual 4.
+- Walking: a tile takes 3 game minutes with a cold and 4 with the flu, instead of the usual 2.
 - Exercise and swimming: their appeal is multiplied by 0.5 with a cold and by 0.15 with the flu.
 :::
 

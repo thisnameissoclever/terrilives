@@ -1696,8 +1696,8 @@ mod tests {
         assert_eq!(tuning.topic_memory_remember_floor, 0.3333);
         assert_eq!(tuning.topic_memory_avoidance, 0.9);
         assert_eq!(tuning.topic_memory_min_factor, 0.1);
-        // Illness slice 2: a well housemate walks a tile in 4 minutes.
-        assert_eq!(tuning.walk_ticks_per_tile, 4);
+        // Pacing update: a well housemate walks a tile in 2 minutes.
+        assert_eq!(tuning.walk_ticks_per_tile, 2);
         assert_eq!(tuning.affinity_band_loves, 0.6);
         assert_eq!(tuning.affinity_band_likes, 0.2);
         assert_eq!(tuning.affinity_from_mild_trait, 0.4);

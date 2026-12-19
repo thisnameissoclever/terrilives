@@ -596,13 +596,13 @@ fn queued_settings_count_toward_the_shared_command_limit() {
 /// the first tick: Sim 0 is admitted and Sim 2 waits. The shipped seed
 /// reached it until autonomy stopped scoring a wait for a seat with no
 /// reachable approach (the shipped desk chair's), which changed the first
-/// tick's choices. World seed 80 is the only one of seeds 1 to 299 that
-/// reaches it now; the shipped seed no longer does.
+/// tick's choices. Issues #394, #396, and #397 (pace 2 and 21-tick chats)
+/// shifted seed 80, and world seed 78 reaches it now.
 #[test]
 fn v14_bare_waiter_is_adopted_before_a_current_save_without_claiming_admission() {
     use crate::social_episode::requests::{ConversationOrigin, ConversationRequests, RequestPhase};
     use terri_core::{Agent, Blocked, Path, Reserved, SimClock, SimId, SimRng, Target};
-    let mut source = Sim::new_from_shipped_lot_with_seed(80);
+    let mut source = Sim::new_from_shipped_lot_with_seed(78);
     source.tick();
     let people: std::collections::BTreeMap<_, _> = source
         .world_mut()

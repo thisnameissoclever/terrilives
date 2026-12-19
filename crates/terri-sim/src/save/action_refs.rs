@@ -221,6 +221,68 @@ struct ModelRows {
     flyout: Vec<u32>,
 }
 
+/// Exact voice-clip durations at the legacy 10 Hz pace before #394/#396/#397.
+const HISTORICAL_10HZ_VOICES: [(&str, u32); 12] = [
+    ("sim-talking-1", 31),
+    ("sim-talking-2", 25),
+    ("sim-talking-3", 33),
+    ("sim-talking-4", 33),
+    ("sim-talking-5", 29),
+    ("sim-talking-6", 36),
+    ("sim-talking-7", 33),
+    ("sim-talking-8", 33),
+    ("sim-talking-9", 31),
+    ("sim-talking-10", 35),
+    ("sim-talking-11", 46),
+    ("sim-talking-12", 38),
+];
+
+/// Exact re-padded voice-clip durations at the 3 Hz pace for the same 12 clips.
+const CURRENT_3HZ_VOICES: [(&str, u32); 12] = [
+    ("sim-talking-1", 10),
+    ("sim-talking-2", 8),
+    ("sim-talking-3", 10),
+    ("sim-talking-4", 10),
+    ("sim-talking-5", 9),
+    ("sim-talking-6", 11),
+    ("sim-talking-7", 10),
+    ("sim-talking-8", 10),
+    ("sim-talking-9", 10),
+    ("sim-talking-10", 11),
+    ("sim-talking-11", 14),
+    ("sim-talking-12", 12),
+];
+
+fn voices_match_pack(voices: &[(String, u32)], pack: &ContentPack) -> bool {
+    if voices.is_empty() {
+        return false;
+    }
+    let exact = voices.len() == pack.voice_clips.len()
+        && voices.iter().enumerate().all(|(i, (id, ticks))| {
+            pack.voice_clips
+                .get(i)
+                .is_some_and(|v| v.id == *id && v.duration_ticks == *ticks)
+        });
+    if exact {
+        return true;
+    }
+    // Reviewed bridge for saves carrying the 10 Hz voice table onto the exact
+    // 3 Hz re-padded set (#394/#396/#397). Any other edit still fails closed.
+    let is_legacy_10hz = voices.len() == HISTORICAL_10HZ_VOICES.len()
+        && voices.iter().zip(HISTORICAL_10HZ_VOICES).all(
+            |((id, ticks), (expected_id, expected_ticks))| {
+                id == expected_id && *ticks == expected_ticks
+            },
+        );
+    let is_current_3hz = pack.voice_clips.len() == CURRENT_3HZ_VOICES.len()
+        && pack.voice_clips.iter().zip(CURRENT_3HZ_VOICES).all(
+            |(clip, (expected_id, expected_ticks))| {
+                clip.id == expected_id && clip.duration_ticks == expected_ticks
+            },
+        );
+    is_legacy_10hz && is_current_3hz
+}
+
 /// Validate source identities and structure before changing any saved ordinal.
 pub(super) fn remap(
     snapshot: &mut SaveSnapshotV5,
@@ -361,13 +423,7 @@ pub(super) fn remap(
         .iter()
         .any(|e| e.conversation_voice.is_some());
     if voice_used {
-        if manifest.voices.is_empty()
-            || manifest.voices.iter().enumerate().any(|(i, (id, ticks))| {
-                pack.voice_clips
-                    .get(i)
-                    .is_none_or(|v| v.id != *id || v.duration_ticks != *ticks)
-            })
-        {
+        if !voices_match_pack(&manifest.voices, pack) {
             return Err(SaveError::IncompatibleContent);
         }
         for entity in &snapshot.world.entities {

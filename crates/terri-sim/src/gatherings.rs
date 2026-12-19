@@ -5,19 +5,20 @@
 use crate::card_games::CardGames;
 use crate::neighborhood::{self, Neighborhood};
 use crate::relationship_effects::{record_opinion_change, RelationshipCause};
-use crate::Content;
+use crate::seating::{EndpointUse, UseKind};
+use crate::{Content, SaveError, SocketActionProjection};
 use bevy_ecs::prelude::*;
 use std::collections::BTreeSet;
 use terri_core::neighborhood::{
     gathering_food_cost_cents, GatheringDeclineReason, GatheringGuestStatus, GatheringPhase,
-    GuestGoalKind, NeighborHabitKind, PersonLocation, SavedGathering, SavedGatheringGuest,
-    SavedGatheringHistory, SavedGatherings, SavedNeighbor, SavedNeighborhood, SavedOnLotVisitor,
-    GATHERING_FOOD_CENTS_PER_DINER,
+    GuestGoalKind, NeighborHabitKind, PersonLocation, SavedGathering, SavedGatheringDiner,
+    SavedGatheringGuest, SavedGatheringHistory, SavedGatheringRuntime, SavedGatherings,
+    SavedNeighbor, SavedNeighborhood, SavedOnLotVisitor, GATHERING_FOOD_CENTS_PER_DINER,
 };
 use terri_core::{
-    Agent, AtWork, Commuting, Eating, FnvHasher, Funds, NeedId, Needs, Path, Position, Reserved,
-    SimClock, SimId, SimName, SmartObject, Socialising, Target, TileGrid, Visitor,
-    TICKS_PER_SIM_HOUR,
+    Agent, AtWork, Blocked, ChainState, Commuting, Eating, FnvHasher, Funds, IntentQueue, NeedId,
+    Needs, ObjectFacing, Path, Personality, Position, Reserved, Restless, SimClock, SimId, SimName,
+    SmartObject, Socialising, StepWork, Target, TileGrid, Visitor, Wander, TICKS_PER_SIM_HOUR,
 };
 
 const DEPARTURE_SAFETY_TICKS: u64 = 45;
@@ -25,12 +26,218 @@ const HABIT_DELAY_TICKS: u64 = 18;
 const STAGGER_PROMOTE_TICKS: u64 = 6;
 const INTRO_OPINION_LIFT: f32 = 0.12;
 const DINNER_OPINION_LIFT: f32 = 0.10;
+const GATHERING_INTRO_SOCIAL_GAIN: f32 = 12.0;
+const GATHERING_COMPANY_SOCIAL_PER_TICK: f32 = 0.35;
+const GATHERING_DINNER_HUNGER: f32 = 45.0;
+const GATHERING_DINNER_SOCIAL: f32 = 24.0;
+const VISITOR_MINGLE_INTERVAL_TICKS: u64 = 18;
 
-/// Live gathering runtime resource wrapping saved state and transient feedback.
+pub const AUTONOMOUS_GATHERING_MIN_TICK: u64 = 660;
+pub const AUTONOMOUS_GATHERING_CHECK_INTERVAL: u64 = 30;
+pub const AUTONOMOUS_GATHERING_COOLDOWN_TICKS: u64 = 720;
+pub const AUTONOMOUS_GATHERING_CUSHION_CENTS: i64 = 20_000;
+pub const GATHERING_DINNER_TICKS: u16 = 35;
+pub const GATHERING_DINNER_TRAVEL_TIMEOUT: u64 = 60;
+
+/// Live gathering runtime resource wrapping saved state, dinner runtime, and feedback.
 #[derive(Resource, Clone, Default)]
 pub struct Gatherings {
     pub state: SavedGatherings,
+    pub runtime: SavedGatheringRuntime,
     pub feedback: Option<String>,
+}
+
+impl Gatherings {
+    pub(crate) fn has_diner(&self, sim: SimId) -> bool {
+        self.runtime.diners.iter().any(|d| d.sim == sim)
+    }
+}
+
+pub(crate) fn is_eating_dinner(world: &World, person: Entity) -> bool {
+    let Some(sim) = world.get::<SimId>(person).copied() else {
+        return false;
+    };
+    world
+        .get_resource::<Gatherings>()
+        .is_some_and(|g| g.has_diner(sim))
+}
+
+pub(crate) fn is_visitor_leaving(world: &World, entity: Entity) -> bool {
+    let Some(sim) = world.get::<SimId>(entity).copied() else {
+        return false;
+    };
+    world.get_resource::<Gatherings>().is_some_and(|g| {
+        g.state
+            .on_lot_visitors
+            .iter()
+            .any(|v| v.sim == sim && v.leaving)
+    })
+}
+
+pub(crate) fn is_actively_eating_dinner(world: &World, person: Entity) -> bool {
+    if world.get::<Path>(person).is_some()
+        || world.get::<AtWork>(person).is_some()
+        || world.get::<Commuting>(person).is_some()
+    {
+        return false;
+    }
+    let Some(sim) = world.get::<SimId>(person).copied() else {
+        return false;
+    };
+    world.get_resource::<Gatherings>().is_some_and(|g| {
+        g.runtime
+            .diners
+            .iter()
+            .any(|d| d.sim == sim && d.seated && d.remaining_ticks > 0)
+    })
+}
+
+pub(crate) fn uses_chair(world: &World, chair: u32) -> bool {
+    world
+        .get_resource::<Gatherings>()
+        .is_some_and(|g| g.runtime.diners.iter().any(|d| d.chair == Some(chair)))
+}
+
+pub(crate) fn uses_object(world: &World, object: u32) -> bool {
+    world.get_resource::<Gatherings>().is_some_and(|g| {
+        g.runtime
+            .diners
+            .iter()
+            .any(|d| d.chair == Some(object) || d.table == Some(object))
+    })
+}
+
+pub(crate) fn active_claims(world: &World) -> Vec<(SimId, Option<u32>, (i32, i32))> {
+    world
+        .get_resource::<Gatherings>()
+        .map_or_else(Vec::new, |g| {
+            g.runtime
+                .diners
+                .iter()
+                .map(|d| (d.sim, d.chair, d.endpoint))
+                .collect()
+        })
+}
+
+pub(crate) fn endpoint_available(world: &World, candidate: EndpointUse, historical: bool) -> bool {
+    for (sim, chair, endpoint) in active_claims(world) {
+        let Some(owner) = neighborhood::present_sim_entity(world, sim) else {
+            continue;
+        };
+        if crate::seating::endpoints_conflict(
+            candidate,
+            EndpointUse {
+                owner,
+                endpoint,
+                kind: if chair.is_some() {
+                    UseKind::Meal
+                } else {
+                    UseKind::Standing
+                },
+            },
+            historical,
+        ) {
+            return false;
+        }
+    }
+    true
+}
+
+pub(crate) fn seated_table(world: &World, person: Entity) -> Option<u32> {
+    if world.get::<Path>(person).is_some()
+        || world.get::<AtWork>(person).is_some()
+        || world.get::<Commuting>(person).is_some()
+    {
+        return None;
+    }
+    let sim = world.get::<SimId>(person).copied()?;
+    world.get_resource::<Gatherings>().and_then(|g| {
+        g.runtime
+            .diners
+            .iter()
+            .find(|d| d.sim == sim && d.seated && d.remaining_ticks > 0 && d.chair.is_some())
+            .and_then(|d| d.table)
+    })
+}
+
+pub(crate) fn seated_projection(world: &World, person: Entity) -> Option<SocketActionProjection> {
+    if world.get::<Path>(person).is_some()
+        || world.get::<AtWork>(person).is_some()
+        || world.get::<Commuting>(person).is_some()
+    {
+        return None;
+    }
+    let sim = world.get::<SimId>(person).copied()?;
+    let g = world.get_resource::<Gatherings>()?;
+    let diner = g
+        .runtime
+        .diners
+        .iter()
+        .find(|d| d.sim == sim && d.seated && d.remaining_ticks > 0)?;
+    let chair_idx = diner.chair?;
+    let chair = crate::dining::entity(world, chair_idx)?;
+    let chair_pos = world.get::<Position>(chair)?;
+    let pack = world.resource::<Content>().0;
+    let chair_def = pack.object(world.get::<SmartObject>(chair)?.0);
+    let chair_facing = world
+        .get::<ObjectFacing>(chair)
+        .map_or(chair_def.base_facing, |f| f.0);
+    let (x, y, facing) = chair_def
+        .seat_at(0, chair_pos.x, chair_pos.y, chair_facing)
+        .map_or_else(
+            || {
+                let axis = chair_facing.rotate_axis(0, 1);
+                let f = match axis {
+                    (1, 0) => 1,
+                    (-1, 0) => 2,
+                    (0, 1) => 3,
+                    _ => 4,
+                };
+                (chair_pos.x, chair_pos.y, f)
+            },
+            |s| (s.x, s.y, crate::seating::wire_facing(s.facing)),
+        );
+    Some(SocketActionProjection {
+        x,
+        y,
+        facing,
+        target_entity: chair.index_u32(),
+        visual_action: crate::render_buffer::visual_action::SEATED_EAT,
+        activity: crate::render_buffer::activity::EATING,
+    })
+}
+
+pub(crate) fn standing_projection(world: &World, person: Entity) -> Option<(u32, u32)> {
+    if world.get::<Path>(person).is_some()
+        || world.get::<AtWork>(person).is_some()
+        || world.get::<Commuting>(person).is_some()
+    {
+        return None;
+    }
+    let sim = world.get::<SimId>(person).copied()?;
+    let g = world.get_resource::<Gatherings>()?;
+    let diner = g
+        .runtime
+        .diners
+        .iter()
+        .find(|d| d.sim == sim && d.seated && d.remaining_ticks > 0 && d.chair.is_none())?;
+    let pos = world.get::<Position>(person)?;
+    let dx = diner.face_target.0 as f32 - pos.x;
+    let dy = diner.face_target.1 as f32 - pos.y;
+    let facing = if dx == 0.0 && dy == 0.0 {
+        crate::render_buffer::facing::POSITIVE_Y
+    } else if dx.abs() >= dy.abs() {
+        if dx.is_sign_positive() {
+            crate::render_buffer::facing::POSITIVE_X
+        } else {
+            crate::render_buffer::facing::NEGATIVE_X
+        }
+    } else if dy.is_sign_positive() {
+        crate::render_buffer::facing::POSITIVE_Y
+    } else {
+        crate::render_buffer::facing::NEGATIVE_Y
+    };
+    Some((crate::render_buffer::visual_action::EAT, facing))
 }
 
 /// Read-only planner row for one persistent neighbor.
@@ -825,6 +1032,19 @@ pub(crate) fn introduce_from_command(
         );
     }
 
+    let mut recipients = vec![actor_entity, guest_entity];
+    if target_entity != actor_entity && target_entity != guest_entity {
+        recipients.push(target_entity);
+    }
+    for person in recipients {
+        let scale = world
+            .get::<Personality>(person)
+            .map_or(1.0, |p| p.satisfaction[NeedId::Social.index()]);
+        if let Some(mut needs) = world.get_mut::<Needs>(person) {
+            needs.fill(NeedId::Social, GATHERING_INTRO_SOCIAL_GAIN * scale);
+        }
+    }
+
     let mut gatherings = world.resource_mut::<Gatherings>();
     if let Some(active) = &mut gatherings.state.active {
         if let Some(row) = active.guests.iter_mut().find(|g| g.sim == guest_sim) {
@@ -841,72 +1061,592 @@ pub(crate) fn introduce_from_command(
     true
 }
 
-pub(crate) fn call_dinner_from_command(world: &mut World, actor: u32) -> bool {
-    let Some((_, _, actor_name)) = living_resident_by_index(world, actor) else {
-        set_feedback(
-            world,
-            "Choose a household resident to call everyone to dinner.",
-        );
-        return false;
+fn eating_is_non_interruptible_for_dinner(pack: &terri_data::ContentPack, eating: &Eating) -> bool {
+    let Some(definition) = pack.objects.get(eating.object.0 as usize) else {
+        return true;
     };
-    let now = world.resource::<SimClock>().tick;
-    let on_lot_guest_sims: Vec<SimId> = world
-        .get_resource::<Gatherings>()
-        .and_then(|g| g.state.active.as_ref())
-        .filter(|a| a.phase.is_live() && a.dinner_called_tick.is_none())
-        .map(|a| {
-            a.guests
-                .iter()
-                .filter(|g| g.status == GatheringGuestStatus::OnLot)
-                .map(|g| g.sim)
-                .collect()
-        })
-        .unwrap_or_default();
+    let Some(action) = definition.interactions.get(eating.interaction as usize) else {
+        return true;
+    };
+    if action.book_reading || crate::pool::is_swimming(action) {
+        return true;
+    }
+    !matches!(
+        action.activity,
+        None | Some(
+            terri_data::CompiledActivity::Sitting
+                | terri_data::CompiledActivity::WatchingTv
+                | terri_data::CompiledActivity::ListeningRadio
+                | terri_data::CompiledActivity::WatchingFish
+                | terri_data::CompiledActivity::Lounging
+        )
+    )
+}
 
-    if on_lot_guest_sims.is_empty() {
-        set_feedback(world, "Wait for a guest to arrive before calling dinner.");
-        return false;
+fn has_blocking_activity(world: &World, entity: Entity, autonomous: bool) -> bool {
+    if world.get::<AtWork>(entity).is_some()
+        || world.get::<Commuting>(entity).is_some()
+        || is_visitor_leaving(world, entity)
+    {
+        return true;
+    }
+    if world
+        .get::<IntentQueue>(entity)
+        .is_some_and(|q| !q.is_empty())
+        || crate::player_actions::has_player_work(world, entity)
+    {
+        return true;
+    }
+    let pack = world.resource::<Content>().0;
+    if crate::systems::circadian::is_asleep(pack, world.get::<Eating>(entity)) {
+        return true;
+    }
+    if world.get::<crate::bath::BathEpisode>(entity).is_some()
+        || world.get::<crate::pool::PoolEpisode>(entity).is_some()
+        || world.get::<StepWork>(entity).is_some()
+        || world.get::<ChainState>(entity).is_some()
+        || world.get::<terri_core::chores::ChoreWork>(entity).is_some()
+        || world.get::<crate::reading::PendingShift>(entity).is_some()
+    {
+        return true;
+    }
+    if if autonomous {
+        crate::card_games::is_participating(world, entity)
+    } else {
+        crate::card_games::is_in_player_session(world, entity)
+    } {
+        return true;
+    }
+    if autonomous
+        && (world
+            .get::<crate::reading::ReadingJourney>(entity)
+            .is_some()
+            || (world.get::<Path>(entity).is_some()
+                && world.get::<Wander>(entity).is_none()
+                && world.get::<Target>(entity).is_none()))
+    {
+        return true;
+    }
+    if !autonomous {
+        if let Some(j) = world.get::<crate::reading::ReadingJourney>(entity) {
+            if j.order.is_some()
+                || !matches!(
+                    j.stage,
+                    terri_core::save_v6::ReadingStage::Fetch
+                        | terri_core::save_v6::ReadingStage::Pickup
+                )
+            {
+                return true;
+            }
+        }
+    }
+    if let Some(eating) = world.get::<Eating>(entity) {
+        if autonomous {
+            if eating_is_non_interruptible_for_dinner(pack, eating) {
+                return true;
+            }
+        } else if pack
+            .objects
+            .get(eating.object.0 as usize)
+            .and_then(|d| d.interactions.get(eating.interaction as usize))
+            .is_some_and(|action| {
+                crate::pool::is_swimming(action)
+                    || matches!(
+                        action.activity,
+                        Some(
+                            terri_data::CompiledActivity::UsingToilet
+                                | terri_data::CompiledActivity::Showering
+                                | terri_data::CompiledActivity::Bathing
+                                | terri_data::CompiledActivity::Sleeping
+                        )
+                    )
+            })
+        {
+            return true;
+        }
+    }
+    if let Some(target) = world.get::<Target>(entity) {
+        if let Some(obj) = world.get::<SmartObject>(target.object) {
+            let definition = pack.object(obj.0);
+            if let Some(action) = definition.interactions.get(target.interaction as usize) {
+                if autonomous {
+                    if action.book_reading || crate::pool::is_swimming(action) {
+                        return true;
+                    }
+                    if !matches!(
+                        action.activity,
+                        None | Some(
+                            terri_data::CompiledActivity::Sitting
+                                | terri_data::CompiledActivity::WatchingTv
+                                | terri_data::CompiledActivity::ListeningRadio
+                                | terri_data::CompiledActivity::WatchingFish
+                                | terri_data::CompiledActivity::Lounging
+                        )
+                    ) {
+                        return true;
+                    }
+                } else {
+                    let critical = pack.tuning.mood_critical_need_level;
+                    let critical_bodily_walk = world.get::<Needs>(entity).is_some_and(|needs| {
+                        matches!(
+                            action.activity,
+                            Some(terri_data::CompiledActivity::UsingToilet)
+                                if needs.get(NeedId::Bladder) <= critical
+                        ) || matches!(
+                            action.activity,
+                            Some(terri_data::CompiledActivity::Sleeping)
+                                if needs.get(NeedId::Energy) <= critical
+                        ) || matches!(
+                            action.activity,
+                            Some(
+                                terri_data::CompiledActivity::Showering
+                                    | terri_data::CompiledActivity::Bathing
+                            ) if needs.get(NeedId::Hygiene) <= critical
+                        )
+                    });
+                    if crate::pool::is_swimming(action) || critical_bodily_walk {
+                        return true;
+                    }
+                }
+            }
+        } else if world.get::<Agent>(target.object).is_some()
+            && crate::card_games::social_is_non_interruptible(world, entity, target.interaction)
+        {
+            return true;
+        }
+    }
+    crate::card_games::social_busy_for_invite(world, entity, autonomous)
+}
+
+fn release_casual_for_dinner(world: &mut World, entity: Entity) {
+    crate::card_games::leave_session(world, entity);
+    if world
+        .get::<crate::reading::ReadingJourney>(entity)
+        .is_some()
+    {
+        let _ = crate::reading::request_return(world, entity);
+    }
+    if let Some(target) = world.get::<Target>(entity).copied() {
+        crate::reservations::release_now(world, entity, target);
+    }
+    let partner = world.get::<Socialising>(entity).map(|talk| Target {
+        object: talk.partner,
+        interaction: talk.interaction,
+    });
+    if let Some(target) = partner {
+        crate::reservations::release_now(world, entity, target);
+    }
+    if world.get::<Socialising>(entity).is_some() {
+        let order = crate::social_episode::request_order_id(world, entity);
+        crate::social_conflicts::cancel_execution(world, entity, order);
+    }
+    crate::seating::release(world, entity.index_u32());
+    neighborhood::clear_social_and_target_links(world, entity);
+    crate::mortality::clear_action(world, entity);
+    if let Ok(mut em) = world.get_entity_mut(entity) {
+        em.remove::<(Wander, Restless, Blocked, Reserved)>();
+    }
+}
+
+fn dinner_anchor_and_face(world: &World, host_sim: SimId) -> ((i32, i32), (i32, i32)) {
+    let mut tables: Vec<(u32, (i32, i32))> = world
+        .try_query::<(Entity, &SmartObject, &Position)>()
+        .map_or_else(Vec::new, |mut q| {
+            q.iter(world)
+                .filter(|(e, _, _)| crate::dining::table_role(world, *e))
+                .map(|(e, _, p)| (e.index_u32(), (p.x.round() as i32, p.y.round() as i32)))
+                .collect()
+        });
+    tables.sort_unstable_by_key(|(idx, _)| *idx);
+    if let Some((_, table_pos)) = tables.first().copied() {
+        return (table_pos, table_pos);
+    }
+    if let Some(host_entity) = neighborhood::present_sim_entity(world, host_sim) {
+        if let Some(tile) = visitor_tile(world, host_entity) {
+            return (tile, tile);
+        }
+    }
+    let pack = world.resource::<Content>().0;
+    let mut fallback_surfaces: Vec<(u32, (i32, i32))> = world
+        .try_query::<(Entity, &SmartObject, &Position)>()
+        .map_or_else(Vec::new, |mut q| {
+            q.iter(world)
+                .filter(|(_, s, _)| {
+                    matches!(
+                        pack.object(s.0).id.as_str(),
+                        "kitchen_counter" | "fridge" | "sofa" | "long_sofa"
+                    )
+                })
+                .map(|(e, _, p)| (e.index_u32(), (p.x.round() as i32, p.y.round() as i32)))
+                .collect()
+        });
+    fallback_surfaces.sort_unstable_by_key(|(idx, _)| *idx);
+    if let Some((_, pos)) = fallback_surfaces.first().copied() {
+        return (pos, pos);
+    }
+    exit_tile(world).map_or(((4, 4), (4, 5)), |t| (t, (t.0, t.1 + 1)))
+}
+
+fn object_footprint_tiles(world: &World) -> BTreeSet<(i32, i32)> {
+    let pack = world.resource::<Content>().0;
+    let mut occupied = BTreeSet::new();
+    let Some(mut q) = world.try_query::<(&SmartObject, &Position, Option<&ObjectFacing>)>() else {
+        return occupied;
+    };
+    for (smart, pos, facing) in q.iter(world) {
+        let fp = crate::placed_footprint(pack, smart.0, facing);
+        let ox = pos.x.round() as i32;
+        let oy = pos.y.round() as i32;
+        for dx in 0..fp.width.max(1) as i32 {
+            for dy in 0..fp.depth.max(1) as i32 {
+                occupied.insert((ox + dx, oy + dy));
+            }
+        }
+    }
+    occupied
+}
+
+struct ChairDinnerChoice {
+    chair: u32,
+    table: Option<u32>,
+    endpoint: (i32, i32),
+    face_target: (i32, i32),
+    steps: Vec<(i32, i32)>,
+}
+
+struct StandingDinnerChoice {
+    endpoint: (i32, i32),
+    face_target: (i32, i32),
+    seated: bool,
+    steps: Vec<(i32, i32)>,
+}
+
+fn choose_chair_for_diner(
+    world: &World,
+    diner_entity: Entity,
+    occupancy: &crate::beds::Occupancy,
+    claimed_chairs: &BTreeSet<u32>,
+    claimed_endpoints: &BTreeSet<(i32, i32)>,
+) -> Option<ChairDinnerChoice> {
+    let pos = *world.get::<Position>(diner_entity)?;
+    let from = (pos.x.round() as i32, pos.y.round() as i32);
+    let mut tables: Vec<Entity> =
+        world
+            .try_query::<(Entity, &SmartObject)>()
+            .map_or_else(Vec::new, |mut q| {
+                q.iter(world)
+                    .filter(|(e, _)| crate::dining::table_role(world, *e))
+                    .map(|(e, _)| e)
+                    .collect()
+            });
+    tables.sort_by_key(|e| e.index_u32());
+
+    let mut chairs: Vec<Entity> =
+        world
+            .try_query::<(Entity, &SmartObject)>()
+            .map_or_else(Vec::new, |mut q| {
+                q.iter(world)
+                    .filter(|(e, _)| crate::dining::dining_seat(world, *e))
+                    .map(|(e, _)| e)
+                    .collect()
+            });
+    chairs.sort_by_key(|e| e.index_u32());
+
+    let grid = world.resource::<TileGrid>();
+    let mut best: Option<(bool, usize, ChairDinnerChoice)> = None;
+
+    for chair in chairs {
+        let chair_idx = chair.index_u32();
+        if claimed_chairs.contains(&chair_idx)
+            || crate::dining::object_in_use(world, chair_idx)
+            || world.get::<Reserved>(chair).is_some()
+            || !occupancy.seat_available(diner_entity, chair, 0)
+        {
+            continue;
+        }
+        let table = tables
+            .iter()
+            .copied()
+            .find(|&t| crate::dining::setting_for(world, t, chair).is_some());
+        let has_table = table.is_some();
+        let face_target = table
+            .and_then(|t| world.get::<Position>(t))
+            .or_else(|| world.get::<Position>(chair))
+            .map_or(from, |p| (p.x.round() as i32, p.y.round() as i32));
+        for endpoint in crate::dining::chair_approaches(world, chair) {
+            if claimed_endpoints.contains(&endpoint)
+                || !crate::dining::chair_contact(world, chair, endpoint)
+                || !occupancy.endpoint_available(EndpointUse {
+                    owner: diner_entity,
+                    endpoint,
+                    kind: UseKind::Meal,
+                })
+            {
+                continue;
+            }
+            let steps = if from == endpoint {
+                Some(Vec::new())
+            } else {
+                grid.find_path(from, endpoint)
+                    .and_then(|s| grid.anchor_path((pos.x, pos.y), s))
+            };
+            let Some(steps) = steps else {
+                continue;
+            };
+            let step_len = steps.len();
+            let key = (!has_table, step_len, chair_idx, endpoint);
+            if best.as_ref().is_none_or(|(b_nt, b_len, b_choice)| {
+                key < (*b_nt, *b_len, b_choice.chair, b_choice.endpoint)
+            }) {
+                best = Some((
+                    !has_table,
+                    step_len,
+                    ChairDinnerChoice {
+                        chair: chair_idx,
+                        table: table.map(|t| t.index_u32()),
+                        endpoint,
+                        face_target,
+                        steps,
+                    },
+                ));
+            }
+        }
     }
 
-    // Count physical dining table seats across the active lot without rejecting extra guests.
-    let chair_slots: usize = world
-        .query_filtered::<Entity, With<terri_core::SmartObject>>()
-        .iter(world)
-        .filter(|e| crate::dining::table_role(world, *e))
-        .map(|t| crate::dining::table_chairs_with_settings(world, t).len())
-        .sum();
+    best.map(|(_, _, choice)| choice)
+}
+
+fn choose_standing_spot_for_diner(
+    world: &World,
+    diner_entity: Entity,
+    anchor: (i32, i32),
+    face_target: (i32, i32),
+    occupancy: &crate::beds::Occupancy,
+    object_tiles: &BTreeSet<(i32, i32)>,
+    claimed_endpoints: &BTreeSet<(i32, i32)>,
+) -> Option<StandingDinnerChoice> {
+    let pos = *world.get::<Position>(diner_entity)?;
+    let from = (pos.x.round() as i32, pos.y.round() as i32);
+    let grid = world.resource::<TileGrid>();
+
+    let mut candidates = Vec::new();
+    for radius in 1_i32..=8 {
+        for dx in -radius..=radius {
+            for dy in -radius..=radius {
+                if dx.abs().max(dy.abs()) != radius {
+                    continue;
+                }
+                let ep = (anchor.0 + dx, anchor.1 + dy);
+                if !grid.is_walkable(ep.0, ep.1)
+                    || object_tiles.contains(&ep)
+                    || claimed_endpoints.contains(&ep)
+                    || !occupancy.endpoint_available(EndpointUse {
+                        owner: diner_entity,
+                        endpoint: ep,
+                        kind: UseKind::Standing,
+                    })
+                {
+                    continue;
+                }
+                let dist = dx.abs() + dy.abs();
+                candidates.push((dist, ep.0, ep.1));
+            }
+        }
+    }
+    candidates.sort_unstable();
+
+    for (_, x, y) in candidates {
+        let ep = (x, y);
+        if from == ep {
+            return Some(StandingDinnerChoice {
+                endpoint: ep,
+                face_target,
+                seated: true,
+                steps: Vec::new(),
+            });
+        }
+        if let Some(steps) = grid
+            .find_path(from, ep)
+            .and_then(|s| grid.anchor_path((pos.x, pos.y), s))
+        {
+            return Some(StandingDinnerChoice {
+                endpoint: ep,
+                face_target,
+                seated: false,
+                steps,
+            });
+        }
+    }
+
+    if grid.is_walkable(from.0, from.1) && !claimed_endpoints.contains(&from) {
+        return Some(StandingDinnerChoice {
+            endpoint: from,
+            face_target,
+            seated: true,
+            steps: Vec::new(),
+        });
+    }
+
+    let width = grid.width() as i32;
+    let height = grid.height() as i32;
+    for y in 0..height {
+        for x in 0..width {
+            let ep = (x, y);
+            if grid.is_walkable(x, y) && !claimed_endpoints.contains(&ep) {
+                let steps = if from == ep {
+                    Vec::new()
+                } else {
+                    let Some(steps) = grid
+                        .find_path(from, ep)
+                        .and_then(|s| grid.anchor_path((pos.x, pos.y), s))
+                    else {
+                        continue;
+                    };
+                    steps
+                };
+                let seated = steps.is_empty() && from == ep;
+                return Some(StandingDinnerChoice {
+                    endpoint: ep,
+                    face_target,
+                    seated,
+                    steps,
+                });
+            }
+        }
+    }
+    None
+}
+
+fn start_dinner_service(world: &mut World, actor_name: &str, autonomous: bool) -> bool {
+    let now = world.resource::<SimClock>().tick;
+    let (host_sim, on_lot_guest_sims, leaving_sims) = {
+        let Some(g) = world.get_resource::<Gatherings>() else {
+            return false;
+        };
+        let Some(active) = g
+            .state
+            .active
+            .as_ref()
+            .filter(|a| a.phase.is_live() && a.dinner_called_tick.is_none())
+        else {
+            return false;
+        };
+        let leaving: BTreeSet<SimId> = g
+            .state
+            .on_lot_visitors
+            .iter()
+            .filter(|v| v.leaving)
+            .map(|v| v.sim)
+            .collect();
+        let mut guest_sims: Vec<SimId> = active
+            .guests
+            .iter()
+            .filter(|guest| {
+                guest.status == GatheringGuestStatus::OnLot && !leaving.contains(&guest.sim)
+            })
+            .map(|guest| guest.sim)
+            .collect();
+        guest_sims.sort_unstable();
+        (active.host, guest_sims, leaving)
+    };
+
+    if on_lot_guest_sims.is_empty() {
+        if !autonomous {
+            set_feedback(world, "Wait for a guest to arrive before calling dinner.");
+        }
+        return false;
+    }
 
     let mut diners: Vec<(Entity, SimId)> = Vec::new();
     for guest_sim in &on_lot_guest_sims {
-        if let Some(e) = neighborhood::present_sim_entity(world, *guest_sim) {
-            diners.push((e, *guest_sim));
+        if !leaving_sims.contains(guest_sim) {
+            if let Some(e) = neighborhood::present_sim_entity(world, *guest_sim) {
+                if !has_blocking_activity(world, e, autonomous) {
+                    diners.push((e, *guest_sim));
+                }
+            }
         }
     }
     for (res_entity, res_id, _) in resident_entities_and_ids(world) {
-        if world.get::<AtWork>(res_entity).is_none() && world.get::<Commuting>(res_entity).is_none()
-        {
+        if !has_blocking_activity(world, res_entity, autonomous) {
             diners.push((res_entity, res_id));
         }
     }
+    if diners.is_empty() {
+        if !autonomous {
+            set_feedback(world, "Wait until someone on the lot is free for dinner.");
+        }
+        return false;
+    }
 
-    let total_diners = diners.len();
-    let extra_served = total_diners.saturating_sub(chair_slots) as u16;
+    for &(entity, _) in &diners {
+        release_casual_for_dinner(world, entity);
+    }
 
-    for (diner_entity, _) in &diners {
-        if let Some(mut needs) = world.get_mut::<Needs>(*diner_entity) {
-            needs.fill(NeedId::Hunger, 42.0);
+    let (anchor, face_target) = dinner_anchor_and_face(world, host_sim);
+    let object_tiles = object_footprint_tiles(world);
+    let occupancy = crate::seating::occupancy(world);
+    let mut claimed_chairs = BTreeSet::new();
+    let mut claimed_endpoints = BTreeSet::new();
+    let mut runtime_diners = Vec::with_capacity(diners.len());
+    let mut walk_paths = Vec::new();
+
+    for &(entity, sim_id) in &diners {
+        if let Some(choice) = choose_chair_for_diner(
+            world,
+            entity,
+            &occupancy,
+            &claimed_chairs,
+            &claimed_endpoints,
+        ) {
+            claimed_chairs.insert(choice.chair);
+            claimed_endpoints.insert(choice.endpoint);
+            let seated = choice.steps.is_empty();
+            if !seated {
+                walk_paths.push((entity, choice.steps));
+            }
+            runtime_diners.push(SavedGatheringDiner {
+                sim: sim_id,
+                chair: Some(choice.chair),
+                table: choice.table,
+                endpoint: choice.endpoint,
+                seated,
+                remaining_ticks: GATHERING_DINNER_TICKS,
+                total_ticks: GATHERING_DINNER_TICKS,
+                face_target: choice.face_target,
+            });
+        } else if let Some(choice) = choose_standing_spot_for_diner(
+            world,
+            entity,
+            anchor,
+            face_target,
+            &occupancy,
+            &object_tiles,
+            &claimed_endpoints,
+        ) {
+            claimed_endpoints.insert(choice.endpoint);
+            if !choice.seated && !choice.steps.is_empty() {
+                walk_paths.push((entity, choice.steps));
+            }
+            runtime_diners.push(SavedGatheringDiner {
+                sim: sim_id,
+                chair: None,
+                table: None,
+                endpoint: choice.endpoint,
+                seated: choice.seated,
+                remaining_ticks: GATHERING_DINNER_TICKS,
+                total_ticks: GATHERING_DINNER_TICKS,
+                face_target: choice.face_target,
+            });
         }
     }
 
-    let host_sim = world
-        .resource::<Gatherings>()
-        .state
-        .active
-        .as_ref()
-        .map(|a| a.host)
-        .unwrap_or(SimId(0));
-    let host_entity = neighborhood::present_sim_entity(world, host_sim);
+    for (entity, steps) in walk_paths {
+        world.entity_mut(entity).insert(Path { steps, cursor: 0 });
+    }
 
+    let total_diners = runtime_diners.len();
+    let host_entity = neighborhood::present_sim_entity(world, host_sim);
     for &(guest_entity, guest_sim) in &diners {
         if guest_sim == host_sim {
             continue;
@@ -929,28 +1669,183 @@ pub(crate) fn call_dinner_from_command(world: &mut World, actor: u32) -> bool {
         }
     }
 
+    let completed_at_start: Vec<SimId> = runtime_diners
+        .iter()
+        .filter(|d| d.seated)
+        .map(|d| d.sim)
+        .collect();
     let mut gatherings = world.resource_mut::<Gatherings>();
+    gatherings.runtime.diners = runtime_diners;
     if let Some(active) = &mut gatherings.state.active {
         active.phase = GatheringPhase::DinnerCalled;
         active.dinner_called_tick = Some(now);
         active.dinners_served = total_diners as u16;
-        active.extra_dinners_served = extra_served;
-        for g in &mut active.guests {
-            if g.status == GatheringGuestStatus::OnLot {
-                g.ate_dinner = true;
+        active.extra_dinners_served = 0;
+        for sim in completed_at_start {
+            if let Some(guest) = active.guests.iter_mut().find(|row| row.sim == sim) {
+                guest.ate_dinner = true;
             }
         }
-        let summary = if extra_served > 0 {
-            format!(
-                "{actor_name} called everyone to dinner. All {total_diners} diners ate ({extra_served} stood with plates beyond the table chairs)."
-            )
-        } else {
-            format!("{actor_name} called everyone to dinner ({total_diners} served at the table).")
-        };
+        let summary =
+            format!("{actor_name} called everyone to dinner ({total_diners} gathering to eat).");
         push_note(&mut active.activity_notes, summary);
     }
     gatherings.feedback = None;
     true
+}
+
+pub(crate) fn call_dinner_from_command(world: &mut World, actor: u32) -> bool {
+    let Some((_, _, actor_name)) = living_resident_by_index(world, actor) else {
+        set_feedback(
+            world,
+            "Choose a household resident to call everyone to dinner.",
+        );
+        return false;
+    };
+    start_dinner_service(world, &actor_name, false)
+}
+
+fn clear_diner_path(world: &mut World, person: Entity) {
+    if world.get::<Target>(person).is_none()
+        && world.get::<ChainState>(person).is_none()
+        && world.get::<Wander>(person).is_none()
+        && world.get::<Commuting>(person).is_none()
+        && world.get::<AtWork>(person).is_none()
+        && world.get::<StepWork>(person).is_none()
+        && world.get::<terri_core::chores::ChoreWork>(person).is_none()
+        && world
+            .get::<crate::reading::ReadingJourney>(person)
+            .is_none()
+        && world.get::<crate::pool::PoolEpisode>(person).is_none()
+        && world.get::<crate::bath::BathEpisode>(person).is_none()
+        && world.get::<Eating>(person).is_none()
+        && world.get::<Socialising>(person).is_none()
+        && !crate::card_games::is_participating(world, person)
+        && !is_visitor_leaving(world, person)
+    {
+        if let Ok(mut em) = world.get_entity_mut(person) {
+            em.remove::<Path>();
+        }
+    }
+}
+
+fn has_diner_override(
+    world: &World,
+    person: Entity,
+    sim_id: SimId,
+    pack: &terri_data::ContentPack,
+    leaving_sims: &BTreeSet<SimId>,
+) -> bool {
+    world.get::<AtWork>(person).is_some()
+        || world.get::<Commuting>(person).is_some()
+        || leaving_sims.contains(&sim_id)
+        || world
+            .get::<IntentQueue>(person)
+            .is_some_and(|q| !q.is_empty())
+        || crate::systems::circadian::is_asleep(pack, world.get::<Eating>(person))
+        || world.get::<crate::bath::BathEpisode>(person).is_some()
+        || world.get::<crate::pool::PoolEpisode>(person).is_some()
+        || world.get::<StepWork>(person).is_some()
+        || world.get::<ChainState>(person).is_some()
+        || world.get::<terri_core::chores::ChoreWork>(person).is_some()
+        || world
+            .get::<crate::reading::ReadingJourney>(person)
+            .is_some()
+        || world.get::<Eating>(person).is_some()
+        || world.get::<Target>(person).is_some()
+        || world.get::<Socialising>(person).is_some()
+        || crate::card_games::is_participating(world, person)
+}
+
+pub(crate) fn maintain_diners(world: &mut World) {
+    let (live, diners_snapshot, leaving_sims) = {
+        let Some(g) = world.get_resource::<Gatherings>() else {
+            return;
+        };
+        if g.runtime.diners.is_empty() {
+            return;
+        }
+        let live = g
+            .state
+            .active
+            .as_ref()
+            .is_some_and(|a| a.phase.is_live() && a.dinner_called_tick.is_some());
+        let leaving: BTreeSet<SimId> = g
+            .state
+            .on_lot_visitors
+            .iter()
+            .filter(|v| v.leaving)
+            .map(|v| v.sim)
+            .collect();
+        (live, g.runtime.diners.clone(), leaving)
+    };
+    if !live {
+        clear_all_diners(world);
+        return;
+    }
+    let pack = world.resource::<Content>().0;
+    let mut kept = Vec::with_capacity(diners_snapshot.len());
+    let mut clear_paths = Vec::new();
+    for diner in diners_snapshot {
+        let Some(person) = neighborhood::present_sim_entity(world, diner.sim) else {
+            continue;
+        };
+        if has_diner_override(world, person, diner.sim, pack, &leaving_sims) {
+            if !diner.seated {
+                clear_paths.push(person);
+            }
+            continue;
+        }
+        kept.push(diner);
+    }
+    for person in clear_paths {
+        clear_diner_path(world, person);
+    }
+    if let Some(mut g) = world.get_resource_mut::<Gatherings>() {
+        g.runtime.diners = kept;
+    }
+}
+
+fn remove_diner(world: &mut World, sim_id: SimId) {
+    let walking_entity = {
+        let Some(mut g) = world.get_resource_mut::<Gatherings>() else {
+            return;
+        };
+        let Some(idx) = g.runtime.diners.iter().position(|d| d.sim == sim_id) else {
+            return;
+        };
+        let removed = g.runtime.diners.remove(idx);
+        if !removed.seated {
+            neighborhood::present_sim_entity(world, sim_id)
+        } else {
+            None
+        }
+    };
+    if let Some(entity) = walking_entity {
+        clear_diner_path(world, entity);
+    }
+}
+
+fn clear_all_diners(world: &mut World) {
+    let walking_sims: Vec<SimId> = {
+        let Some(mut g) = world.get_resource_mut::<Gatherings>() else {
+            return;
+        };
+        let walking = g
+            .runtime
+            .diners
+            .iter()
+            .filter(|d| !d.seated)
+            .map(|d| d.sim)
+            .collect();
+        g.runtime.diners.clear();
+        walking
+    };
+    for sim_id in walking_sims {
+        if let Some(entity) = neighborhood::present_sim_entity(world, sim_id) {
+            clear_diner_path(world, entity);
+        }
+    }
 }
 
 pub(crate) fn end_from_command(world: &mut World, cancel: bool) -> bool {
@@ -976,6 +1871,7 @@ pub(crate) fn end_from_command(world: &mut World, cancel: bool) -> bool {
         if refund > 0 {
             world.resource_mut::<Funds>().0 += refund;
         }
+        clear_all_diners(world);
         return true;
     }
 
@@ -1006,6 +1902,7 @@ pub(crate) fn end_from_command(world: &mut World, cancel: bool) -> bool {
         v.depart_after_tick = v.depart_after_tick.min(now);
     }
     let _ = gatherings;
+    clear_all_diners(world);
 
     for sim_id in newly_leaving {
         if let Some(entity) = neighborhood::present_sim_entity(world, sim_id) {
@@ -1027,6 +1924,7 @@ fn finish_and_archive(world: &mut World) {
     let Some(mut active) = gatherings.state.active.take() else {
         return;
     };
+    gatherings.runtime.diners.clear();
     active.phase = GatheringPhase::Ended;
     let attendees: Vec<SimId> = active
         .guests
@@ -1061,6 +1959,9 @@ fn exit_tile(world: &World) -> Option<(i32, i32)> {
 }
 
 fn send_visitor_to_exit(world: &mut World, entity: Entity) {
+    if let Some(sim_id) = world.get::<SimId>(entity).copied() {
+        remove_diner(world, sim_id);
+    }
     crate::card_games::leave_session(world, entity);
     if let Some(target) = world.get::<Target>(entity).copied() {
         crate::reservations::release_now(world, entity, target);
@@ -1256,6 +2157,491 @@ fn goal_anchor_for(
     }
 }
 
+fn apply_company_social_and_mingle(world: &mut World, now: u64) {
+    let (has_present_guest, host_sim, leaving_sims, guest_rows) = {
+        let Some(g) = world.get_resource::<Gatherings>() else {
+            return;
+        };
+        let Some(a) = g.state.active.as_ref() else {
+            return;
+        };
+        if !matches!(
+            a.phase,
+            GatheringPhase::Arriving | GatheringPhase::Active | GatheringPhase::DinnerCalled
+        ) {
+            return;
+        }
+        let leaving: BTreeSet<SimId> = g
+            .state
+            .on_lot_visitors
+            .iter()
+            .filter(|v| v.leaving)
+            .map(|v| v.sim)
+            .collect();
+        let present_guests: Vec<(SimId, Option<u64>)> = a
+            .guests
+            .iter()
+            .filter(|guest| {
+                guest.status == GatheringGuestStatus::OnLot && !leaving.contains(&guest.sim)
+            })
+            .map(|guest| (guest.sim, guest.arrived_tick))
+            .collect();
+        (!present_guests.is_empty(), a.host, leaving, present_guests)
+    };
+    if !has_present_guest {
+        return;
+    }
+
+    let pack = world.resource::<Content>().0;
+    let mut active_people: Vec<(Entity, SimId, (i32, i32))> = Vec::new();
+    for (res_entity, res_id, _) in resident_entities_and_ids(world) {
+        if world.get::<AtWork>(res_entity).is_some()
+            || world.get::<Commuting>(res_entity).is_some()
+            || crate::systems::circadian::is_asleep(pack, world.get::<Eating>(res_entity))
+            || world.get::<crate::bath::BathEpisode>(res_entity).is_some()
+        {
+            continue;
+        }
+        if let Some(tile) = visitor_tile(world, res_entity) {
+            active_people.push((res_entity, res_id, tile));
+        }
+    }
+    for &(guest_sim, _) in &guest_rows {
+        if leaving_sims.contains(&guest_sim) {
+            continue;
+        }
+        let Some(entity) = neighborhood::present_sim_entity(world, guest_sim) else {
+            continue;
+        };
+        if crate::systems::circadian::is_asleep(pack, world.get::<Eating>(entity))
+            || world.get::<crate::bath::BathEpisode>(entity).is_some()
+        {
+            continue;
+        }
+        if let Some(tile) = visitor_tile(world, entity) {
+            active_people.push((entity, guest_sim, tile));
+        }
+    }
+
+    for &(entity, _, _) in &active_people {
+        let scale = world
+            .get::<Personality>(entity)
+            .map_or(1.0, |p| p.satisfaction[NeedId::Social.index()]);
+        if let Some(mut needs) = world.get_mut::<Needs>(entity) {
+            needs.fill(NeedId::Social, GATHERING_COMPANY_SOCIAL_PER_TICK * scale);
+        }
+    }
+
+    for (idx, &(guest_sim, arrived_opt)) in guest_rows.iter().enumerate() {
+        let Some(arrived) = arrived_opt else {
+            continue;
+        };
+        let Some(entity) = neighborhood::present_sim_entity(world, guest_sim) else {
+            continue;
+        };
+        if is_eating_dinner(world, entity)
+            || crate::card_games::is_participating(world, entity)
+            || !is_visitor_idle(world, entity)
+        {
+            continue;
+        }
+        let elapsed = now.saturating_sub(arrived);
+        if elapsed < 12 || !(elapsed + idx as u64).is_multiple_of(VISITOR_MINGLE_INTERVAL_TICKS) {
+            continue;
+        }
+        let Some(from) = visitor_tile(world, entity) else {
+            continue;
+        };
+        let host_tile = active_people
+            .iter()
+            .find(|(_, sim, _)| *sim == host_sim)
+            .map(|(_, _, tile)| *tile);
+        let fallback_tile = active_people
+            .iter()
+            .filter(|(e, _, tile)| *e != entity && *tile != from)
+            .map(|(_, _, tile)| *tile)
+            .nth(idx % active_people.len().max(1));
+        if let Some(target_tile) = host_tile.filter(|t| *t != from).or(fallback_tile) {
+            send_visitor_adjacent_to(world, entity, target_tile, terri_core::Footprint::SINGLE);
+        }
+    }
+}
+
+fn maybe_call_autonomous_dinner(world: &mut World, now: u64) {
+    let (host_sim, guests_ready, min_time_ok) = {
+        let Some(g) = world.get_resource::<Gatherings>() else {
+            return;
+        };
+        let Some(a) = g.state.active.as_ref() else {
+            return;
+        };
+        if a.phase != GatheringPhase::Active || a.dinner_called_tick.is_some() {
+            return;
+        }
+        let any_on_lot = a
+            .guests
+            .iter()
+            .any(|guest| guest.status == GatheringGuestStatus::OnLot);
+        let all_arrived = !a.guests.iter().any(|guest| {
+            matches!(
+                guest.status,
+                GatheringGuestStatus::Invited | GatheringGuestStatus::EnRoute
+            )
+        });
+        let after_min = now >= a.start_tick.saturating_add(75);
+        let after_late = now >= a.start_tick.saturating_add(105);
+        (a.host, any_on_lot && (all_arrived || after_late), after_min)
+    };
+    if !guests_ready || !min_time_ok {
+        return;
+    }
+
+    let residents = resident_entities_and_ids(world);
+    let caller = residents
+        .iter()
+        .find(|(e, id, _)| *id == host_sim && !has_blocking_activity(world, *e, true))
+        .or_else(|| {
+            residents
+                .iter()
+                .find(|(e, _, _)| !has_blocking_activity(world, *e, true))
+        });
+    let Some((_, _, caller_name)) = caller.cloned() else {
+        return;
+    };
+
+    let needs_dinner = world.try_query::<(Entity, &Needs)>().is_some_and(|mut q| {
+        q.iter(world).any(|(e, n)| {
+            world.get::<AtWork>(e).is_none()
+                && world.get::<Commuting>(e).is_none()
+                && (n.get(NeedId::Hunger) <= 68.0 || n.get(NeedId::Social) <= 68.0)
+        })
+    });
+    if needs_dinner {
+        start_dinner_service(world, &caller_name, true);
+    }
+}
+
+fn tick_gathering_diners(world: &mut World, now: u64) {
+    let (live, dinner_called_tick, diners_snapshot, leaving_sims) = {
+        let Some(g) = world.get_resource::<Gatherings>() else {
+            return;
+        };
+        let live = g.state.active.as_ref().is_some_and(|a| a.phase.is_live());
+        let dinner_tick = g
+            .state
+            .active
+            .as_ref()
+            .and_then(|a| a.dinner_called_tick)
+            .unwrap_or(now);
+        let leaving: BTreeSet<SimId> = g
+            .state
+            .on_lot_visitors
+            .iter()
+            .filter(|v| v.leaving)
+            .map(|v| v.sim)
+            .collect();
+        (live, dinner_tick, g.runtime.diners.clone(), leaving)
+    };
+    if diners_snapshot.is_empty() {
+        return;
+    }
+    if !live {
+        clear_all_diners(world);
+        return;
+    }
+
+    let pack = world.resource::<Content>().0;
+    let mut reserved_endpoints: BTreeSet<(i32, i32)> =
+        diners_snapshot.iter().map(|d| d.endpoint).collect();
+    let mut kept = Vec::with_capacity(diners_snapshot.len());
+    let mut completed_guests = Vec::new();
+    let mut clear_paths = Vec::new();
+    let mut assign_paths = Vec::new();
+
+    for mut diner in diners_snapshot {
+        let Some(person) = neighborhood::present_sim_entity(world, diner.sim) else {
+            reserved_endpoints.remove(&diner.endpoint);
+            continue;
+        };
+        let has_override = has_diner_override(world, person, diner.sim, pack, &leaving_sims);
+        if has_override {
+            reserved_endpoints.remove(&diner.endpoint);
+            if !diner.seated {
+                clear_paths.push(person);
+            }
+            continue;
+        }
+
+        if let Some(chair_idx) = diner.chair {
+            let chair_entity = crate::dining::entity(world, chair_idx).filter(|&c| {
+                crate::dining::dining_seat(world, c)
+                    && crate::dining::chair_contact(world, c, diner.endpoint)
+                    && !crate::card_games::uses_chair(world, chair_idx)
+            });
+            if let Some(chair_entity) = chair_entity {
+                if let Some(table_idx) = diner.table {
+                    let table_ok = crate::dining::entity(world, table_idx).is_some_and(|t| {
+                        crate::dining::table_role(world, t)
+                            && crate::dining::setting_for(world, t, chair_entity).is_some()
+                    });
+                    if !table_ok {
+                        diner.table = None;
+                    }
+                }
+            } else {
+                diner.chair = None;
+                diner.table = None;
+            }
+        } else {
+            diner.table = None;
+        }
+        if !diner.seated {
+            let Some(pos) = world.get::<Position>(person).copied() else {
+                reserved_endpoints.remove(&diner.endpoint);
+                continue;
+            };
+            let from = (pos.x.round() as i32, pos.y.round() as i32);
+            if from == diner.endpoint && world.get::<Path>(person).is_none() {
+                diner.seated = true;
+                completed_guests.push(diner.sim);
+            } else if now >= dinner_called_tick.saturating_add(GATHERING_DINNER_TRAVEL_TIMEOUT) {
+                let grid = world.resource::<TileGrid>();
+                let endpoint_taken_by_other =
+                    from != diner.endpoint && reserved_endpoints.contains(&from);
+                if grid.is_walkable(from.0, from.1) && !endpoint_taken_by_other {
+                    reserved_endpoints.remove(&diner.endpoint);
+                    reserved_endpoints.insert(from);
+                    diner.chair = None;
+                    diner.table = None;
+                    diner.endpoint = from;
+                    diner.seated = true;
+                    clear_paths.push(person);
+                    completed_guests.push(diner.sim);
+                } else {
+                    reserved_endpoints.remove(&diner.endpoint);
+                    clear_paths.push(person);
+                    continue;
+                }
+            } else if world.get::<Path>(person).is_none() {
+                let grid = world.resource::<TileGrid>();
+                if let Some(steps) = grid
+                    .find_path(from, diner.endpoint)
+                    .and_then(|s| grid.anchor_path((pos.x, pos.y), s))
+                {
+                    if steps.is_empty() && from == diner.endpoint {
+                        diner.seated = true;
+                        completed_guests.push(diner.sim);
+                    } else {
+                        assign_paths.push((person, Path { steps, cursor: 0 }));
+                    }
+                } else {
+                    let endpoint_taken_by_other =
+                        from != diner.endpoint && reserved_endpoints.contains(&from);
+                    if grid.is_walkable(from.0, from.1) && !endpoint_taken_by_other {
+                        reserved_endpoints.remove(&diner.endpoint);
+                        reserved_endpoints.insert(from);
+                        diner.chair = None;
+                        diner.table = None;
+                        diner.endpoint = from;
+                        diner.seated = true;
+                        completed_guests.push(diner.sim);
+                    } else {
+                        reserved_endpoints.remove(&diner.endpoint);
+                        continue;
+                    }
+                }
+            }
+        }
+
+        if diner.seated && diner.remaining_ticks > 0 {
+            let total = f32::from(diner.total_ticks.max(1));
+            let (hunger_scale, social_scale) =
+                world.get::<Personality>(person).map_or((1.0, 1.0), |p| {
+                    (
+                        p.satisfaction[NeedId::Hunger.index()],
+                        p.satisfaction[NeedId::Social.index()],
+                    )
+                });
+            if let Some(mut needs) = world.get_mut::<Needs>(person) {
+                needs.fill(
+                    NeedId::Hunger,
+                    (GATHERING_DINNER_HUNGER / total) * hunger_scale,
+                );
+                needs.fill(
+                    NeedId::Social,
+                    (GATHERING_DINNER_SOCIAL / total) * social_scale,
+                );
+            }
+            diner.remaining_ticks = diner.remaining_ticks.saturating_sub(1);
+            if diner.remaining_ticks == 0 {
+                completed_guests.push(diner.sim);
+                continue;
+            }
+        }
+        if diner.remaining_ticks > 0 {
+            if diner.seated {
+                world
+                    .entity_mut(person)
+                    .remove::<(Wander, Restless, Blocked)>();
+            }
+            kept.push(diner);
+        }
+    }
+
+    for person in clear_paths {
+        clear_diner_path(world, person);
+    }
+    for (person, path) in assign_paths {
+        world.entity_mut(person).insert(path);
+    }
+    let mut g = world.resource_mut::<Gatherings>();
+    g.runtime.diners = kept;
+    if let Some(active) = &mut g.state.active {
+        for sim in completed_guests {
+            if let Some(guest) = active.guests.iter_mut().find(|row| row.sim == sim) {
+                guest.ate_dinner = true;
+            }
+        }
+    }
+}
+
+pub(crate) fn maybe_start_autonomous(world: &mut World) {
+    let now = world.resource::<SimClock>().tick;
+    if now < AUTONOMOUS_GATHERING_MIN_TICK
+        || !now.is_multiple_of(AUTONOMOUS_GATHERING_CHECK_INTERVAL)
+    {
+        return;
+    }
+    let minute = neighborhood::minute_of_day(world, now);
+    if !(660..=1200).contains(&minute) {
+        return;
+    }
+    let last_auto = world
+        .get_resource::<Gatherings>()
+        .map_or(0, |g| g.runtime.last_auto_start_tick);
+    if let Some(g) = world.get_resource::<Gatherings>() {
+        if !g.state.on_lot_visitors.is_empty()
+            || g.state.active.as_ref().is_some_and(|a| a.phase.is_live())
+            || (last_auto > 0
+                && now.saturating_sub(last_auto) < AUTONOMOUS_GATHERING_COOLDOWN_TICKS)
+        {
+            return;
+        }
+    }
+
+    let pack = world.resource::<Content>().0;
+    let need_floor = pack.tuning.mood_critical_need_level + 15.0;
+    let residents = resident_entities_and_ids(world);
+    let mut best_host: Option<(i32, SimId, Entity, String, f32)> = None;
+    for &(entity, sim_id, ref name) in &residents {
+        if has_blocking_activity(world, entity, true)
+            || crate::card_games::is_participating(world, entity)
+        {
+            continue;
+        }
+        if crate::shifts::next_start(world, pack, entity, now, 7)
+            .is_some_and(|(start, _)| start < now.saturating_add(240))
+        {
+            continue;
+        }
+        let Some(needs) = world.get::<Needs>(entity) else {
+            continue;
+        };
+        let bodily_ok = [
+            NeedId::Hunger,
+            NeedId::Energy,
+            NeedId::Bladder,
+            NeedId::Hygiene,
+            NeedId::Comfort,
+        ]
+        .into_iter()
+        .all(|n| needs.get(n) > need_floor);
+        let social = needs.get(NeedId::Social);
+        if !bodily_ok || social > 55.0 {
+            continue;
+        }
+        let key = ((social * 100.0).round() as i32, sim_id);
+        if best_host
+            .as_ref()
+            .is_none_or(|(b_soc, b_id, ..)| key < (*b_soc, *b_id))
+        {
+            best_host = Some((key.0, sim_id, entity, name.clone(), social));
+        }
+    }
+
+    let Some((_, host_sim, host_entity, host_name, host_social)) = best_host else {
+        return;
+    };
+
+    let hood = neighborhood::preview_state(world);
+    let window_hour = u32::from(minute / 60);
+    let window_start = (window_hour * 60) as u16;
+    let mut candidates: Vec<(i32, SimId)> = hood
+        .neighbors
+        .iter()
+        .filter(|n| {
+            !n.career
+                .as_ref()
+                .is_some_and(|c| neighborhood::shift_overlaps_window(c, window_start, 180))
+                && !has_distrust_against_host(world, n.sim, host_sim)
+                && n.needs[NeedId::Energy.index()] >= 25.0
+        })
+        .map(|n| {
+            let feeling = hood
+                .resident_relationships
+                .binary_search_by_key(&(host_sim.0, n.sim.0), |(r, k, _)| (*r, *k))
+                .ok()
+                .map_or(0.0, |pos| hood.resident_relationships[pos].2);
+            (-(feeling * 100.0).round() as i32, n.sim)
+        })
+        .collect();
+    candidates.sort_unstable();
+    let guest_ids: Vec<u32> = candidates.into_iter().take(3).map(|(_, id)| id.0).collect();
+    if guest_ids.is_empty() {
+        return;
+    }
+
+    let total_diners = residents.len() + guest_ids.len();
+    let food_cost = gathering_food_cost_cents(total_diners);
+    let keep_aside = crate::bills::overview(world).map_or(0, |o| o.keep_aside_cents);
+    let funds = world.get_resource::<Funds>().map_or(0, |f| f.0);
+    if funds < keep_aside + AUTONOMOUS_GATHERING_CUSHION_CENTS + food_cost {
+        return;
+    }
+
+    let mut roll = FnvHasher::default();
+    roll.write_bytes(b"auto-gathering");
+    roll.write_u64(now);
+    roll.write_u64(u64::from(host_sim.0));
+    roll.write_u64(last_auto);
+    let pct = roll.finish() % 100;
+    if host_social > 35.0 && pct >= 45 {
+        return;
+    }
+
+    if schedule_from_command(
+        world,
+        host_entity.index_u32(),
+        window_hour,
+        guest_ids,
+        Vec::new(),
+    ) {
+        let host_first = host_name.split_whitespace().next().unwrap_or(&host_name);
+        let mut g = world.resource_mut::<Gatherings>();
+        g.runtime.last_auto_start_tick = now;
+        if let Some(a) = &mut g.state.active {
+            a.activity_notes.insert(
+                0,
+                format!("{host_first} decided to invite friends over for a get-together."),
+            );
+            if a.activity_notes.len() > 8 {
+                let excess = a.activity_notes.len() - 8;
+                a.activity_notes.drain(a.activity_notes.len() - excess..);
+            }
+        }
+    }
+}
+
 /// Advances Tier 2 hourly neighborhood stories and active get-together lifecycles.
 pub(crate) fn tick(world: &mut World) {
     neighborhood::tick_story_tier(world);
@@ -1398,6 +2784,9 @@ pub(crate) fn tick(world: &mut World) {
         let Some(entity) = neighborhood::present_sim_entity(world, sim_id) else {
             continue;
         };
+        if is_eating_dinner(world, entity) {
+            continue;
+        }
         if !habit_acted {
             if let Some(kind) = habit_kind {
                 let near_anchor = match visitor_tile(world, entity) {
@@ -1462,6 +2851,13 @@ pub(crate) fn tick(world: &mut World) {
         }
     }
 
+    // 3b. Fill Social from gathering company and encourage idle visitors to mingle.
+    apply_company_social_and_mingle(world, now);
+
+    // 3c. Auto-call dinner during active gatherings and advance diner walking/eating.
+    maybe_call_autonomous_dinner(world, now);
+    tick_gathering_diners(world, now);
+
     // 4. Depart visitors at end_tick, shift start, or critical hunger/energy.
     let minute = neighborhood::minute_of_day(world, now);
     let (end_tick, phase) = {
@@ -1519,6 +2915,7 @@ pub(crate) fn tick(world: &mut World) {
     }
 
     for sim_id in demote_list {
+        remove_diner(world, sim_id);
         neighborhood::demote_to_story_tier(world, sim_id);
         let mut g = world.resource_mut::<Gatherings>();
         g.state.on_lot_visitors.retain(|v| v.sim != sim_id);
@@ -1612,16 +3009,291 @@ pub(crate) fn restore(
     }
     world.insert_resource(Gatherings {
         state,
+        runtime: SavedGatheringRuntime::default(),
         feedback: None,
     });
     Ok(())
+}
+
+pub(crate) fn snapshot_runtime(world: &World) -> Option<SavedGatheringRuntime> {
+    let g = world.get_resource::<Gatherings>()?;
+    if g.runtime.diners.is_empty() && g.runtime.last_auto_start_tick == 0 {
+        return None;
+    }
+    Some(g.runtime.clone())
+}
+
+pub(crate) fn remove_diner_entity(world: &mut World, entity: Entity) {
+    let Some(sim) = world.get::<SimId>(entity).copied() else {
+        return;
+    };
+    let Some(mut g) = world.get_resource_mut::<Gatherings>() else {
+        return;
+    };
+    g.runtime.diners.retain(|d| d.sim != sim);
+    g.state.on_lot_visitors.retain(|v| v.sim != sim);
+    if let Some(active) = &mut g.state.active {
+        for guest in &mut active.guests {
+            if guest.sim == sim {
+                guest.status = GatheringGuestStatus::Departed;
+            }
+        }
+    }
+}
+
+pub(crate) fn reconcile_runtime(world: &mut World) {
+    let Some((live_dinner, raw_diners)) = world.get_resource::<Gatherings>().map(|g| {
+        let live = g
+            .state
+            .active
+            .as_ref()
+            .is_some_and(|a| a.phase.is_live() && a.dinner_called_tick.is_some());
+        (live, g.runtime.diners.clone())
+    }) else {
+        return;
+    };
+    if raw_diners.is_empty() {
+        return;
+    }
+    let mut clear_paths = Vec::new();
+    let mut kept = Vec::new();
+    if !live_dinner {
+        for diner in &raw_diners {
+            if !diner.seated {
+                if let Some(person) = neighborhood::present_sim_entity(world, diner.sim) {
+                    clear_paths.push(person);
+                }
+            }
+        }
+    } else {
+        enum ReconcileSlot {
+            Keep(SavedGatheringDiner),
+            Relocate(Entity, SavedGatheringDiner),
+        }
+        let mut seen_sims = BTreeSet::new();
+        let mut seen_chairs = BTreeSet::new();
+        let mut reserved_endpoints = BTreeSet::new();
+        let mut slots = Vec::new();
+        for mut diner in raw_diners {
+            if slots.len() >= crate::save::MAX_LIST_ENTRIES {
+                if !diner.seated {
+                    if let Some(person) = neighborhood::present_sim_entity(world, diner.sim) {
+                        clear_paths.push(person);
+                    }
+                }
+                continue;
+            }
+            let Some(person) = neighborhood::present_sim_entity(world, diner.sim) else {
+                continue;
+            };
+            if !seen_sims.insert(diner.sim)
+                || diner.total_ticks == 0
+                || diner.remaining_ticks > diner.total_ticks
+                || world.get::<Agent>(person).is_none()
+                || world.get::<AtWork>(person).is_some()
+                || world.get::<Commuting>(person).is_some()
+            {
+                if !diner.seated {
+                    clear_paths.push(person);
+                }
+                continue;
+            }
+            if let Some(chair_idx) = diner.chair {
+                let chair_entity = (!seen_chairs.contains(&chair_idx))
+                    .then(|| crate::dining::entity(world, chair_idx))
+                    .flatten()
+                    .filter(|&chair_entity| {
+                        crate::dining::dining_seat(world, chair_entity)
+                            && crate::dining::chair_contact(world, chair_entity, diner.endpoint)
+                            && !crate::card_games::uses_chair(world, chair_idx)
+                            && !world
+                                .get_resource::<terri_core::save::SavedDining>()
+                                .is_some_and(|s| {
+                                    s.diners.iter().any(|d| {
+                                        d.station == chair_idx || d.chair == Some(chair_idx)
+                                    })
+                                })
+                            && world.get::<Reserved>(chair_entity).is_none()
+                            && !world
+                                .try_query::<&crate::seating::PhysicalClaim>()
+                                .is_some_and(|mut q| {
+                                    q.iter(world).any(|c| c.furniture == chair_entity)
+                                })
+                    });
+                if let Some(chair_entity) = chair_entity {
+                    if let Some(table_idx) = diner.table {
+                        let table_ok = crate::dining::entity(world, table_idx).is_some_and(|t| {
+                            crate::dining::table_role(world, t)
+                                && crate::dining::setting_for(world, t, chair_entity).is_some()
+                        });
+                        if !table_ok {
+                            diner.table = None;
+                        }
+                    }
+                } else {
+                    diner.chair = None;
+                    diner.table = None;
+                }
+            } else {
+                diner.table = None;
+            }
+            let endpoint_ok = {
+                let grid = world.resource::<TileGrid>();
+                grid.is_walkable(diner.endpoint.0, diner.endpoint.1)
+                    && !reserved_endpoints.contains(&diner.endpoint)
+            };
+            if endpoint_ok {
+                if let Some(chair_idx) = diner.chair {
+                    seen_chairs.insert(chair_idx);
+                }
+                reserved_endpoints.insert(diner.endpoint);
+                slots.push(ReconcileSlot::Keep(diner));
+            } else {
+                slots.push(ReconcileSlot::Relocate(person, diner));
+            }
+        }
+        for slot in slots {
+            match slot {
+                ReconcileSlot::Keep(diner) => kept.push(diner),
+                ReconcileSlot::Relocate(person, mut diner) => {
+                    diner.chair = None;
+                    diner.table = None;
+                    let relocated = world.get::<Position>(person).and_then(|pos| {
+                        let from = (pos.x.round() as i32, pos.y.round() as i32);
+                        let grid = world.resource::<TileGrid>();
+                        (grid.is_walkable(from.0, from.1) && !reserved_endpoints.contains(&from))
+                            .then_some(from)
+                    });
+                    if let Some(from) = relocated {
+                        reserved_endpoints.insert(from);
+                        diner.endpoint = from;
+                        diner.seated = true;
+                        clear_paths.push(person);
+                        kept.push(diner);
+                    } else if !diner.seated {
+                        clear_paths.push(person);
+                    }
+                }
+            }
+        }
+    }
+    for person in clear_paths {
+        clear_diner_path(world, person);
+    }
+    if let Some(mut g) = world.get_resource_mut::<Gatherings>() {
+        g.runtime.diners = kept;
+    }
+}
+
+pub(crate) fn validate_runtime_live(world: &World) -> Result<(), SaveError> {
+    let Some(g) = world.get_resource::<Gatherings>() else {
+        return Ok(());
+    };
+    let runtime = &g.runtime;
+    if runtime.diners.len() > crate::save::MAX_LIST_ENTRIES {
+        return Err(SaveError::InvalidValue);
+    }
+    if !runtime.diners.is_empty()
+        && !g
+            .state
+            .active
+            .as_ref()
+            .is_some_and(|a| a.phase.is_live() && a.dinner_called_tick.is_some())
+    {
+        return Err(SaveError::InvalidValue);
+    }
+    let grid = world.resource::<TileGrid>();
+    let mut seen_sims = BTreeSet::new();
+    let mut seen_chairs = BTreeSet::new();
+    let mut seen_endpoints = BTreeSet::new();
+    for diner in &runtime.diners {
+        if !seen_sims.insert(diner.sim)
+            || diner.total_ticks == 0
+            || diner.remaining_ticks > diner.total_ticks
+        {
+            return Err(SaveError::InvalidValue);
+        }
+        let Some(person) = neighborhood::present_sim_entity(world, diner.sim) else {
+            return Err(SaveError::InvalidEntityReference);
+        };
+        if world.get::<Agent>(person).is_none()
+            || world.get::<AtWork>(person).is_some()
+            || world.get::<Commuting>(person).is_some()
+        {
+            return Err(SaveError::InvalidValue);
+        }
+        if !grid.is_walkable(diner.endpoint.0, diner.endpoint.1)
+            || !seen_endpoints.insert(diner.endpoint)
+        {
+            return Err(SaveError::InvalidValue);
+        }
+        if let Some(chair_idx) = diner.chair {
+            if !seen_chairs.insert(chair_idx) {
+                return Err(SaveError::InvalidValue);
+            }
+            let Some(chair_entity) = crate::dining::entity(world, chair_idx) else {
+                return Err(SaveError::InvalidEntityReference);
+            };
+            if !crate::dining::dining_seat(world, chair_entity)
+                || !crate::dining::chair_contact(world, chair_entity, diner.endpoint)
+                || crate::card_games::uses_chair(world, chair_idx)
+                || world
+                    .get_resource::<terri_core::save::SavedDining>()
+                    .is_some_and(|s| {
+                        s.diners
+                            .iter()
+                            .any(|d| d.station == chair_idx || d.chair == Some(chair_idx))
+                    })
+                || world.get::<Reserved>(chair_entity).is_some()
+                || world
+                    .try_query::<&crate::seating::PhysicalClaim>()
+                    .is_some_and(|mut q| q.iter(world).any(|c| c.furniture == chair_entity))
+            {
+                return Err(SaveError::InvalidValue);
+            }
+            if let Some(table_idx) = diner.table {
+                let Some(table_entity) = crate::dining::entity(world, table_idx) else {
+                    return Err(SaveError::InvalidEntityReference);
+                };
+                if !crate::dining::table_role(world, table_entity)
+                    || crate::dining::setting_for(world, table_entity, chair_entity).is_none()
+                {
+                    return Err(SaveError::InvalidValue);
+                }
+            }
+        } else if diner.table.is_some() {
+            return Err(SaveError::InvalidValue);
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn restore_runtime(
+    world: &mut World,
+    saved: Option<SavedGatheringRuntime>,
+) -> Result<(), SaveError> {
+    let runtime = saved.unwrap_or_default();
+    if let Some(mut g) = world.get_resource_mut::<Gatherings>() {
+        g.runtime = runtime;
+    } else if !runtime.diners.is_empty() || runtime.last_auto_start_tick != 0 {
+        world.insert_resource(Gatherings {
+            state: SavedGatherings::default(),
+            runtime,
+            feedback: None,
+        });
+    }
+    validate_runtime_live(world)
 }
 
 pub(crate) fn hash(world: &World, hasher: &mut FnvHasher) {
     let Some(g) = world.get_resource::<Gatherings>() else {
         return;
     };
-    if g.state.active.is_none() && g.state.on_lot_visitors.is_empty() && g.state.history.is_empty()
+    let runtime_non_default = !g.runtime.diners.is_empty() || g.runtime.last_auto_start_tick != 0;
+    if g.state.active.is_none()
+        && g.state.on_lot_visitors.is_empty()
+        && g.state.history.is_empty()
+        && !runtime_non_default
     {
         return;
     }
@@ -1662,6 +3334,23 @@ pub(crate) fn hash(world: &World, hasher: &mut FnvHasher) {
                 guest.introduced_to_count,
                 u8::from(guest.habit_acted),
             ]);
+        }
+    }
+    if runtime_non_default {
+        hasher.write_bytes(b"gathering-runtime-v1");
+        hasher.write_u64(g.runtime.last_auto_start_tick);
+        hasher.write_u64(g.runtime.diners.len() as u64);
+        for d in &g.runtime.diners {
+            hasher.write_u64(u64::from(d.sim.0));
+            hasher.write_u64(d.chair.map_or(u64::MAX, u64::from));
+            hasher.write_u64(d.table.map_or(u64::MAX, u64::from));
+            hasher.write_u64(d.endpoint.0 as u64);
+            hasher.write_u64(d.endpoint.1 as u64);
+            hasher.write_bytes(&[u8::from(d.seated)]);
+            hasher.write_u64(u64::from(d.remaining_ticks));
+            hasher.write_u64(u64::from(d.total_ticks));
+            hasher.write_u64(d.face_target.0 as u64);
+            hasher.write_u64(d.face_target.1 as u64);
         }
     }
 }

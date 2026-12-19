@@ -228,7 +228,7 @@ mod tests {
         assert_corner_load_keeps_the_incoming_direction(
             Position { x: 2.0, y: 2.0 },
             vec![(3, 2), (3, 3)],
-            4,
+            2,
         );
     }
 
@@ -237,7 +237,7 @@ mod tests {
         assert_corner_load_keeps_the_incoming_direction(
             Position { x: 2.0, y: 2.0 },
             vec![(3, 2), (4, 2), (4, 3)],
-            8,
+            4,
         );
     }
 
@@ -246,7 +246,7 @@ mod tests {
         let mut sim = Sim::new_with_lot(16, 16);
         let straight = walker(&mut sim, Position { x: 2.0, y: 2.0 }, vec![(3, 2), (4, 2)]);
         sim.sync_render_buffer();
-        walk(&mut sim, 4);
+        walk(&mut sim, 2);
 
         let (previous, current) = samples(sim.render_buffer(), straight);
         let incoming = crate::facing_between(previous.0, previous.1, current.0, current.1).unwrap();
@@ -287,7 +287,7 @@ mod tests {
             let mut sim = Sim::new_with_lot(16, 16);
             let agent = walker(&mut sim, Position { x: 2.0, y: 2.0 }, vec![(2, 3), (3, 3)]);
             sim.sync_render_buffer();
-            walk(&mut sim, 4);
+            walk(&mut sim, 2);
 
             let (previous, current) = samples(sim.render_buffer(), agent);
             let incoming =

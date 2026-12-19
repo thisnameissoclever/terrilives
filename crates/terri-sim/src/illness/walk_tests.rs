@@ -66,27 +66,23 @@ fn elapsed_at() -> [(f32, u64); 3] {
 fn an_ill_housemate_takes_longer_per_tile_and_a_well_one_does_not() {
     let mut measured = Vec::new();
     for (name, kind) in kinds() {
-        assert_eq!(minutes_per_tile(kind.clone(), None), 4.0, "{name} well");
+        assert_eq!(minutes_per_tile(kind.clone(), None), 2.0, "{name} well");
         for (level, elapsed) in elapsed_at() {
             measured.push((name, level, minutes_per_tile(kind.clone(), Some(elapsed))));
         }
     }
-    // Recorded from this test's failure output ([L33]). A pace of 4 is a
-    // quarter tile a minute, exact in binary, so each tile takes 4 minutes.
-    // At 5 and 6 minutes a tile the steps of a fifth or a sixth of a tile
-    // can leave the walker a hair short of the tile, and the snap onto it
-    // takes one more minute ([IL-effects] item 4): 5.75 minutes a tile at a
-    // pace of 5 (the cold at its worst, the flu at half) and 6.42 at 6 (the
-    // flu at its worst).
+    // Recorded from this test's failure output ([L33]) at pace 2: 0.5 tiles
+    // a minute is exact in binary (2.0), a pace of 3 snaps at 43/12 =
+    // 3.5833333, and a pace of 4 (peak flu) is 0.25 a minute (4.0).
     assert_eq!(
         measured,
         vec![
-            ("cold", 0.0, 4.0),
-            ("cold", 0.5, 5.75),
-            ("cold", 1.0, 5.75),
-            ("flu", 0.0, 4.0),
-            ("flu", 0.5, 5.75),
-            ("flu", 1.0, 6.4166665),
+            ("cold", 0.0, 2.0),
+            ("cold", 0.5, 3.5833333),
+            ("cold", 1.0, 3.5833333),
+            ("flu", 0.0, 2.0),
+            ("flu", 0.5, 3.5833333),
+            ("flu", 1.0, 4.0),
         ]
     );
 }

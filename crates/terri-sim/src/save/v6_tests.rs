@@ -506,6 +506,47 @@ fn v6_preserves_structural_checks_for_active_programs_voices_and_geometry() {
 }
 
 #[test]
+fn v6_voice_bridge_accepts_exact_10hz_table_onto_shipped_3hz_and_rejects_mutations() {
+    let pack = terri_data::pack();
+    let mut saved = Sim::new_from_shipped_lot().save_snapshot_v5();
+    let actor = saved
+        .world
+        .entities
+        .iter_mut()
+        .find(|entity| entity.agent)
+        .unwrap();
+    actor.conversation_voice = Some(terri_core::SavedConversationVoice {
+        first: 0,
+        second: 1,
+    });
+    let mut manifest = action_refs::capture(&saved, pack);
+    let legacy_10hz_ticks = [31u32, 25, 33, 33, 29, 36, 33, 33, 31, 35, 46, 38];
+    assert_eq!(manifest.voices.len(), legacy_10hz_ticks.len());
+    for ((_, ticks), old) in manifest.voices.iter_mut().zip(legacy_10hz_ticks) {
+        *ticks = old;
+    }
+
+    assert!(
+        action_refs::remap(&mut saved.clone(), &manifest, pack, &[], false).is_ok(),
+        "exact 10 Hz voice table bridges cleanly onto the shipped 3 Hz pack"
+    );
+
+    let mut mutated_manifest = manifest.clone();
+    mutated_manifest.voices[0].1 += 1;
+    assert_eq!(
+        action_refs::remap(&mut saved.clone(), &mutated_manifest, pack, &[], false),
+        Err(crate::SaveError::IncompatibleContent)
+    );
+
+    let mut mutated_pack = pack.clone();
+    mutated_pack.voice_clips[0].duration_ticks += 1;
+    assert_eq!(
+        action_refs::remap(&mut saved, &manifest, &mutated_pack, &[], false),
+        Err(crate::SaveError::IncompatibleContent)
+    );
+}
+
+#[test]
 fn frozen_legacy_destination_is_pinned_and_has_no_book_catalogue() {
     let pack = terri_data::pre_books_pack();
     assert_eq!(terri_data::content_fingerprint(pack), 0xcf78_7472_e9e8_38f5);

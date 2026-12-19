@@ -453,11 +453,11 @@ fn a_tagged_chain_step_teaches_each_participant_once() {
     );
 }
 
-/// The Cook step in `chain_pack` is under way, its work counting down, from
-/// tick 17 until it completes on tick 32 when the cook is fed.
-const MID_COOK_STEP: u64 = 24;
+/// The Cook step in `chain_pack` walks 4 tiles in 8 ticks at pace 2 and runs
+/// its 16-tick work until it completes on tick 24 when the cook is fed.
+const MID_COOK_STEP: u64 = 16;
 /// Past the Cook step's completion tick.
-const AFTER_COOK_STEP: u64 = 40;
+const AFTER_COOK_STEP: u64 = 30;
 
 /// A chain cancelled with `CancelIntents` while its tagged step is under
 /// way adds no practice. Catches `practise` moved to the step's start (where
@@ -514,13 +514,13 @@ fn a_cancelled_chain_step_teaches_nothing() {
 /// Practice one completed chat adds in `talk_world`.
 const CHAT_PRACTICE: f32 = 0.02;
 /// The ordered chat in `talk_world` is under way after this many ticks: the
-/// initiator walks over and the talk opens on tick 9.
-const TALK_UNDER_WAY: u64 = 9;
-/// A tick in the middle of the ordered chat, which completes on tick 48.
-const MID_TALK: u64 = 28;
-/// A fixed count past the ordered chat's completion on tick 48, and short of
-/// any later chat's: the next one autonomy opens starts on tick 107.
-const AFTER_TALK: u64 = 60;
+/// initiator walks 2 tiles (4 ticks at pace 2) and the talk opens on tick 5.
+const TALK_UNDER_WAY: u64 = 5;
+/// A tick in the middle of the ordered chat, which completes on tick 44.
+const MID_TALK: u64 = 24;
+/// Past the ordered chat's completion on tick 44, and before the interrupted
+/// partner finishes their 30-tick lamp detour and opens a new autonomous chat.
+const AFTER_TALK: u64 = 46;
 
 /// Two people with every need at 90, so autonomy leaves them alone, and a
 /// lamp to send one of them to. The first is ordered to chat with the

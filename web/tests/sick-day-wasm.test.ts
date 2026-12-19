@@ -32,18 +32,18 @@ const SAVED_AT = 10_410;
  * the same constants as `ill_walking_minutes_per_tile_match_in_the_browser_build`
  * in crates/terri-wasm/src/sick_day_boundary_tests.rs ([L13]).
  */
-// Updated for main drift from PR #382 (e0b5ef69c) and PR #392 (3d11ca2ad);
-// CardGames stays inactive in both scenarios and pace remains strictly ordered.
-const WALKING_WELL: [number, number] = [372, 83];
-const WALKING_COLD: [number, number] = [700, 131];
-const WALKING_FLU: [number, number] = [580, 100];
+// Updated for PR #382 (e0b5ef69c), PR #392 (3d11ca2ad), and 2x walk pace (#394/#396/#397);
+// CardGames stays inactive in both scenarios and pace remains strictly ordered (1.972 < 3.331 < 3.806 min/tile).
+const WALKING_WELL: [number, number] = [211, 107];
+const WALKING_COLD: [number, number] = [483, 145];
+const WALKING_FLU: [number, number] = [548, 144];
 
 /**
  * The cross-target golden ([L13]): the same scenario and constant as
  * `shipped_worker_sick_day_replay_matches_its_golden_vector` in
  * crates/terri-wasm/src/sick_day_boundary_tests.rs.
  */
-const SICK_DAY_REPLAY_GOLDEN = 2529185949030347188n;
+const SICK_DAY_REPLAY_GOLDEN = 14485237170772741391n;
 
 /**
  * The Go to work estimate for the ill worker 150 minutes into the kept-home
@@ -52,7 +52,7 @@ const SICK_DAY_REPLAY_GOLDEN = 2529185949030347188n;
  * crates/terri-wasm/src/sick_day_boundary_tests.rs ([L13]).
  */
 const ESTIMATE_SENT_AFTER = 150;
-const GO_TO_WORK_ESTIMATE = { arrivalTick: 10_671, payCents: 9_337, latePoints: 19, stayHomePoints: 17 };
+const GO_TO_WORK_ESTIMATE = { arrivalTick: 10_619, payCents: 11_287, latePoints: 10, stayHomePoints: 17 };
 
 let memory: WebAssembly.Memory;
 beforeAll(async () => {

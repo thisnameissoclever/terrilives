@@ -39,12 +39,20 @@ pub const MAX_PLAYERS: usize = 4;
 pub const SHIFT_TRAVEL_BUFFER_TICKS: u64 = 45;
 pub const TRUST_RECOVERY_FEELING: f32 = 0.10;
 pub const AUTONOMOUS_START_MIN_TICK: u64 = 660;
-pub const AUTONOMOUS_CHECK_INTERVAL: u64 = 30;
-pub const AUTONOMOUS_COOLDOWN_TICKS: u64 = 360;
+pub const AUTONOMOUS_CHECK_INTERVAL: u64 = 15;
+pub const AUTONOMOUS_COOLDOWN_TICKS: u64 = 300;
 pub const GATHER_TIMEOUT_TICKS: u64 = 45;
 pub const BASE_WITNESS_DETECT_PROB: f32 = 0.28;
 pub const FRIENDSHIP_PER_HAND: f32 = 0.025;
-pub const AUTONOMOUS_START_CHANCE: f32 = 0.35;
+pub const AUTONOMOUS_START_CHANCE: f32 = 0.45;
+
+const CARD_BODILY_NEEDS: [NeedId; 5] = [
+    NeedId::Hunger,
+    NeedId::Energy,
+    NeedId::Bladder,
+    NeedId::Hygiene,
+    NeedId::Comfort,
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CardDeclineReason {
@@ -212,6 +220,18 @@ pub(crate) fn is_participating(world: &World, person: Entity) -> bool {
         .is_some_and(|cg| cg.has_sim(sim))
 }
 
+pub(crate) fn is_in_player_session(world: &World, person: Entity) -> bool {
+    let Some(sim) = world.get::<SimId>(person).copied() else {
+        return false;
+    };
+    world.get_resource::<CardGames>().is_some_and(|cg| {
+        cg.state
+            .sessions
+            .iter()
+            .any(|s| !s.autonomous && s.participants.iter().any(|p| p.sim == sim))
+    })
+}
+
 pub(crate) fn is_seated(world: &World, person: Entity) -> bool {
     let Some(sim) = world.get::<SimId>(person).copied() else {
         return false;
@@ -321,7 +341,9 @@ fn dining_claims_endpoint_excluding(
 }
 
 fn object_claimed_outside(world: &World, chair: Entity, releasable: &[Entity]) -> bool {
-    if uses_object(world, chair.index_u32()) {
+    if uses_object(world, chair.index_u32())
+        || crate::gatherings::uses_object(world, chair.index_u32())
+    {
         return true;
     }
     if world
@@ -424,7 +446,10 @@ fn endpoint_available_for_cards(
                 .flat_map(|(owner, j)| crate::reading::endpoints(owner, j))
                 .all(|known| !crate::seating::endpoints_conflict(candidate, known, historical))
         });
-    dining_ok && endpoint_available(world, candidate, historical) && reading_ok
+    dining_ok
+        && endpoint_available(world, candidate, historical)
+        && crate::gatherings::endpoint_available(world, candidate, historical)
+        && reading_ok
 }
 
 fn choose_endpoint_for_person(
@@ -549,7 +574,11 @@ fn eating_is_non_interruptible(
     interaction_is_non_interruptible(pack, eating.object, eating.interaction, has_journey)
 }
 
-fn social_is_non_interruptible(world: &World, initiator: Entity, interaction: u32) -> bool {
+pub(crate) fn social_is_non_interruptible(
+    world: &World,
+    initiator: Entity,
+    interaction: u32,
+) -> bool {
     let pack = world.resource::<Content>().0;
     let is_fight = pack
         .social
@@ -558,31 +587,32 @@ fn social_is_non_interruptible(world: &World, initiator: Entity, interaction: u3
     is_fight || crate::social_episode::request_order_id(world, initiator).is_some()
 }
 
-fn social_busy_for_invite(world: &World, person: Entity) -> bool {
+pub(crate) fn social_busy_for_invite(world: &World, person: Entity, autonomous: bool) -> bool {
     if let Some(social) = world.get::<Socialising>(person) {
-        if social_is_non_interruptible(world, person, social.interaction) {
+        if autonomous || social_is_non_interruptible(world, person, social.interaction) {
             return true;
         }
     }
+    if crate::social_episode::has_non_interruptible_request(world, person)
+        || (autonomous && crate::social_episode::has_talking_request(world, person))
+    {
+        return true;
+    }
     if let Some(episodes) = world.get_resource::<crate::social_episode::SocialEpisodes>() {
-        if let Some(exec) = episodes.executions.get(&person) {
-            if !crate::social_episode::is_casual(world, exec.interaction)
+        let blocks_exec = |exec: &crate::social_episode::Execution| {
+            !crate::social_episode::is_casual(world, exec.interaction)
                 || !matches!(
                     exec.owner,
                     crate::social_episode::ExecutionOwner::Autonomous
                 )
-            {
-                return true;
-            }
-        }
-        if episodes.executions.values().any(|exec| {
-            exec.recipient == person
-                && (!crate::social_episode::is_casual(world, exec.interaction)
-                    || !matches!(
-                        exec.owner,
-                        crate::social_episode::ExecutionOwner::Autonomous
-                    ))
-        }) {
+                || (autonomous && exec.phase == crate::social_episode::ExecutionPhase::Running)
+        };
+        if episodes.executions.get(&person).is_some_and(blocks_exec)
+            || episodes
+                .executions
+                .values()
+                .any(|exec| exec.recipient == person && blocks_exec(exec))
+        {
             return true;
         }
     }
@@ -590,7 +620,7 @@ fn social_busy_for_invite(world: &World, person: Entity) -> bool {
     if let Some(mut query) = world.try_query::<(Entity, &Socialising)>() {
         for (initiator, social) in query.iter(world) {
             if social.partner == person {
-                if social_is_non_interruptible(world, initiator, social.interaction) {
+                if autonomous || social_is_non_interruptible(world, initiator, social.interaction) {
                     return true;
                 }
                 has_casual_partner = true;
@@ -598,7 +628,8 @@ fn social_busy_for_invite(world: &World, person: Entity) -> bool {
         }
     }
     if world.get::<Reserved>(person).is_some() {
-        let has_casual_incoming = has_casual_partner
+        let has_casual_incoming = (!autonomous && has_casual_partner)
+            || crate::social_episode::has_casual_incoming_request(world, person, !autonomous)
             || world
                 .get_resource::<crate::social_episode::SocialEpisodes>()
                 .is_some_and(|ep| {
@@ -609,6 +640,8 @@ fn social_busy_for_invite(world: &World, person: Entity) -> bool {
                                 exec.owner,
                                 crate::social_episode::ExecutionOwner::Autonomous
                             )
+                            && (!autonomous
+                                || exec.phase != crate::social_episode::ExecutionPhase::Running)
                     })
                 });
         if !has_casual_incoming {
@@ -618,26 +651,80 @@ fn social_busy_for_invite(world: &World, person: Entity) -> bool {
     false
 }
 
-fn person_busy_for_cards(world: &World, person: Entity, autonomous: bool) -> bool {
+fn interaction_is_solo_casual_leisure(
+    pack: &terri_data::ContentPack,
+    object_def: terri_data::ObjectDefId,
+    interaction: u32,
+) -> bool {
+    let Some(definition) = pack.objects.get(object_def.0 as usize) else {
+        return false;
+    };
+    let Some(action) = definition.interactions.get(interaction as usize) else {
+        return false;
+    };
+    if action.book_reading || crate::pool::is_swimming(action) {
+        return false;
+    }
+    action.id == "sit_properly"
+        || matches!(
+            action.activity,
+            Some(
+                terri_data::CompiledActivity::WatchingTv
+                    | terri_data::CompiledActivity::ListeningRadio
+                    | terri_data::CompiledActivity::Sitting
+                    | terri_data::CompiledActivity::WatchingFish
+                    | terri_data::CompiledActivity::Lounging
+            )
+        )
+}
+
+pub(crate) fn person_busy_for_cards(world: &World, person: Entity, autonomous: bool) -> bool {
     let pack = world.resource::<Content>().0;
+    if crate::gatherings::is_eating_dinner(world, person)
+        || crate::gatherings::is_visitor_leaving(world, person)
+    {
+        return true;
+    }
     let has_orders = world
         .get::<IntentQueue>(person)
-        .is_some_and(|q| !q.is_empty());
+        .is_some_and(|q| !q.is_empty())
+        || crate::player_actions::has_player_work(world, person);
     if autonomous {
-        return has_orders
-            || world.get::<Eating>(person).is_some()
+        if has_orders
             || world.get::<StepWork>(person).is_some()
             || world.get::<ChainState>(person).is_some()
+            || world.get::<terri_core::chores::ChoreWork>(person).is_some()
+            || world.get::<crate::reading::PendingShift>(person).is_some()
+            || world.get::<crate::pool::PoolEpisode>(person).is_some()
+            || world.get::<crate::bath::BathEpisode>(person).is_some()
             || world
                 .get::<crate::reading::ReadingJourney>(person)
                 .is_some()
-            || world.get::<crate::reading::PendingShift>(person).is_some()
-            || world.get::<terri_core::chores::ChoreWork>(person).is_some()
-            || world.get::<crate::pool::PoolEpisode>(person).is_some()
-            || world.get::<crate::bath::BathEpisode>(person).is_some()
-            || world.get::<Socialising>(person).is_some()
-            || world.get::<Target>(person).is_some()
-            || world.get::<Reserved>(person).is_some();
+            || (world.get::<Path>(person).is_some()
+                && world.get::<Wander>(person).is_none()
+                && world.get::<Target>(person).is_none())
+        {
+            return true;
+        }
+        if let Some(eating) = world.get::<Eating>(person) {
+            if !interaction_is_solo_casual_leisure(pack, eating.object, eating.interaction) {
+                return true;
+            }
+        }
+        if let Some(target) = world.get::<Target>(person) {
+            if let Some(obj) = world.get::<SmartObject>(target.object) {
+                if !interaction_is_solo_casual_leisure(pack, obj.0, target.interaction) {
+                    return true;
+                }
+            } else if world.get::<Agent>(target.object).is_some() {
+                if social_is_non_interruptible(world, person, target.interaction) {
+                    return true;
+                }
+            } else {
+                return true;
+            }
+        }
+        return social_busy_for_invite(world, person, true);
     }
     if has_orders
         || world.get::<StepWork>(person).is_some()
@@ -672,9 +759,13 @@ fn person_busy_for_cards(world: &World, person: Entity, autonomous: bool) -> boo
             {
                 return true;
             }
+        } else if world.get::<Agent>(target.object).is_some()
+            && social_is_non_interruptible(world, person, target.interaction)
+        {
+            return true;
         }
     }
-    social_busy_for_invite(world, person)
+    social_busy_for_invite(world, person, false)
 }
 
 fn person_decline_reason(
@@ -729,7 +820,10 @@ fn person_decline_reason_for(
         return Some(CardDeclineReason::Asleep);
     }
     let threshold = pack.tuning.mood_critical_need_level + need_margin;
-    if NeedId::ALL.into_iter().any(|n| needs.get(n) <= threshold) {
+    if CARD_BODILY_NEEDS
+        .into_iter()
+        .any(|n| needs.get(n) <= threshold)
+    {
         return Some(CardDeclineReason::UrgentNeed);
     }
     if person_busy_for_cards(world, person, autonomous) {
@@ -739,10 +833,6 @@ fn person_decline_reason_for(
 }
 
 type SeatAssignment = (Entity, Entity, u8, (i32, i32));
-
-fn free_table_chairs(world: &World, table: Entity) -> Vec<dining::DiningChairOption> {
-    free_table_chairs_releasing(world, table, &[])
-}
 
 fn free_table_chairs_releasing(
     world: &World,
@@ -756,10 +846,6 @@ fn free_table_chairs_releasing(
                 && !endpoints.is_empty()
         })
         .collect()
-}
-
-fn assign_seats(world: &World, table: Entity, people: &[Entity]) -> Option<Vec<SeatAssignment>> {
-    assign_seats_releasing(world, table, people, &[])
 }
 
 fn assign_seats_releasing(
@@ -969,9 +1055,8 @@ fn start_session(
         steps: Option<Vec<(i32, i32)>>,
     }
 
-    let releasable = if autonomous { &[][..] } else { &people[..] };
-    let seats = assign_seats_releasing(world, table, &people, releasable)
-        .ok_or(CardDeclineReason::NoSeat)?;
+    let seats =
+        assign_seats_releasing(world, table, &people, &people).ok_or(CardDeclineReason::NoSeat)?;
     let planned: Vec<PlannedSeat> = {
         let grid = world.resource::<TileGrid>();
         let mut out = Vec::with_capacity(seats.len());
@@ -999,10 +1084,8 @@ fn start_session(
         }
         out
     };
-    if !autonomous {
-        for &person in &people {
-            release_interruptible_for_cards(world, person);
-        }
+    for &person in &people {
+        release_interruptible_for_cards(world, person);
     }
     let now = world.resource::<SimClock>().tick;
     let session_id = {
@@ -1266,13 +1349,16 @@ fn should_leave_session(world: &World, person: Entity, table: Entity, p: &SavedC
             .try_query::<&PhysicalClaim>()
             .is_some_and(|mut q| q.iter(world).any(|c| c.furniture == chair_entity))
         || dining_claims_chair(world, p.chair, table.index_u32(), p.setting)
+        || crate::gatherings::uses_chair(world, p.chair)
+        || crate::gatherings::is_eating_dinner(world, person)
         || !dining::dirty_at(world, table.index_u32(), p.setting).is_empty()
     {
         return true;
     }
     let has_orders = world
         .get::<IntentQueue>(person)
-        .is_some_and(|q| !q.is_empty());
+        .is_some_and(|q| !q.is_empty())
+        || crate::player_actions::has_player_work(world, person);
     if has_orders
         || world.get::<AtWork>(person).is_some()
         || world.get::<Commuting>(person).is_some()
@@ -1292,7 +1378,7 @@ fn should_leave_session(world: &World, person: Entity, table: Entity, p: &SavedC
     {
         return true;
     }
-    if NeedId::ALL
+    if CARD_BODILY_NEEDS
         .into_iter()
         .any(|n| needs.get(n) <= pack.tuning.mood_critical_need_level)
     {
@@ -1464,7 +1550,7 @@ pub(crate) fn maybe_start_autonomous(world: &mut World) {
     }
     let day_ticks = u64::from(world.resource::<Content>().0.tuning.day_ticks).max(24);
     let tick_of_day = now % day_ticks;
-    if tick_of_day < (day_ticks * 11) / 24 || tick_of_day > (day_ticks * 22) / 24 {
+    if tick_of_day < (day_ticks * 8) / 24 || tick_of_day > (day_ticks * 23) / 24 {
         return;
     }
     if let Some(cg) = world.get_resource::<CardGames>() {
@@ -1475,6 +1561,34 @@ pub(crate) fn maybe_start_autonomous(world: &mut World) {
             return;
         }
     }
+
+    let mut people: Vec<(Entity, SimId, Needs)> = world
+        .query_filtered::<(Entity, &SimId, &Needs), (
+            With<Agent>,
+            Without<AtWork>,
+            Without<Commuting>,
+            Without<ChainState>,
+        )>()
+        .iter(world)
+        .map(|(e, id, needs)| (e, *id, *needs))
+        .collect();
+    people.sort_by_key(|(_, id, needs)| {
+        (
+            (needs.get(NeedId::Social) * 100.0).round() as i32,
+            (needs.get(NeedId::Fun) * 100.0).round() as i32,
+            *id,
+        )
+    });
+
+    let durations = valid_durations(world);
+    let candidate_durations = [durations[1], durations[0]];
+    let releasable_candidates: Vec<Entity> = people
+        .iter()
+        .filter(|&&(e, _, _)| {
+            person_decline_reason(world, e, Some(durations[0]), 15.0, &[]).is_none()
+        })
+        .map(|&(e, _, _)| e)
+        .collect();
 
     let mut tables: Vec<Entity> = world
         .query::<(Entity, &SmartObject)>()
@@ -1488,68 +1602,55 @@ pub(crate) fn maybe_start_autonomous(world: &mut World) {
         .into_iter()
         .max_by_key(|&t| {
             (
-                free_table_chairs(world, t).len(),
+                free_table_chairs_releasing(world, t, &releasable_candidates).len(),
                 std::cmp::Reverse(t.index_u32()),
             )
         })
-        .filter(|&t| free_table_chairs(world, t).len() >= MIN_PLAYERS)
+        .filter(|&t| {
+            free_table_chairs_releasing(world, t, &releasable_candidates).len() >= MIN_PLAYERS
+        })
     else {
         return;
     };
 
-    let mut people: Vec<(Entity, SimId, Needs)> = world
-        .query_filtered::<(Entity, &SimId, &Needs), (
-            With<Agent>,
-            Without<AtWork>,
-            Without<Commuting>,
-            Without<Target>,
-            Without<Eating>,
-            Without<Reserved>,
-            Without<ChainState>,
-            Without<Socialising>,
-        )>()
-        .iter(world)
-        .filter(|(e, _, _)| world.get::<Path>(*e).is_none() || world.get::<Wander>(*e).is_some())
-        .map(|(e, id, needs)| (e, *id, *needs))
-        .collect();
-    people.sort_by_key(|(_, id, _)| *id);
-
-    let durations = valid_durations(world);
-    let candidate_durations = [durations[1], durations[0]];
-
-    let Some(host) = people.iter().find(|&&(e, _, ref needs)| {
-        (needs.get(NeedId::Social) <= 78.0 || needs.get(NeedId::Fun) <= 78.0)
-            && person_decline_reason(world, e, Some(durations[0]), 15.0, &[]).is_none()
-    }) else {
-        return;
-    };
-    let host_entity = host.0;
-    let host_id = host.1;
-
-    let max_seats = free_table_chairs(world, table).len().min(MAX_PLAYERS);
-    let mut chosen_entities = vec![host_entity];
-    let mut chosen_ids = vec![host_id];
-    for &(e, id, _) in &people {
-        if e == host_entity || chosen_entities.len() >= max_seats {
+    let max_seats = free_table_chairs_releasing(world, table, &releasable_candidates)
+        .len()
+        .min(MAX_PLAYERS);
+    let mut chosen: Option<(Vec<Entity>, Vec<SimId>)> = None;
+    for &(host_entity, host_id, ref needs) in &people {
+        if world.get::<terri_core::Visitor>(host_entity).is_some() {
             continue;
         }
-        let mut group = chosen_ids.clone();
-        group.push(id);
-        if person_decline_reason(world, e, Some(durations[0]), 15.0, &group).is_none()
-            && assign_seats(world, table, &{
-                let mut g = chosen_entities.clone();
-                g.push(e);
-                g
-            })
-            .is_some()
+        if (needs.get(NeedId::Social) > 65.0 && needs.get(NeedId::Fun) > 50.0)
+            || person_decline_reason(world, host_entity, Some(durations[0]), 15.0, &[]).is_some()
         {
-            chosen_entities.push(e);
-            chosen_ids.push(id);
+            continue;
+        }
+        let mut chosen_entities = vec![host_entity];
+        let mut chosen_ids = vec![host_id];
+        for &(e, id, _) in &people {
+            if e == host_entity || chosen_entities.len() >= max_seats {
+                continue;
+            }
+            let mut group = chosen_ids.clone();
+            group.push(id);
+            let mut group_entities = chosen_entities.clone();
+            group_entities.push(e);
+            if person_decline_reason(world, e, Some(durations[0]), 15.0, &group).is_none()
+                && assign_seats_releasing(world, table, &group_entities, &group_entities).is_some()
+            {
+                chosen_entities.push(e);
+                chosen_ids.push(id);
+            }
+        }
+        if chosen_entities.len() >= MIN_PLAYERS {
+            chosen = Some((chosen_entities, chosen_ids));
+            break;
         }
     }
-    if chosen_entities.len() < MIN_PLAYERS {
+    let Some((chosen_entities, chosen_ids)) = chosen else {
         return;
-    }
+    };
 
     let duration = candidate_durations
         .into_iter()
@@ -1877,8 +1978,8 @@ pub(crate) fn tick(world: &mut World) {
                         personality.map_or(1.0, |pers| pers.satisfaction[NeedId::Comfort.index()]);
                     if let Some(mut needs) = world.get_mut::<Needs>(person) {
                         for (id, delta) in [
-                            (NeedId::Social, 0.16_f32 * social_scale),
-                            (NeedId::Fun, 0.14_f32 * fun_scale),
+                            (NeedId::Social, 0.55_f32 * social_scale),
+                            (NeedId::Fun, 0.30_f32 * fun_scale),
                             (NeedId::Comfort, chair_comfort * comfort_scale),
                         ] {
                             needs.fill(id, delta);

@@ -1096,7 +1096,7 @@
         "crates/terri-sim/src/relationship_effects.rs"
       ],
       "review": {
-        "basis": "Calling everyone to dinner restores 42 Hunger for on-lot guests and at-home residents regardless of chair slots, recording DINNER_OPINION_LIFT (0.10, family-scaled) from each other diner toward the host and half (0.05) from the host back toward each other diner."
+        "basis": "Calling everyone to dinner sends free arrived guests and on-lot residents to eat visibly for 35 game minutes on free dining chairs or standing nearby (regardless of chair count or dirty dishes, without creating dirty dishes), restoring 45 Hunger and 24 Social scaled by satisfaction, and recording DINNER_OPINION_LIFT (0.10, family-scaled) from each other diner toward the host and half (0.05) from the host back toward each other diner."
       }
     }
   ],
@@ -1325,7 +1325,7 @@
         "web/src/render/character/contact-admission.ts"
       ],
       "review": {
-        "basis": "A deterministic seed builds six persistent neighbors across four nearby residences with individual careers, shifts, traits, relationships, and recurring habits updated hourly without perturbing lot simulation randomness. Scheduling a four-hour dinner charges $9 per planned diner upfront (residents plus non-declining guests) and refunds 100% when a scheduled future-hour get-together is canceled before its start time. Neighbors decline if shift-conflicted in the first three hours starting at the chosen start time, Energy is below 18, or unrecovered card-game cheat distrust targets the host. Planner and People neighbor rows check whether the chosen host or selected housemate has met each neighbor. Promoted on-lot visitors stay isolated from household funds, chores, beds, careers, and active selection, walk toward relevant household objects or hosts/unmet residents for personal habits and guest goals without modifying furniture layout, accept Greet/Introduce and Call everyone to dinner, and demote cleanly back to persistent story state when leaving."
+        "basis": "A deterministic seed builds six persistent neighbors across four nearby residences with individual careers, shifts, traits, relationships, and recurring habits updated hourly without perturbing lot simulation randomness. Scheduling a four-hour dinner charges $9 per planned diner upfront (residents plus non-declining guests) and refunds 100% when a scheduled future-hour get-together is canceled before its start time. Neighbors decline if shift-conflicted in the first three hours starting at the chosen start time, Energy is below 18, or unrecovered card-game cheat distrust targets the host. Planner and People neighbor rows check whether the chosen host or selected housemate has met each neighbor. Plan get-together is opened from People and View get-together from People, the bottom dock, or a visiting guest (never from dining-table menus). Housemates can also start an autonomous gathering when Social is low and funds cover upcoming keep-aside bills, $200 cushion, and dinner costs. Promoted on-lot visitors stay isolated from household funds, chores, beds, careers, and active selection, fill Social during the gathering, mingle and eat visibly during dinner on free chairs or standing nearby regardless of chair counts or dirty dishes without creating dirty dishes, accept Greet/Introduce and Call everyone to dinner, and demote cleanly back to persistent story state when leaving."
       }
     }
   ],

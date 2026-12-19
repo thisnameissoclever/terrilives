@@ -980,22 +980,25 @@ fn a_starving_dirty_person_who_gets_little_from_showers_eats_first() {
 fn each_pool_catalogue_change_moves_the_published_content_fingerprint() {
     let shipped = terri_data::pack();
     let mut before_pool = shipped.clone();
+    // Issues #394, #396, and #397 updated tuning (`walk_ticks_per_tile = 2`)
+    // and social interaction timing (`chat = 21`), shifting the non-pool base
+    // fingerprints while still proving each pool catalog change moves them.
     let in_ground = before_pool.find("pool_in_ground_5x7").unwrap();
     before_pool.objects.truncate(in_ground.0 as usize);
     assert_eq!(
         terri_data::content_fingerprint(&before_pool),
-        0x3b54_d178_5d37_68d8
+        0x699c_9538_3b85_fda5
     );
     let lodge = before_pool.find("pool_above_ground_3x4").unwrap();
     before_pool.objects.truncate(lodge.0 as usize);
     assert_eq!(
         terri_data::content_fingerprint(&before_pool),
-        0xf7e3_a71d_c98e_ff9d
+        0x755e_6405_be61_34c0
     );
     assert_eq!(before_pool.objects.pop().unwrap().id, "pool_rectangular");
     assert_eq!(
         terri_data::content_fingerprint(&before_pool),
-        0x7229_9218_57a2_e3ae
+        0xfc12_67e4_e437_ab9a
     );
     assert_ne!(
         terri_data::content_fingerprint(shipped),
@@ -1003,7 +1006,7 @@ fn each_pool_catalogue_change_moves_the_published_content_fingerprint() {
     );
 
     // Keep the merged bathroom rates and fill tuning in the comparison.
-    // Removing the one new action restores main's action table digest.
+    // Removing the one new action restores the base action table digest.
     let pool = before_pool.find("pool").unwrap();
     let actions = &mut before_pool.objects[pool.0 as usize].interactions;
     assert_eq!(
@@ -1016,6 +1019,6 @@ fn each_pool_catalogue_change_moves_the_published_content_fingerprint() {
     actions.clear();
     assert_eq!(
         terri_data::content_fingerprint(&before_pool),
-        0x5111_16ef_ac94_ae24
+        0x2b49_b208_a41d_aaa0
     );
 }

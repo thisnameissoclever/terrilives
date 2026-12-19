@@ -177,6 +177,7 @@ pub(super) fn route_sitting(world: &mut World) {
         for chair in &available {
             if !occupancy.seat_available(person, *chair, 0)
                 || crate::card_games::uses_chair(world, chair.index_u32())
+                || crate::gatherings::uses_chair(world, chair.index_u32())
                 || world.get::<Reserved>(*chair).is_some()
                 || world
                     .resource::<SavedDining>()

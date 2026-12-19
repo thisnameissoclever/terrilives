@@ -110,6 +110,66 @@ pub(crate) fn owns_autonomous_target(world: &World, person: Entity, target: Targ
         })
 }
 
+pub(crate) fn has_non_interruptible_request(world: &World, person: Entity) -> bool {
+    world
+        .get_resource::<ConversationRequests>()
+        .is_some_and(|cr| {
+            cr.requests.values().any(|r| {
+                (r.initiator == person || r.recipient == person)
+                    && matches!(r.phase, RequestPhase::Approaching | RequestPhase::Talking)
+                    && (!super::is_casual(world, r.interaction)
+                        || !matches!(r.origin, ConversationOrigin::Autonomous))
+            })
+        })
+}
+
+pub(crate) fn has_casual_incoming_request(
+    world: &World,
+    person: Entity,
+    include_talking: bool,
+) -> bool {
+    world
+        .get_resource::<ConversationRequests>()
+        .is_some_and(|cr| {
+            cr.requests.values().any(|r| {
+                r.recipient == person
+                    && (r.phase == RequestPhase::Approaching
+                        || (include_talking && r.phase == RequestPhase::Talking))
+                    && super::is_casual(world, r.interaction)
+                    && matches!(r.origin, ConversationOrigin::Autonomous)
+            })
+        })
+}
+
+pub(crate) fn has_talking_request(world: &World, person: Entity) -> bool {
+    world
+        .get_resource::<ConversationRequests>()
+        .is_some_and(|cr| {
+            cr.requests.values().any(|r| {
+                (r.initiator == person || r.recipient == person) && r.phase == RequestPhase::Talking
+            })
+        })
+}
+
+pub(crate) fn cancel_casual_for_person(world: &mut World, person: Entity) {
+    let Some(cr) = world.get_resource::<ConversationRequests>() else {
+        return;
+    };
+    let ids: Vec<u64> = cr
+        .requests
+        .values()
+        .filter(|r| {
+            (r.initiator == person || r.recipient == person)
+                && matches!(r.origin, ConversationOrigin::Autonomous)
+                && super::is_casual(world, r.interaction)
+        })
+        .map(|r| r.id)
+        .collect();
+    for id in ids {
+        cancel_request(world, id);
+    }
+}
+
 fn mirror_players(world: &World, state: &mut ConversationRequests) {
     let Some(episodes) = world.get_resource::<super::SocialEpisodes>() else {
         return;
@@ -890,6 +950,7 @@ fn busy(world: &World, person: Entity) -> bool {
             .get::<crate::reading::ReadingJourney>(person)
             .is_some()
         || crate::card_games::is_participating(world, person)
+        || crate::gatherings::is_eating_dinner(world, person)
         || world.get::<terri_core::chores::ChoreWork>(person).is_some()
         || world.get::<crate::reading::PendingShift>(person).is_some()
         || world
@@ -1227,6 +1288,7 @@ pub(crate) fn player_route(
             .get::<crate::reading::ReadingJourney>(recipient)
             .is_none()
         && !crate::card_games::is_participating(world, recipient)
+        && !crate::gatherings::is_eating_dinner(world, recipient)
         && world
             .get::<terri_core::chores::ChoreWork>(recipient)
             .is_none()

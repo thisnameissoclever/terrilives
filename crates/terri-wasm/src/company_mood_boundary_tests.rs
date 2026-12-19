@@ -14,7 +14,7 @@ macro_rules! wire {
 }
 
 fn company_fixture(distance: f32) -> (SimHandle, SavedCompanyMood, SimId) {
-    let mut source = SimHandle::new(24, 24);
+    let mut source = SimHandle::new(36, 36);
     source.sim.world_mut().spawn_empty();
     let subject = source.sim.spawn_agent(Position { x: 2., y: 2. }, 70.);
     let companion = source.sim.spawn_agent(
@@ -56,7 +56,9 @@ fn company_fixture(distance: f32) -> (SimHandle, SavedCompanyMood, SimId) {
 }
 
 fn mid_fade() -> (SimHandle, SaveSnapshotV35) {
-    let (mut source, row, _) = company_fixture(16.);
+    // 28 tiles apart in a 36x36 lot keeps both Sims beyond company radius
+    // across all 17 fade ticks at walk_ticks_per_tile = 2.
+    let (mut source, row, _) = company_fixture(28.);
     let mut snapshot = source.sim.save_snapshot_v35();
     snapshot.company_mood = vec![row];
     assert!(source.load_bytes(&wire!(35, &snapshot)));
@@ -64,6 +66,7 @@ fn mid_fade() -> (SimHandle, SaveSnapshotV35) {
     // honesty, and no card games, and saves as the current version.
     assert_eq!(
         decode_current(&source.save_bytes())
+            .previous
             .previous
             .previous
             .previous
@@ -132,6 +135,7 @@ fn old_envelopes_seed_company_from_saved_positions_without_aging() {
             assert_eq!(current.company_mood, expected);
             assert_eq!(
                 current
+                    .previous
                     .previous
                     .previous
                     .previous

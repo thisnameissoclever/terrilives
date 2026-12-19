@@ -53,7 +53,7 @@ mod schema;
 
 /// Ticks per second. Must match `TICK_HZ` in `terri-core`, which this build
 /// script cannot depend on without a cycle.
-const TICK_HZ: u32 = 10;
+const TICK_HZ: u32 = 3;
 
 /// Reads one voice clip's length in ticks straight out of its WAV header.
 ///

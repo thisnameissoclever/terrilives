@@ -35,9 +35,9 @@
 # Audacity are not shippable and the build will reject them.
 #
 # TWO CLIPS, NEVER THE SAME ONE TWICE. With 12 clips that is 132 ordered
-# pairs spanning 54 to 84 ticks, which is far more variation than the old
-# duration_variance draw ever produced, so `chat` does not use that draw at
-# all any more.
+# pairs spanning 17 to 26 ticks at 3 Hz, which is far more variation than the
+# old duration_variance draw ever produced, so `chat` does not use that draw
+# at all any more.
 #
 # A pack with fewer than two clips is legal and means no voice: conversations
 # fall back to the ordinary sampled duration, which is what every test fixture

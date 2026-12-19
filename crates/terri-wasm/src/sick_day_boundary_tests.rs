@@ -88,11 +88,11 @@ fn walking(illness: Option<(u32, u32, u32)>) -> (u32, u32) {
 /// plan Task 11, after Task 10 settled it (plan global constraint 11), each
 /// as minutes moving and tiles arrived on. `web/tests/sick-day-wasm.test.ts`
 /// holds the same constants.
-// Updated from main drift after PR #382 (e0b5ef69c) and PR #392 (3d11ca2ad);
-// verified CardGames == None and monotonic min/tile (4.482 < 5.344 < 5.800).
-const WALKING_WELL: (u32, u32) = (372, 83);
-const WALKING_COLD: (u32, u32) = (700, 131);
-const WALKING_FLU: (u32, u32) = (580, 100);
+// Updated for PR #382 (e0b5ef69c), PR #392 (3d11ca2ad), and 2x walk pace (#394/#396/#397);
+// verified CardGames == None and monotonic min/tile (1.972 < 3.331 < 3.806).
+const WALKING_WELL: (u32, u32) = (211, 107);
+const WALKING_COLD: (u32, u32) = (483, 145);
+const WALKING_FLU: (u32, u32) = (548, 144);
 
 #[test]
 fn ill_walking_minutes_per_tile_match_in_the_browser_build() {
@@ -224,8 +224,9 @@ fn sick_day_score_share_reads_the_tuning() {
 /// Plan Task 11: the sick-day replay's world hash, the same natively and in
 /// the browser build. `web/tests/sick-day-wasm.test.ts` runs the same
 /// scenario and holds the same constant ([L13]).
-// Updated from main drift after PR #382 (e0b5ef69c) and PR #392 (3d11ca2ad); verified CardGames == None.
-const SICK_DAY_REPLAY_GOLDEN: u64 = 2_529_185_949_030_347_188;
+// Updated from main drift after PR #382 (e0b5ef69c), PR #392 (3d11ca2ad), 2x walk pace,
+// and autonomous card-game/gathering tuning (#394/#396/#397); verified settled >= 2.
+const SICK_DAY_REPLAY_GOLDEN: u64 = 14_485_237_170_772_741_391;
 
 /// Plan Task 11: the shipped household, a 10-day flu for the shipped worker
 /// from tick 0 through the admin panel, then 14 game days. The flu keeps
@@ -456,7 +457,8 @@ fn go_to_work_estimate_is_empty_without_a_sick_day() {
 /// home. `web/tests/sick-day-wasm.test.ts` reads the same through the
 /// release wasm and holds the same constants ([L13]).
 const ESTIMATE_SENT_AFTER: u64 = 150;
-const GO_TO_WORK_ESTIMATE: [f64; 4] = [10_671.0, 9_337.0, 19.0, 17.0];
+// Updated for 2x walk pace (#394/#396/#397): earlier arrival, higher pay, fewer late points.
+const GO_TO_WORK_ESTIMATE: [f64; 4] = [10_619.0, 11_287.0, 10.0, 17.0];
 
 #[test]
 fn go_to_work_estimate_matches_in_the_browser_build() {

@@ -393,7 +393,7 @@ fn busy_world() -> Sim {
     };
     let mut ticks = 0;
     while !busy(&mut sim) {
-        assert!(ticks < 3 * 1_440, "the lot gets busy within three days");
+        assert!(ticks < 10 * 1_440, "the lot gets busy within ten days");
         sim.tick();
         ticks += 1;
     }

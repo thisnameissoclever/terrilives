@@ -42,7 +42,7 @@ Toilet, shower and bath use establish [privacy boundaries](relationships/#privac
 
 ## Social {#social}
 
-Chat restores Social for both participants while they talk. Their own feeling toward the other person changes how much each receives, and family adds a bonus. Even disliked company provides some Social. Handle correspondence at a desk also supplies Social while the writer is alone.
+Chat restores Social for both participants while they talk. Their own feeling toward the other person changes how much each receives, and family adds a bonus. Even disliked company provides some Social. Handle correspondence at a desk also supplies Social while the writer is alone. Household card games and dinner get-togethers also fill Social, whether you arrange them or housemates start them on their own during free hours.
 
 Other activities require actual shared participation:
 

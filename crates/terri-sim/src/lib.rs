@@ -1716,17 +1716,24 @@ impl Sim {
         snapshot
     }
 
+    /// Published V42 carries gathering dinner seating/eating runtime and cooldown state.
+    pub fn save_snapshot_v42(&self) -> terri_core::SaveSnapshotV42 {
+        build_transaction::committed(&self.world)
+            .cloned()
+            .unwrap_or_else(|| save::v42::capture(self))
+    }
+
     /// Published V41 carries optional career minigame state and queued commands.
     pub fn save_snapshot_v41(&self) -> terri_core::SaveSnapshotV41 {
         build_transaction::committed(&self.world)
-            .cloned()
+            .map(|snapshot| snapshot.previous.clone())
             .unwrap_or_else(|| save::v41::capture(self))
     }
 
     /// Published V40 carries persistent neighbors, on-lot visitors, and get-togethers.
     pub fn save_snapshot_v40(&self) -> terri_core::SaveSnapshotV40 {
         build_transaction::committed(&self.world)
-            .map(|snapshot| snapshot.previous.clone())
+            .map(|snapshot| snapshot.previous.previous.clone())
             .unwrap_or_else(|| save::v40::capture(self))
     }
 
@@ -1734,13 +1741,13 @@ impl Sim {
     /// Published V39 carries personal honesty, card-game state, and queued card commands.
     pub fn save_snapshot_v39(&self) -> terri_core::SaveSnapshotV39 {
         build_transaction::committed(&self.world)
-            .map(|snapshot| snapshot.previous.previous.clone())
+            .map(|snapshot| snapshot.previous.previous.previous.clone())
             .unwrap_or_else(|| save::v39::capture(self))
     }
 
     pub fn save_snapshot_v38(&self) -> terri_core::SaveSnapshotV38 {
         build_transaction::committed(&self.world)
-            .map(|snapshot| snapshot.previous.previous.previous.clone())
+            .map(|snapshot| snapshot.previous.previous.previous.previous.clone())
             .unwrap_or_else(|| save::v38::capture(self))
     }
 
@@ -1748,7 +1755,15 @@ impl Sim {
     /// setting. It has no place for sick days.
     pub fn save_snapshot_v37(&self) -> terri_core::SaveSnapshotV37 {
         build_transaction::committed(&self.world)
-            .map(|snapshot| snapshot.previous.previous.previous.previous.clone())
+            .map(|snapshot| {
+                snapshot
+                    .previous
+                    .previous
+                    .previous
+                    .previous
+                    .previous
+                    .clone()
+            })
             .unwrap_or_else(|| save::v37::capture(self))
     }
 
@@ -1759,6 +1774,7 @@ impl Sim {
         build_transaction::committed(&self.world)
             .map(|snapshot| {
                 snapshot
+                    .previous
                     .previous
                     .previous
                     .previous
@@ -1775,6 +1791,7 @@ impl Sim {
         build_transaction::committed(&self.world)
             .map(|snapshot| {
                 snapshot
+                    .previous
                     .previous
                     .previous
                     .previous
@@ -1798,6 +1815,7 @@ impl Sim {
                     .previous
                     .previous
                     .previous
+                    .previous
                     .clone()
             })
             .unwrap_or_else(|| save::v33::capture(self))
@@ -1808,6 +1826,7 @@ impl Sim {
         build_transaction::committed(&self.world)
             .map(|snapshot| {
                 snapshot
+                    .previous
                     .previous
                     .previous
                     .previous
@@ -1838,12 +1857,16 @@ impl Sim {
         pool::EXIT_TICKS
     }
 
-    pub fn try_save_snapshot_v41(&self) -> Result<terri_core::SaveSnapshotV41, SaveError> {
+    pub fn try_save_snapshot_v42(&self) -> Result<terri_core::SaveSnapshotV42, SaveError> {
         save::refuse_queued_admin(&self.world)?;
         if admin::world_broken(&self.world) {
             return Err(SaveError::AdminSessionBroken);
         }
-        Ok(self.save_snapshot_v41())
+        Ok(self.save_snapshot_v42())
+    }
+
+    pub fn try_save_snapshot_v41(&self) -> Result<terri_core::SaveSnapshotV41, SaveError> {
+        Ok(self.try_save_snapshot_v42()?.previous)
     }
 
     pub fn try_save_snapshot_v40(&self) -> Result<terri_core::SaveSnapshotV40, SaveError> {
@@ -2007,6 +2030,18 @@ impl Sim {
             save::Carried::for_load(&self.world),
         )?;
         self.adopt_complete_activity_state(candidate)
+    }
+
+    pub fn load_snapshot_v42(
+        &mut self,
+        snapshot: terri_core::SaveSnapshotV42,
+    ) -> Result<(), SaveError> {
+        let candidate = save::v42::restore(
+            snapshot,
+            self.world.resource::<Content>().0,
+            save::Carried::for_load(&self.world),
+        )?;
+        self.adopt_with_activity_policy(candidate, false, false, false, false)
     }
 
     pub fn load_snapshot_v41(
@@ -2771,6 +2806,7 @@ impl Sim {
                     careers::tick,
                     reading::reconcile,
                     card_games::maintain,
+                    gatherings::maintain_diners,
                     social_episode::maintain,
                     systems::career::start_shift,
                     media::maintain,
@@ -2812,6 +2848,7 @@ impl Sim {
                     // draw, and nothing happens with no book on the floor.
                     (
                         reading::floor::claim,
+                        gatherings::maybe_start_autonomous,
                         card_games::maybe_start_autonomous,
                         systems::action::select_action,
                     )
@@ -3848,6 +3885,7 @@ impl Sim {
                     .or_else(|| media::projection(&self.world, entity))
                     .or_else(|| seating::ordinary_projection(&self.world, entity))
                     .or_else(|| card_games::projection(&self.world, entity))
+                    .or_else(|| gatherings::seated_projection(&self.world, entity))
                     .or_else(|| cooking_projection(&self.world, entity))
                     .or_else(|| fetch_visual.map(|(projection, _)| projection))
             } else {
@@ -3906,6 +3944,18 @@ impl Sim {
                         diner.y,
                         true,
                         Some(diner.activity),
+                    )
+                } else if let Some((action, direction)) = (is_agent && !socially_active && !at_work)
+                    .then(|| gatherings::standing_projection(&self.world, entity))
+                    .flatten()
+                {
+                    (
+                        action,
+                        direction,
+                        x,
+                        y,
+                        false,
+                        Some(render_buffer::activity::EATING),
                     )
                 } else if let Some((action, direction)) = eating_visual {
                     (
@@ -4004,6 +4054,8 @@ impl Sim {
                     .unwrap_or(render_buffer::activity::USING_OBJECT)
             } else if let Some(visual) = chore_visual.as_ref() {
                 visual.0.activity
+            } else if gatherings::is_actively_eating_dinner(&self.world, entity) {
+                render_buffer::activity::EATING
             } else if card_games::is_seated(&self.world, entity) {
                 render_buffer::activity::PLAYING_CARDS
             } else if path.is_some() {
@@ -4084,6 +4136,7 @@ impl Sim {
                         dining::claim(&self.world, entity.index_u32())
                             .map(|diner| diner.station)
                             .or_else(|| card_games::seated_table(&self.world, entity))
+                            .or_else(|| gatherings::seated_table(&self.world, entity))
                     })
                     .unwrap_or(render_buffer::NO_INTERACTION_TARGET),
                 sleeping_bed: sleeping.map_or(render_buffer::NO_SLEEPING_BED, |place| {
@@ -7793,6 +7846,12 @@ mod determinism_tests {
         pack.topics = test_content::without_subjects(&pack.topics);
         pack.decay_per_tick = [0.062, 0.051, 0.072, 0.102, 0.026, 0.048, 0.032];
         pack.need_mood = terri_data::NeedMoodTuning::HISTORICAL;
+        pack.tuning.walk_ticks_per_tile = terri_data::Tuning::SHIPPED_WALK_TICKS_PER_TILE;
+        let historical_clips = [31u32, 25, 33, 33, 29, 36, 33, 33, 31, 35, 46, 38];
+        assert_eq!(pack.voice_clips.len(), historical_clips.len());
+        for (clip, ticks) in pack.voice_clips.iter_mut().zip(historical_clips) {
+            clip.duration_ticks = ticks;
+        }
         pack.tuning.relationship_gain_per_talk = 0.17;
         pack.tuning.fight_rules = FightRules::Published;
         pack.tuning.fight_chance_per_tick = 0.01;
@@ -7801,13 +7860,25 @@ mod determinism_tests {
             .iter_mut()
             .find(|action| action.id == "chat")
             .unwrap();
+        assert_eq!(chat.duration_ticks, 21);
+        chat.duration_ticks = 67;
         let social = chat
             .advertises
             .iter_mut()
             .find(|(need, _)| usize::from(*need) == NeedId::Social.index())
             .unwrap();
-        assert_eq!(social.1, 100.5);
+        assert_eq!(social.1, 31.5);
         social.1 = 50.25;
+        let fun = chat
+            .advertises
+            .iter_mut()
+            .find(|(need, _)| usize::from(*need) == NeedId::Fun.index())
+            .unwrap();
+        assert_eq!(fun.1, 3.15);
+        fun.1 = 10.05;
+        if let Some(fight) = pack.social.iter_mut().find(|action| action.id == "fight") {
+            fight.duration_ticks = 67;
+        }
         for object in &mut pack.objects {
             for action in &mut object.interactions {
                 if action.id == "attend_correspondence" {
@@ -8691,8 +8762,10 @@ mod determinism_tests {
         // resource removed the old value comes back. The published control
         // above does not move.
         // The current need rates and fading change the accumulated need
-        // mood rows in the digest. Native and release WebAssembly agree.
-        const GOLDEN: u64 = 4738772603668028247;
+        // mood rows in the digest. Issues #394, #396, and #397 (2 ticks/tile
+        // walking, 21-tick chats, and autonomous pacing) moved it from
+        // 4738772603668028247. Native and release WebAssembly agree.
+        const GOLDEN: u64 = 12258254450123319;
 
         let mut sim = build_scenario();
         let mut published = build_scenario_with_historical_layout(

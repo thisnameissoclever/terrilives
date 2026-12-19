@@ -20,11 +20,12 @@ pub const SAVE_MAGIC: [u8; 8] = *b"TERRISAV";
 /// sick days (illness slice 2) to the V37 payload, version 39 appends
 /// personal honesty and card games (issue #394) to the V38 payload, version
 /// 40 appends persistent neighbors and get-togethers (issue #396) to the V39
-/// payload, and version 41 appends optional career minigames (issue #397) to
-/// the V40 payload. Older schemas still load, and a save that predates a field
+/// payload, version 41 appends optional career minigames (issue #397) to
+/// the V40 payload, and version 42 appends gathering dinner runtime state to
+/// the V41 payload. Older schemas still load, and a save that predates a field
 /// has nothing of it to restore. V34 was used by the unpublished walk preview
 /// and stays refused: it has no public decoder.
-pub const SAVE_SCHEMA_VERSION: u16 = 41;
+pub const SAVE_SCHEMA_VERSION: u16 = 42;
 
 /// Frozen V5 envelope - [RC-save] in `docs/specs/2026-09-22-colourways.md`: the
 /// V4 envelope with each placed object's colourway appended, for the objects

@@ -36,6 +36,8 @@ pub(super) fn free_to_tidy(world: &World, person: Entity, now: u64) -> bool {
         && !entity.contains::<terri_core::chores::ChoreWork>()
         && !entity.contains::<crate::social_episode::requests::CommittedConversation>()
         && !entity.contains::<PendingShift>()
+        && !crate::card_games::is_participating(world, person)
+        && !crate::gatherings::is_eating_dinner(world, person)
         && entity.get::<IntentQueue>().is_none_or(|q| q.is_empty())
         && !crate::player_actions::has_player_work(world, person)
         && !has_chore_task(world, person)

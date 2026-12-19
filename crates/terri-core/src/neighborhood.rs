@@ -449,6 +449,25 @@ pub enum SavedGatheringCommand {
     },
 }
 
+/// Runtime state for physical gathering dinner seating/eating and autonomous timing (V42).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedGatheringDiner {
+    pub sim: SimId,
+    pub chair: Option<u32>,
+    pub table: Option<u32>,
+    pub endpoint: (i32, i32),
+    pub seated: bool,
+    pub remaining_ticks: u16,
+    pub total_ticks: u16,
+    pub face_target: (i32, i32),
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedGatheringRuntime {
+    pub diners: Vec<SavedGatheringDiner>,
+    pub last_auto_start_tick: u64,
+}
+
 /// Compute dinner prep cost in cents for `diner_count` people.
 pub fn gathering_food_cost_cents(diner_count: usize) -> i64 {
     (diner_count as i64) * GATHERING_FOOD_CENTS_PER_DINER

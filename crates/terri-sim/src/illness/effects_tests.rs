@@ -71,7 +71,7 @@ fn effects_follow_severity_at_seven_points() {
         assert_eq!(got.activity(&tags(&["cooking"])), 1.0);
         assert_eq!(
             got.walk_ticks_per_tile,
-            4 + (s * 2.0).round() as u32,
+            2 + (s * 2.0).round() as u32,
             "walk at {elapsed}"
         );
         assert!(!got.is_well());
@@ -108,7 +108,7 @@ fn a_well_housemate_gets_exact_ones_and_todays_pace() {
                 1.0f32.to_bits()
             );
         }
-        assert_eq!(got.walk_ticks_per_tile, 4);
+        assert_eq!(got.walk_ticks_per_tile, 2);
         assert!(got.is_well());
     }
 }

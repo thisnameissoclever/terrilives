@@ -227,6 +227,35 @@ impl BedState<'_, '_> {
                 }
             }
         }
+        if let Some(gatherings) = &self.gatherings {
+            for diner in &gatherings.runtime.diners {
+                let Some(owner) = self
+                    .agent_sims
+                    .iter()
+                    .find(|(_, id)| **id == diner.sim)
+                    .map(|(e, _)| e)
+                else {
+                    continue;
+                };
+                if let Some(chair) = diner
+                    .chair
+                    .and_then(|id| self.objects.iter().find(|e| e.index_u32() == id))
+                {
+                    result.physical_seat_claim(owner, chair, 0, true);
+                    result.claim_endpoint(crate::seating::EndpointUse {
+                        owner,
+                        endpoint: diner.endpoint,
+                        kind: crate::seating::UseKind::Meal,
+                    });
+                } else {
+                    result.claim_endpoint(crate::seating::EndpointUse {
+                        owner,
+                        endpoint: diner.endpoint,
+                        kind: crate::seating::UseKind::Standing,
+                    });
+                }
+            }
+        }
         result
     }
 
@@ -1762,6 +1791,8 @@ pub fn select_action(
                         .iter()
                         .any(|v| v.sim == *id && v.leaving)
                 });
+                let eating_gathering_dinner =
+                    beds.gatherings.as_deref().is_some_and(|g| g.has_diner(*id));
                 (
                     e,
                     *pos,
@@ -1774,7 +1805,8 @@ pub fn select_action(
                         || reading
                         || chore
                         || commuting
-                        || leaving_visitor,
+                        || leaving_visitor
+                        || eating_gathering_dinner,
                     super::circadian::is_asleep(content.0, eating),
                 )
             },
@@ -1847,7 +1879,10 @@ pub fn select_action(
         });
         if claimed.contains(&agent)
             || leaving_visitor
-            || sim_id.is_some_and(|id| beds.card_games.as_deref().is_some_and(|cg| cg.has_sim(id)))
+            || sim_id.is_some_and(|id| {
+                beds.card_games.as_deref().is_some_and(|cg| cg.has_sim(id))
+                    || beds.gatherings.as_deref().is_some_and(|g| g.has_diner(id))
+            })
         {
             commands
                 .entity(agent)
@@ -2359,6 +2394,10 @@ pub fn select_action(
                     .card_games
                     .as_deref()
                     .is_some_and(|cg| cg.has_sim(*other_id))
+                || beds
+                    .gatherings
+                    .as_deref()
+                    .is_some_and(|g| g.has_diner(*other_id))
             {
                 continue;
             }

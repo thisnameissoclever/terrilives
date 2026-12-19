@@ -73,7 +73,7 @@ fn a_well_housemate_walks_a_long_path_on_the_same_positions() {
     let (mut sim, person) = walker();
     assert_eq!(
         walk_trace(&mut sim, person),
-        (121, 14595397748768922053, (1098907648, 1098907648)),
+        (61, 15934484865953839621, (1098907648, 1098907648)),
         "ticks, position hash, final position bits"
     );
 }

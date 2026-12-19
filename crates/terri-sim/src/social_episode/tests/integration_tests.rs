@@ -164,7 +164,7 @@ fn player_retarget_finishes_the_current_fractional_segment_before_turning() {
     let (mut sim, a, b) = chat_fixture();
     talk(&mut sim, a, b);
     sim.tick();
-    assert_eq!(sim.world().get::<Position>(a).unwrap().x, 1.25);
+    assert_eq!(sim.world().get::<Position>(a).unwrap().x, 1.5);
     assert_eq!(
         sim.world().get::<Path>(a).unwrap().next_step(),
         Some((2, 1))
@@ -172,19 +172,17 @@ fn player_retarget_finishes_the_current_fractional_segment_before_turning() {
     sim.world_mut()
         .entity_mut(b)
         .insert(Position { x: 0., y: 1. });
-    for expected in [1.5, 1.75, 2.] {
-        crate::systems::interpersonal::prepare(sim.world_mut());
-        maintain(sim.world_mut());
-        assert_eq!(
-            sim.world().get::<Path>(a).unwrap().next_step(),
-            Some((2, 1)),
-            "moving a player recipient cannot reverse the unfinished segment"
-        );
-        sim.world_mut()
-            .run_system_once(crate::systems::movement::follow_path)
-            .unwrap();
-        assert_eq!(sim.world().get::<Position>(a).unwrap().x, expected);
-    }
+    crate::systems::interpersonal::prepare(sim.world_mut());
+    maintain(sim.world_mut());
+    assert_eq!(
+        sim.world().get::<Path>(a).unwrap().next_step(),
+        Some((2, 1)),
+        "moving a player recipient cannot reverse the unfinished segment"
+    );
+    sim.world_mut()
+        .run_system_once(crate::systems::movement::follow_path)
+        .unwrap();
+    assert_eq!(sim.world().get::<Position>(a).unwrap().x, 2.);
     maintain(sim.world_mut());
     assert_eq!(
         sim.world().get::<Path>(a).unwrap().next_step(),

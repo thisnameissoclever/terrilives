@@ -409,7 +409,7 @@ fn unreachable_oldest_request_does_not_hold_the_recipient_or_block_reachable_cha
         .get_mut(&blocked_id)
         .unwrap()
         .waiting_tile = Some((1, 1));
-    for _ in 0..6 {
+    for _ in 0..3 {
         requests::before_choices(sim.world_mut());
         assert_eq!(
             sim.world().resource::<SocialEpisodes>().rendezvous.get(&b),
@@ -418,7 +418,7 @@ fn unreachable_oldest_request_does_not_hold_the_recipient_or_block_reachable_cha
         );
         sim.tick();
     }
-    for _ in 0..8 {
+    for _ in 0..11 {
         sim.tick();
     }
     assert!(
@@ -1504,7 +1504,7 @@ fn retargeted_chat_finishes_the_current_fractional_segment_before_turning() {
     sim.world_mut()
         .entity_mut(b)
         .insert(Position { x: 0., y: 1. });
-    for expected in [1.5, 1.75, 2.] {
+    for expected in [1.75, 2.] {
         crate::systems::interpersonal::prepare(sim.world_mut());
         requests::before_movement(sim.world_mut());
         assert_eq!(

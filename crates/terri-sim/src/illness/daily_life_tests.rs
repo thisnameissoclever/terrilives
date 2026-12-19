@@ -214,7 +214,7 @@ fn the_activity_multiplier_scales_the_score_at_the_scoring_site() {
 /// a room with both could hand it back to.
 #[test]
 fn an_ill_housemate_exercises_and_swims_less() {
-    const RUNS: u64 = 2_000;
+    const RUNS: u64 = 4_000;
     let n = RUNS as f64;
     let pack = room_pack(appeal_only());
     for (activity, name) in [(0, "exercise"), (1, "swimming")] {

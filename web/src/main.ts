@@ -205,24 +205,22 @@ import { drainCompletionAudioAfterTick } from './audio/completion-audio.js';
 import { armAudioUnlock } from './audio/gesture-unlock.js';
 import { AudioControls } from './ui/audio-controls.js';
 
-/** [D2]: the simulation's one true rate. Speed controls change how many
- * ticks run per frame, never how long a tick is. */
-const TICK_HZ = 10;
+/** [D2]: the simulation's one true rate (3 game minutes per real second at 1x).
+ * Speed controls change how many ticks run per frame, never how long a tick is. */
+const TICK_HZ = 3;
 
 /**
  * The most ticks one frame may run before the driver gives up on the
- * backlog. Half a second of simulation, which is enough to ride out a
- * garbage-collection pause and short enough that catching up cannot cost
- * more than the frame that fell behind.
+ * backlog. Two seconds of simulation at 1x, which easily covers 6x speed
+ * across brief frame hitches without stalling the tab on long freezes.
  */
-const MAX_TICKS_PER_FRAME = 5;
+const MAX_TICKS_PER_FRAME = 6;
 
 /**
- * How often the background timer checks for missing animation frames: once
- * per 10 Hz tick. Its steps are not drawn, so a faster beat would only cost
- * battery.
+ * How often the background timer checks for missing animation frames. Its steps
+ * are not drawn, so a faster beat would only cost battery.
  */
-const BACKGROUND_STEP_MS = 100;
+const BACKGROUND_STEP_MS = 250;
 
 /**
  * How long animation frames may be absent before the timer steps instead. A
@@ -232,12 +230,12 @@ const BACKGROUND_STEP_MS = 100;
 const FRAME_STALL_MS = 250;
 
 /**
- * The tick budget of one background step: ten seconds of play at 3x. The
+ * The tick budget of one background step: ten seconds of play at 6x. The
  * browser can deliver a background timer late, and its steps draw nothing, so
  * it catches up on gaps a frame would drop. A longer stall, such as a tab the
  * browser froze, still drops the rest rather than stalling the page to replay it.
  */
-const BACKGROUND_MAX_TICKS = TICK_HZ * 3 * 10;
+const BACKGROUND_MAX_TICKS = TICK_HZ * 6 * 10;
 
 /**
  * The speed the page opens at: real time. Not paused, because a game that

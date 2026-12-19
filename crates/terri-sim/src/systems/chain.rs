@@ -85,6 +85,7 @@ pub fn advance_chains(
     grid: Res<TileGrid>,
     content: Res<Content>,
     episodes: Res<crate::social_episode::SocialEpisodes>,
+    gatherings: Option<Res<crate::gatherings::Gatherings>>,
     mut idle: Query<
         (
             Entity,
@@ -139,46 +140,57 @@ pub fn advance_chains(
         // hand the sim two walks at once. The running chain's OWN order
         // is not one: it sits at the front for as long as the chain
         // runs ([D-3]) and is exactly what the resume is carrying out.
-        .filter(|(person, _, queue, state, _, _, carrying, _, activity)| {
-            let queued_scope_waits = queue
-                .and_then(IntentQueue::front)
-                .is_some_and(|intent| intent.cleanup.is_some())
-                && scoped.as_deref().is_some_and(|saved| {
-                    saved.orders.iter().any(|order| {
-                        order.person == person.index_u32() && order.queue_position.is_none()
-                    })
-                });
-            let queued_read_waits = *carrying
-                && queue.and_then(IntentQueue::front).is_some_and(|intent| {
-                    stations
-                        .get(intent.object)
-                        .is_ok_and(|(_, _, object, _, _)| {
-                            content
-                                .0
-                                .object(object.0)
-                                .interactions
-                                .get(intent.interaction as usize)
-                                .is_some_and(|action| action.book_reading)
+        .filter(
+            |(person, _, queue, state, sim_id, _, carrying, _, activity)| {
+                if gatherings
+                    .as_deref()
+                    .zip(*sim_id)
+                    .is_some_and(|(g, id)| g.has_diner(*id))
+                {
+                    return false;
+                }
+                let queued_scope_waits = queue
+                    .and_then(IntentQueue::front)
+                    .is_some_and(|intent| intent.cleanup.is_some())
+                    && scoped.as_deref().is_some_and(|saved| {
+                        saved.orders.iter().any(|order| {
+                            order.person == person.index_u32() && order.queue_position.is_none()
                         })
-                });
-            let own_meal = meal_orders.get(*person).is_ok_and(|owner| {
-                queue.is_some_and(|q| q.entries().first().is_some_and(|entry| entry.id == owner.0))
-            }) && content.0.chains[state.chain as usize].id
-                == crate::domestic::SHARED;
-            crate::recipe_actions::may_continue(
-                *activity,
-                episodes.incoming.contains_key(person),
-                own_meal
-                    || queued_scope_waits
-                    || queued_read_waits
-                    || !outranked(content.0, *queue, state.chain, |object| {
+                    });
+                let queued_read_waits = *carrying
+                    && queue.and_then(IntentQueue::front).is_some_and(|intent| {
                         stations
-                            .get(object)
-                            .ok()
-                            .map(|(_, _, placed, _, _)| placed.0)
-                    }),
-            )
-        })
+                            .get(intent.object)
+                            .is_ok_and(|(_, _, object, _, _)| {
+                                content
+                                    .0
+                                    .object(object.0)
+                                    .interactions
+                                    .get(intent.interaction as usize)
+                                    .is_some_and(|action| action.book_reading)
+                            })
+                    });
+                let own_meal = meal_orders.get(*person).is_ok_and(|owner| {
+                    queue.is_some_and(|q| {
+                        q.entries().first().is_some_and(|entry| entry.id == owner.0)
+                    })
+                }) && content.0.chains[state.chain as usize].id
+                    == crate::domestic::SHARED;
+                crate::recipe_actions::may_continue(
+                    *activity,
+                    episodes.incoming.contains_key(person),
+                    own_meal
+                        || queued_scope_waits
+                        || queued_read_waits
+                        || !outranked(content.0, *queue, state.chain, |object| {
+                            stations
+                                .get(object)
+                                .ok()
+                                .map(|(_, _, placed, _, _)| placed.0)
+                        }),
+                )
+            },
+        )
         .map(|(entity, ..)| entity)
         .collect();
     resuming.sort_by_key(|entity| entity.index());

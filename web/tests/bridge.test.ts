@@ -1478,10 +1478,10 @@ describe('SimBridge', () => {
     // what the initiator remembers or guesses, and remembered topics join the
     // digest. The rebuilt release WebAssembly gave this value, equal to the
     // native constant measured first.
-    // Faster need mood accumulation changes the hashed need mood rows from
-    // the first tick. Native and rebuilt release WebAssembly independently
-    // measured the new digest. The published historical digest stays pinned.
-    expect(bridge.worldHash()).toBe(4738772603668028247n);
+    // Faster need mood accumulation, 2x walk pace, and 3 Hz chat timing
+    // change the hashed world state from the first tick. Native and rebuilt
+    // release WebAssembly independently measured the new digest.
+    expect(bridge.worldHash()).toBe(12258254450123319n);
   });
 
   // ---- Player commands -------------------------------------------------

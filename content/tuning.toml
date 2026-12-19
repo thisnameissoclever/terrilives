@@ -797,10 +797,10 @@ topic_memory_min_factor = 0.1
 
 # Walking (illness slice 2, [IL-effects] item 4 in
 # docs/specs/2026-11-28-illness.md). The game minutes a well housemate takes
-# to walk one tile, from 1 to 16: 4 is a quarter of a tile a minute, the pace
-# every housemate has always walked. An illness adds extra_walk_ticks at its
-# peak. Every travel estimate reads the same pace.
-walk_ticks_per_tile = 4
+# to walk one tile, from 1 to 16: 2 is half a tile per game minute so travel
+# across the house does not consume most of a slow-paced day. An illness adds
+# extra_walk_ticks at its peak. Every travel estimate reads the same pace.
+walk_ticks_per_tile = 2
 
 # ============================================================================
 # The satisfaction axis - M2e, [E1]/[E2] in

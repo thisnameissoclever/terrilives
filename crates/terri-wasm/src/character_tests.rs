@@ -155,6 +155,13 @@ fn with_current_content(
 ) -> Vec<u8> {
     let pack = handle.sim.world().resource::<terri_sim::Content>().0;
     legacy.actions.social = pack.social.iter().map(|a| a.id.clone()).collect();
+    if !legacy.actions.voices.is_empty() {
+        legacy.actions.voices = pack
+            .voice_clips
+            .iter()
+            .map(|v| (v.id.clone(), v.duration_ticks))
+            .collect();
+    }
     legacy.legacy.world.content_fingerprint = handle
         .sim
         .save_snapshot_v6()

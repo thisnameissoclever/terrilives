@@ -1,5 +1,5 @@
 use super::*;
-use terri_core::{SaveSnapshotV40, SaveSnapshotV41};
+use terri_core::{SaveSnapshotV40, SaveSnapshotV41, SaveSnapshotV42};
 
 #[test]
 fn career_minigame_wasm_trust_boundaries_views_and_v41_roundtrip() {
@@ -49,19 +49,28 @@ fn career_minigame_wasm_trust_boundaries_views_and_v41_roundtrip() {
     let lo = (offer_view.offer_id & 0xffff_ffff) as u32;
     let hi = ((offer_view.offer_id >> 32) & 0xffff_ffff) as u32;
 
-    // V41 save_bytes / load_bytes round-trip preserves active offer.
-    let v41_bytes = handle.save_bytes();
+    // Current V42 save_bytes / load_bytes round-trip preserves active offer.
+    let v42_bytes = handle.save_bytes();
     assert_eq!(
-        &v41_bytes[SAVE_MAGIC.len()..SAVE_HEADER_BYTES],
+        &v42_bytes[SAVE_MAGIC.len()..SAVE_HEADER_BYTES],
         &terri_core::SAVE_SCHEMA_VERSION.to_le_bytes()
     );
-    let (decoded_v41, tail) =
-        postcard::take_from_bytes::<SaveSnapshotV41>(&v41_bytes[SAVE_HEADER_BYTES..]).unwrap();
+    let (decoded_v42, tail) =
+        postcard::take_from_bytes::<SaveSnapshotV42>(&v42_bytes[SAVE_HEADER_BYTES..]).unwrap();
     assert!(tail.is_empty());
-    assert!(decoded_v41.career_minigames.is_some());
+    assert!(decoded_v42.career_minigames.is_some());
+
+    // V41 save loads cleanly via WASM load_bytes too.
+    let v41_snap: SaveSnapshotV41 = handle.sim.save_snapshot_v41();
+    let mut v41_bytes = SAVE_MAGIC.to_vec();
+    v41_bytes.extend_from_slice(&41u16.to_le_bytes());
+    v41_bytes.extend_from_slice(&postcard::to_allocvec(&v41_snap).unwrap());
+    let mut from_v41 = SimHandle::from_lot();
+    assert!(from_v41.load_bytes(&v41_bytes));
+    assert_eq!(from_v41.active_career_minigame_offer(), offer_bytes);
 
     let mut reloaded = SimHandle::from_lot();
-    assert!(reloaded.load_bytes(&v41_bytes));
+    assert!(reloaded.load_bytes(&v42_bytes));
     assert_eq!(reloaded.world_hash(), handle.world_hash());
     assert_eq!(reloaded.active_career_minigame_offer(), offer_bytes);
 

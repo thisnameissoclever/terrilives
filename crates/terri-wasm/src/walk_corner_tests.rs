@@ -45,7 +45,8 @@ fn public_save_bytes_keep_a_corner_walkers_incoming_direction() {
         ))
         .id();
     source.sim.sync_render_buffer();
-    for _ in 0..4 {
+    // 2 ticks at walk_ticks_per_tile = 2 arrives on the corner (3, 2) with (3, 3) next.
+    for _ in 0..2 {
         source.tick();
     }
     let person = agent.index_u32();
@@ -77,7 +78,7 @@ fn public_save_bytes_keep_a_corner_walkers_incoming_direction() {
     // still uses the next leg.
     let resaved = loaded.save_bytes();
     let (snapshot, tail) =
-        postcard::take_from_bytes::<terri_core::SaveSnapshotV41>(&resaved[SAVE_HEADER_BYTES..])
+        postcard::take_from_bytes::<terri_core::SaveSnapshotV42>(&resaved[SAVE_HEADER_BYTES..])
             .unwrap();
     assert!(tail.is_empty());
     assert!(snapshot.walk_steps.is_empty());
@@ -101,22 +102,23 @@ fn corner_walker_bytes() -> (SimHandle, u32, Vec<u8>) {
         ))
         .id();
     source.sim.sync_render_buffer();
-    for _ in 0..4 {
+    // 2 ticks at walk_ticks_per_tile = 2 lands on (3, 2) before the corner turn.
+    for _ in 0..2 {
         source.tick();
     }
     let bytes = source.save_bytes();
     (source, agent.index_u32(), bytes)
 }
 
-fn decode(bytes: &[u8]) -> terri_core::SaveSnapshotV41 {
+fn decode(bytes: &[u8]) -> terri_core::SaveSnapshotV42 {
     let (snapshot, tail) =
-        postcard::take_from_bytes::<terri_core::SaveSnapshotV41>(&bytes[SAVE_HEADER_BYTES..])
+        postcard::take_from_bytes::<terri_core::SaveSnapshotV42>(&bytes[SAVE_HEADER_BYTES..])
             .unwrap();
     assert!(tail.is_empty());
     snapshot
 }
 
-fn encode(snapshot: &terri_core::SaveSnapshotV41) -> Vec<u8> {
+fn encode(snapshot: &terri_core::SaveSnapshotV42) -> Vec<u8> {
     let mut bytes = SAVE_MAGIC.to_vec();
     bytes.extend(SAVE_SCHEMA_VERSION.to_le_bytes());
     bytes.extend(postcard::to_allocvec(snapshot).unwrap());

@@ -144,7 +144,7 @@ fn on_the_floor(copy: &BookCopy) -> bool {
 /// keeping the book's home.
 #[test]
 fn a_reader_still_returning_at_the_limit_leaves_the_book_and_departs_at_the_limit() {
-    let (mut sim, person, shelf, far, title) = working_reader(60);
+    let (mut sim, person, shelf, far, title) = working_reader(25);
     purchase(&mut sim, Some(shelf), &title);
     let home = copy(&sim).home;
     reading_at_the_start(&mut sim, person, far, &title);
@@ -166,7 +166,7 @@ fn a_reader_still_returning_at_the_limit_leaves_the_book_and_departs_at_the_limi
         returning,
         "the case under test: the worker walked the book back first"
     );
-    assert_eq!(now(&sim), START + 60, "left on the tick the allowance ends");
+    assert_eq!(now(&sim), START + 25, "left on the tick the allowance ends");
     let book = copy(&sim);
     assert!(
         on_the_floor(&book),
@@ -186,10 +186,10 @@ fn a_reader_still_returning_at_the_limit_leaves_the_book_and_departs_at_the_limi
 /// with the book in hand.
 #[test]
 fn the_book_is_still_in_hand_one_tick_before_the_limit() {
-    let (mut sim, person, shelf, far, title) = working_reader(60);
+    let (mut sim, person, shelf, far, title) = working_reader(25);
     purchase(&mut sim, Some(shelf), &title);
     reading_at_the_start(&mut sim, person, far, &title);
-    while now(&sim) < START + 59 {
+    while now(&sim) < START + 24 {
         sim.tick();
     }
     assert!(!away(&sim, person));
@@ -228,7 +228,7 @@ fn a_limit_of_zero_keeps_the_book_return_unbounded() {
     reading_at_the_start(&mut sim, person, far, &title);
     let left = departure(&mut sim, person, 300);
     assert!(
-        left > START + 60,
+        left > START + 25,
         "the long walk back ran to the end: {left}"
     );
     assert!(matches!(copy(&sim).location, BookLocation::Shelf(_)));

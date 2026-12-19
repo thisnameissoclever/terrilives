@@ -15,7 +15,7 @@ export interface CharacterActionState {
 export interface CharacterActionPlan {clip:string;sample:number;fixture:boolean;heldSlot?:number;poolPlacement?:PoolPlacement}
 const seatKinds:Readonly<Record<string,string>>={armchair:'armchair',reading_chair:'reading',chair:'dining',desk_chair:'office',sofa:'ottoman',long_sofa:'sofa'};
 const actions=['idle','talk','eat','read','stand_read','walk','exercise','watch_fish','sit','sleep','prepare','cook_v2','wash','seated_eat','mop','wipe_counter','wipe_table','empty_bin','toilet','bath','shower','prepare','idle'];
-const halfCycles=[1,8,16,24,24,1,8,24,24,32,10,10,10,16,1,1,1,1,12,12,12,10,1];
+const halfCycles=[1,3,6,8,8,1,3,8,8,10,4,4,4,6,1,1,1,1,4,4,4,4,1];
 
 /** Follow the native render buffer's completed transition, including command-only exits. */
 function poolAction(state:CharacterActionState,frameCount:(clip:string)=>number):CharacterActionPlan|null {

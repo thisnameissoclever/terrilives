@@ -883,9 +883,9 @@ mod tests {
             "an agent with a path and no target must still be moved along it"
         );
 
-        // Four ticks at 0.25 tiles each cover the one-tile step, and the
-        // fifth is the tick on which the exhausted path is dropped.
-        for _ in 0..4 {
+        // Two ticks at 0.5 tiles each cover the one-tile step (1 tick above +
+        // 1 here), and the third is the tick on which the exhausted path drops.
+        for _ in 0..2 {
             sim.tick();
         }
         assert!(

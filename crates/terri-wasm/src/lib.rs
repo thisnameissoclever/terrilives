@@ -2899,10 +2899,10 @@ impl SimHandle {
     /// and the shell's `saveBytes` turns it into a thrown error so no caller
     /// stores it.
     pub fn save_bytes(&self) -> Vec<u8> {
-        let Ok(snapshot) = self.sim.try_save_snapshot_v41() else {
+        let Ok(snapshot) = self.sim.try_save_snapshot_v42() else {
             return Vec::new();
         };
-        let payload = postcard::to_allocvec(&snapshot).expect("SaveSnapshotV41 serializes");
+        let payload = postcard::to_allocvec(&snapshot).expect("SaveSnapshotV42 serializes");
         let mut bytes = Vec::with_capacity(SAVE_HEADER_BYTES + payload.len());
         bytes.extend_from_slice(&SAVE_MAGIC);
         bytes.extend_from_slice(&SAVE_SCHEMA_VERSION.to_le_bytes());
@@ -2937,6 +2937,12 @@ impl SimHandle {
             return false;
         }
         if version == SAVE_SCHEMA_VERSION {
+            return match postcard::take_from_bytes::<terri_core::SaveSnapshotV42>(payload) {
+                Ok((snapshot, [])) => self.sim.load_snapshot_v42(snapshot).is_ok(),
+                _ => false,
+            };
+        }
+        if version == 41 {
             return match postcard::take_from_bytes::<terri_core::SaveSnapshotV41>(payload) {
                 Ok((snapshot, [])) => self.sim.load_snapshot_v41(snapshot).is_ok(),
                 _ => false,
@@ -5704,7 +5710,7 @@ mod boundary_tests {
         let bytes = uninterrupted.save_bytes();
         assert_eq!(
             decode_current(&bytes),
-            uninterrupted.sim.save_snapshot_v41()
+            uninterrupted.sim.save_snapshot_v42()
         );
         assert_eq!(&bytes[..SAVE_MAGIC.len()], &SAVE_MAGIC);
         assert_eq!(

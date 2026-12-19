@@ -14,6 +14,9 @@ pub(crate) use execution::{
 pub(crate) use execution_persistence::{
     adopt_legacy, adopt_published_player_requests, restore_executions, save_executions,
 };
+pub(crate) use requests::{
+    has_casual_incoming_request, has_non_interruptible_request, has_talking_request,
+};
 
 #[derive(Resource, Default, Clone)]
 pub struct SocialEpisodes {
@@ -166,6 +169,7 @@ pub(crate) fn interrupt_casual_for_card_game(world: &mut World, person: Entity) 
         return;
     }
     execution::interrupt_casual(world, person);
+    requests::cancel_casual_for_person(world, person);
     let mut episodes = world.resource_mut::<SocialEpisodes>();
     episodes.topics.remove(&person);
     episodes.incoming.remove(&person);
