@@ -653,12 +653,23 @@
         "id": "2026-12-18-guide-screenshots-refresh",
         "url": "http://127.0.0.1/",
         "capturedAt": "2026-12-18",
+        "htmlSha256": "36901199c13c15c39aa955bc232c47c13225e0eeedfb079270f80f2a086f7623",
+        "bundle": "index-BtVp1Vtj.js",
+        "bundleSha256": "75869a083fca3e76293fd9154afa7c09a3346f04dde80790b50541a08855bd9d",
+        "wasm": "terri_wasm_bg-CEI-EHhs.wasm",
+        "wasmSha256": "f338553795c99772d0c426b28fb68c89a41fbeea41bc94e28dc01c5ee546112b",
+        "method": "Headless Chromium (1280x720 desktop at DPR 1, and 390x844 mobile at DPR 2) against the muted final production build of this branch served locally; audio muted through --mute-audio. Refreshes card-game, people-neighbors, and gathering-planner captures and 1:1 guide crops."
+      },
+      {
+        "id": "2026-12-18-gathering-panel-polish",
+        "url": "http://127.0.0.1/",
+        "capturedAt": "2026-12-18",
         "htmlSha256": "082554823794bcb2db284ae07e610e3bdb987c469882173a6b2cc40343e874bb",
         "bundle": "index-CxXEzEjk.js",
         "bundleSha256": "08a890eaf6eecfb9b96299fd1b4a2fd1c1873f5344448ae13ace085d4081f595",
         "wasm": "terri_wasm_bg-CEI-EHhs.wasm",
         "wasmSha256": "f338553795c99772d0c426b28fb68c89a41fbeea41bc94e28dc01c5ee546112b",
-        "method": "Headless Chromium (1280x720 desktop at DPR 1, and 390x844 mobile at DPR 2) against the muted final production build of this branch served locally; audio muted through --mute-audio. Refreshes card-game, people-neighbors, and gathering-planner captures and 1:1 guide crops."
+        "method": "Headless Chromium (1280x720 desktop at DPR 1, and 390x844 mobile at DPR 2) against the muted final production build of this branch served locally; audio muted through --mute-audio. Refreshes gathering-planner and gathering captures and 1:1 guide crops after mobile gathering card-fit and dinner-status updates."
       }
     ],
     "weatherSetup": {
@@ -3538,12 +3549,12 @@
       "section": "gathering-panel",
       "description": "The floating Invite neighbors card showing start times, selectable neighbors, an optional sibling plus-one, dinner headcount breakdown, and upfront meal prep cost.",
       "access": "Choose Plan get-together from Sim details > People.",
-      "sourceSnapshot": "2026-12-18-guide-screenshots-refresh",
+      "sourceSnapshot": "2026-12-18-gathering-panel-polish",
       "desktop": "images/guide/gathering-planner-desktop.png",
       "mobile": "images/guide/gathering-planner-mobile.png",
       "imageSha256": {
-        "desktop": "5fbc9b8a81bc151a274f2351f4dfe8a59bb4b17726b7c98efb0d9c7b3ef7aa37",
-        "mobile": "dbace87dae5693207c64b308b122d95cd7aa2891e4b0fb475a2588f8c4b86261"
+        "desktop": "c3b12e22e2944e3c9cffb3e2cc6610fa36ec07b982821abcdf2ccfd00aab83bd",
+        "mobile": "c60a09455f6e2c1aad7f886018af0f8830df0b9dfe2e7c945145320d5def548e"
       },
       "captureMetadata": {
         "desktop": {
@@ -3555,7 +3566,7 @@
           },
           "devicePixelRatio": 1,
           "captureMethod": "Headless Chromium viewport screenshot of the Invite neighbors planner on the production build of this branch, cropped 1:1 around the floating card and living space.",
-          "sourceImageSha256": "9f674b0d7302c41d7208dc822c5c13c267881986006c6d55b0a6038d2d882c76"
+          "sourceImageSha256": "691e2756f8368b0ed7b0cf6b2e46c2ed762191f256ce50077d6a22609e420dd2"
         },
         "mobile": {
           "width": 780,
@@ -3566,23 +3577,23 @@
           },
           "devicePixelRatio": 2,
           "captureMethod": "Headless Chromium touch-device viewport screenshot of the Invite neighbors planner on the production build of this branch, cropped 1:1 around the card and bottom dock.",
-          "sourceImageSha256": "6633eeb56b14facc347420e79eaea34a7f4af6546a2f08507e9b5443a178f819"
+          "sourceImageSha256": "4f0b66e8d8d72d004b21ddfd36e91fdbadf79ef813eaf56a8ecfc03cd7920b98"
         }
       },
-      "htmlSha256": "36901199c13c15c39aa955bc232c47c13225e0eeedfb079270f80f2a086f7623",
-      "bundleSha256": "75869a083fca3e76293fd9154afa7c09a3346f04dde80790b50541a08855bd9d"
+      "htmlSha256": "082554823794bcb2db284ae07e610e3bdb987c469882173a6b2cc40343e874bb",
+      "bundleSha256": "08a890eaf6eecfb9b96299fd1b4a2fd1c1873f5344448ae13ace085d4081f595"
     },
     {
       "id": "gathering",
       "section": "gathering-panel",
-      "description": "Live Dinner gathering panel showing arrived guests eating dinner together, introduction controls, the Dinner served status note (Dinner served for 3 diners. on desktop), and the View get-together dock button.",
+      "description": "Live Dinner gathering panel showing arrived guests eating dinner together, introduction controls, the Dinner served status note (Dinner served for 2 diners. on desktop), and the View get-together dock button.",
       "access": "Send invitations from Invite neighbors or choose View get-together in the bottom dock, in Sim details > People, or on a visiting guest.",
-      "sourceSnapshot": "2026-12-18-slower-pace-and-gatherings",
+      "sourceSnapshot": "2026-12-18-gathering-panel-polish",
       "desktop": "images/guide/gathering-desktop.png",
       "mobile": "images/guide/gathering-mobile.png",
       "imageSha256": {
-        "desktop": "7e269a1f2f23fbe1f0a750e10817e4cec0e6e563ebc3e916d3d05939484b91fa",
-        "mobile": "b22eba0968c9f8953300bca7f1b9e8c1bbb26dfab841cddbc57a4d606e79c812"
+        "desktop": "b3956a4ca3114543339341b91d4f04b36c2d5424a4d6cadab3442da99c9e38d6",
+        "mobile": "e7e640c637f61473530c4faa4c80ee778909feb9ad16c1a572418867a30e2609"
       },
       "captureMetadata": {
         "desktop": {
@@ -3593,23 +3604,23 @@
             "height": 720
           },
           "devicePixelRatio": 1,
-          "captureMethod": "Headless Chromium viewport screenshot of a live evening dinner gathering on the production build at 1:1 size showing Pause/1x/2x/6x, guests eating dinner together, Dinner served for 3 diners., and the View get-together dock button.",
-          "sourceImageSha256": "7e269a1f2f23fbe1f0a750e10817e4cec0e6e563ebc3e916d3d05939484b91fa"
+          "captureMethod": "Headless Chromium viewport screenshot of a live evening dinner gathering on the production build at 1:1 size showing Pause/1x/2x/6x, guests eating dinner together, Dinner served for 2 diners., and the View get-together dock button.",
+          "sourceImageSha256": "b3956a4ca3114543339341b91d4f04b36c2d5424a4d6cadab3442da99c9e38d6"
         },
         "mobile": {
           "width": 780,
-          "height": 1082,
+          "height": 1026,
           "viewport": {
             "width": 390,
             "height": 844
           },
           "devicePixelRatio": 2,
           "captureMethod": "Headless Chromium touch-device viewport screenshot of a live evening dinner gathering on the production build, cropped 1:1 around the live panel and View get-together dock button.",
-          "sourceImageSha256": "6ae96d3f7735d526853fdc04db8361b545db0896b53442f5164daacd3760db4b"
+          "sourceImageSha256": "3657ed2128a157c43683cec84a7f418921950a0f3ad9d5236ea96d7a77b0a893"
         }
       },
-      "htmlSha256": "1f170c709ae9144d47a6fd09cbb5328d4086e8c0162c1309813162b16f1b98d7",
-      "bundleSha256": "a514fc8b0727a18df7346a40584327a658c98b12492537ad24dfa89b167f06f3"
+      "htmlSha256": "082554823794bcb2db284ae07e610e3bdb987c469882173a6b2cc40343e874bb",
+      "bundleSha256": "08a890eaf6eecfb9b96299fd1b4a2fd1c1873f5344448ae13ace085d4081f595"
     },
     {
       "id": "career-minigame-offer",

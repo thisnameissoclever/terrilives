@@ -1795,7 +1795,7 @@
         "width": 850,
         "height": 549
       },
-      "sourceSnapshot": "2026-12-18-guide-screenshots-refresh",
+      "sourceSnapshot": "2026-12-18-gathering-panel-polish",
       "method": "Pillow crop at 1:1 size without scaling",
       "sourceSha256": "691e2756f8368b0ed7b0cf6b2e46c2ed762191f256ce50077d6a22609e420dd2",
       "outputSha256": "c3b12e22e2944e3c9cffb3e2cc6610fa36ec07b982821abcdf2ccfd00aab83bd"
@@ -1809,7 +1809,7 @@
         "width": 780,
         "height": 1128
       },
-      "sourceSnapshot": "2026-12-18-guide-screenshots-refresh",
+      "sourceSnapshot": "2026-12-18-gathering-panel-polish",
       "method": "Pillow crop at 1:1 size without scaling",
       "sourceSha256": "4f0b66e8d8d72d004b21ddfd36e91fdbadf79ef813eaf56a8ecfc03cd7920b98",
       "outputSha256": "c60a09455f6e2c1aad7f886018af0f8830df0b9dfe2e7c945145320d5def548e"
@@ -1823,7 +1823,7 @@
         "width": 1280,
         "height": 720
       },
-      "sourceSnapshot": "2026-12-18-guide-screenshots-refresh",
+      "sourceSnapshot": "2026-12-18-gathering-panel-polish",
       "method": "Pillow crop at 1:1 size without scaling",
       "sourceSha256": "b3956a4ca3114543339341b91d4f04b36c2d5424a4d6cadab3442da99c9e38d6",
       "outputSha256": "b3956a4ca3114543339341b91d4f04b36c2d5424a4d6cadab3442da99c9e38d6"
@@ -1837,7 +1837,7 @@
         "width": 780,
         "height": 1026
       },
-      "sourceSnapshot": "2026-12-18-guide-screenshots-refresh",
+      "sourceSnapshot": "2026-12-18-gathering-panel-polish",
       "method": "Pillow crop at 1:1 size without scaling",
       "sourceSha256": "3657ed2128a157c43683cec84a7f418921950a0f3ad9d5236ea96d7a77b0a893",
       "outputSha256": "e7e640c637f61473530c4faa4c80ee778909feb9ad16c1a572418867a30e2609"
