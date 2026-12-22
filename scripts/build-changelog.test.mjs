@@ -212,6 +212,11 @@ test('indented nested list items and post-blank-line continuations are rejected'
     '- First item\n  * Second nested item',
     '- First item\n  1. Numbered nested item',
     '- First item\n  1) Numbered paren nested item',
+    '- First item\n  - ',
+    '- First item\n  -',
+    '- First item\n  * ',
+    '- First item\n  1. ',
+    '- First item\n  1) ',
     '- First item\n\n  Orphan indented paragraph',
   ]) {
     assert.throws(

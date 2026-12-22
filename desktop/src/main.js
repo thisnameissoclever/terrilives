@@ -158,7 +158,7 @@ function createGameWindow() {
 }
 
 const WINDOWS_ILLEGAL_FILENAME_CHARS = /[<>:"|?*\x00-\x1f]/;
-const WINDOWS_RESERVED_FILENAME = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?$/i;
+const WINDOWS_RESERVED_FILENAME = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]) *(?:\..*)?$/i;
 
 function safeDownloadFilename(rawName) {
   if (typeof rawName !== 'string') return 'download';

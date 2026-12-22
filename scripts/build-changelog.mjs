@@ -77,7 +77,7 @@ export function parseEntry(filename, source) {
       if (!line.slice(2).trim()) throw new Error(`${filename}: empty change`);
       section.items.push(line.slice(2));
       inItem = true;
-    } else if (section && inItem && /^\s{2,}\S/.test(raw) && !/^(?:[-*+]|\d+[.)])\s/.test(line)) {
+    } else if (section && inItem && /^\s{2,}\S/.test(raw) && !/^(?:[-*+]|\d+[.)])(?:\s|$)/.test(line)) {
       section.items[section.items.length - 1] += ` ${line}`;
     } else if (!section && !summaryEnded && !/^[#*-]/.test(line)) {
       summary.push(line);
