@@ -27,7 +27,9 @@ ipcRenderer.on('natural-causes:save-requested', async (_event, id) => {
 
 ipcRenderer.on('natural-causes:update-status', (_event, status) => {
   if (!status || status.kind !== 'ready' || typeof status.version !== 'string') return;
-  lastUpdateStatus = { kind: status.kind, version: status.version };
+  const version = status.version.trim();
+  if (version === '') return;
+  lastUpdateStatus = { kind: status.kind, version };
   if (updateHandler !== null) updateHandler(lastUpdateStatus);
 });
 

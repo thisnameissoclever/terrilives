@@ -6,12 +6,13 @@ parser. GitHub validates the workflow syntax when it accepts the workflow.
 
 from pathlib import Path
 import hashlib
+import io
 import json
 import re
-import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 
 WORKFLOW = Path(__file__).resolve().parents[1] / "workflows" / "ci.yml"
@@ -289,18 +290,18 @@ class MutationRunnerBudget(unittest.TestCase):
         pin = json.loads(PIN.read_text())
         controls.append(('&mutation-runtime-image ' + pin['image'], '&mutation-runtime-image ' + pin['image'][:-1] + ('0' if pin['image'][-1] != '0' else '1'), 'test_mutation_jobs_use_the_committed_immutable_runtime'))
         original = WORKFLOW.read_bytes()
-        for old, new, test in controls:
-            with self.subTest(test=test), tempfile.TemporaryDirectory() as temporary:
-                changed = self.workflow.replace(old, new)
-                self.assertTrue(changed != self.workflow, f'control did not change {old!r}')
-                destination = Path(temporary) / 'ci.yml'
-                destination.write_text(changed, encoding='utf-8')
-                script = ('import sys,unittest,pathlib;sys.path.insert(0,' + repr(str(Path(__file__).parent)) + ');'
-                    'import test_workflow_concurrency as t;t.WORKFLOW=pathlib.Path(' + repr(str(destination)) + ');'
-                    'r=unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromName(' + repr('test_workflow_concurrency.MutationRunnerBudget.' + test) + '));'
-                    'sys.exit(0 if len(r.failures)==1 and not r.errors else 1)')
-                result = subprocess.run([sys.executable, '-B', '-c', script], capture_output=True, text=True, timeout=30)
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        with tempfile.TemporaryDirectory() as temporary:
+            destination = Path(temporary) / 'ci.yml'
+            for old, new, test in controls:
+                with self.subTest(test=test):
+                    changed = self.workflow.replace(old, new)
+                    self.assertTrue(changed != self.workflow, f'control did not change {old!r}')
+                    destination.write_text(changed, encoding='utf-8')
+                    with mock.patch.object(sys.modules[__name__], 'WORKFLOW', destination):
+                        suite = unittest.defaultTestLoader.loadTestsFromName(test, MutationRunnerBudget)
+                        result = unittest.TextTestRunner(stream=io.StringIO()).run(suite)
+                    self.assertEqual(len(result.failures), 1, result.failures)
+                    self.assertEqual(len(result.errors), 0, result.errors)
         self.assertEqual(WORKFLOW.read_bytes(), original)
 
 

@@ -45,10 +45,12 @@ test('allowed websites and mail links go to the system; everything else is refus
     'https://natural-causes.life.example.com/',
     'https://evil.github.com.example/',
     'https://user:pass@github.com/',
+    'https://github.com:8443/thisnameissoclever/terrilives',
     'https://example.com/',
     'file:///C:/Windows/system32/calc.exe',
     'javascript:alert(1)',
     'natural-causes://other/index.html',
+    'natural-causes://user:pass@game/index.html',
     'not a url',
   ]) {
     assert.equal(policy.windowOpenDecision(url), 'deny', url);

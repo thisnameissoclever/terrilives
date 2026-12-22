@@ -80,7 +80,13 @@ class LocalVerification(unittest.TestCase):
         self.assertEqual(desktop[0].cwd, "desktop")
         self.assertEqual(desktop[0].argv, ("node", "--test", "test/app-protocol.test.js", "test/save-files.test.js",
                                            "test/window-policy.test.js", "test/builder-config.test.js", "test/release.test.js",
-                                           "test/updates.test.js"))
+                                           "test/updates.test.js", "test/export-file.test.js", "test/main-wiring.test.js"))
+        desktop_root = SOURCE.parents[1] / "desktop"
+        package_tests = tuple(part for part in json.loads((desktop_root / "package.json").read_text(encoding="utf-8"))["scripts"]["test"].split()
+                              if part.startswith("test/"))
+        disk_tests = tuple(sorted("test/" + path.name for path in (desktop_root / "test").glob("*.test.js")))
+        self.assertEqual(local.DESKTOP_TESTS, package_tests)
+        self.assertEqual(tuple(sorted(local.DESKTOP_TESTS)), disk_tests)
         self.assertLess(names.index("Build web"), names.index("Test desktop shell"))
         self.assertIn("desktop", local.GROUPS)
         self.assertFalse(any("electron-builder" in " ".join(row.argv) for row in rows), "Local CI never packages an installer")

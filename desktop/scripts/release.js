@@ -80,6 +80,25 @@ function expectedAssets(version, platform) {
   return [...installerNames(version, platform), ...updateFileNames(version, platform), checksumName(platform)];
 }
 
+function installerEntryLines(rawLines, installerName) {
+  const filesStart = rawLines.findIndex((line) => line.trim() === 'files:');
+  if (filesStart === -1) return null;
+  const entries = [];
+  let current = null;
+  for (const line of rawLines.slice(filesStart + 1)) {
+    const trimmed = line.trim();
+    if (trimmed === '') continue;
+    if (!/^\s/.test(line)) break;
+    if (trimmed.startsWith('- ')) {
+      current = [trimmed.slice(2).trim()];
+      entries.push(current);
+    } else if (current !== null) {
+      current.push(trimmed);
+    }
+  }
+  return entries.find((entry) => entry.includes(`url: ${installerName}`)) ?? [];
+}
+
 /**
  * Checks that latest.yml describes this version and this installer. With
  * `installer` ({ sha512 base64, size }), it also checks the file's hash and
@@ -87,12 +106,21 @@ function expectedAssets(version, platform) {
  */
 function updateInfoProblems(text, version, installer = null) {
   const problems = [];
-  const lines = text.split('\n').map((line) => line.trim());
-  if (!lines.includes(`version: ${version}`)) problems.push(`latest.yml does not name version ${version}.`);
-  if (!text.includes(`Natural-Causes-Setup-${version}-x64.exe`)) problems.push('latest.yml does not name the installer.');
+  const installerName = `Natural-Causes-Setup-${version}-x64.exe`;
+  const rawLines = text.replace(/\r\n/g, '\n').split('\n');
+  const topLevel = rawLines.filter((line) => !/^\s/.test(line)).map((line) => line.trim());
+  if (!topLevel.includes(`version: ${version}`)) problems.push(`latest.yml does not name version ${version}.`);
+  const fileEntry = installerEntryLines(rawLines, installerName);
+  const pathLine = topLevel.find((line) => line.startsWith('path:'));
+  const entryMatches = fileEntry !== null && fileEntry.length > 0;
+  const pathMatches = pathLine === `path: ${installerName}`;
+  if (fileEntry !== null ? (!entryMatches || (pathLine !== undefined && !pathMatches)) : !pathMatches) {
+    problems.push('latest.yml does not name the installer.');
+  }
+  const hashLines = entryMatches ? fileEntry : topLevel;
   if (installer !== null) {
-    if (!lines.includes(`sha512: ${installer.sha512}`)) problems.push('latest.yml has a different SHA-512 from the installer.');
-    if (!lines.includes(`size: ${installer.size}`)) problems.push('latest.yml has a different size from the installer.');
+    if (!hashLines.includes(`sha512: ${installer.sha512}`)) problems.push('latest.yml has a different SHA-512 from the installer.');
+    if (!hashLines.includes(`size: ${installer.size}`)) problems.push('latest.yml has a different size from the installer.');
   }
   return problems;
 }
@@ -128,7 +156,7 @@ function preflightProblems(facts) {
   if (!/^\d+\.\d+\.\d+$/.test(facts.version ?? '')) problems.push('web/package.json has no major.minor.patch version.');
   const wasmPack = parseVersion(facts.wasmPackVersion);
   const pinned = parseVersion(facts.pinnedWasmPack);
-  if (!wasmPack || !pinned || wasmPack[0] !== pinned[0] || wasmPack[1] !== pinned[1]) {
+  if (!wasmPack || !pinned || wasmPack[0] !== pinned[0] || wasmPack[1] !== pinned[1] || wasmPack[2] < pinned[2]) {
     problems.push(`wasm-pack ${facts.pinnedWasmPack} or a later patch is required; found ${facts.wasmPackVersion || 'none'}.`);
   }
   const node = parseVersion(facts.nodeVersion);
@@ -284,6 +312,7 @@ function build(tools, options, files) {
 
 /** Checksums the installers, writes the platform's SHA256SUMS file and returns the upload list. */
 function collectAssets(version, platform, files, log) {
+  if (platform !== 'win') throw new ReleaseError('Asset collection only supports Windows releases.');
   const entries = installerNames(version, platform).map((name) => {
     const file = path.join(DIST, name);
     if (!files.exists(file)) throw new ReleaseError(`electron-builder did not produce ${name}.`);
@@ -293,7 +322,7 @@ function collectAssets(version, platform, files, log) {
   const sumsFile = path.join(DIST, checksumName(platform));
   files.writeText(sumsFile, sums);
   for (const entry of entries) log(`${entry.name}: ${entry.bytes} bytes, sha256 ${entry.hash}`);
-  const updates = updateFileNames(version).map((name) => {
+  const updates = updateFileNames(version, platform).map((name) => {
     const file = path.join(DIST, name);
     if (!files.exists(file)) throw new ReleaseError(`electron-builder did not produce ${name}, which updates need.`);
     return file;

@@ -26,7 +26,8 @@ function parse(url) {
 /** A URL served by the app's own protocol. */
 function isGameUrl(url) {
   const parsed = parse(url);
-  return parsed !== null && parsed.protocol === `${SCHEME}:` && parsed.host === HOST;
+  return parsed !== null && parsed.protocol === `${SCHEME}:` && parsed.host === HOST
+    && parsed.username === '' && parsed.password === '';
 }
 
 /**
@@ -56,7 +57,7 @@ function isExternalUrl(url) {
   if (parsed === null) return false;
   if (parsed.protocol === 'mailto:') return true;
   return parsed.protocol === 'https:' && parsed.username === '' && parsed.password === ''
-    && EXTERNAL_HOSTS.includes(parsed.hostname);
+    && parsed.port === '' && EXTERNAL_HOSTS.includes(parsed.hostname);
 }
 
 /**
