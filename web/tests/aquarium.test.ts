@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import init, { SimHandle } from '../src/wasm/terri_wasm.js';
 import { SimBridge } from '../src/bridge.js';
 import * as atlas from '../src/render/atlas.js';
-import { objectBodySprite, buildInstances, instanceCount } from '../src/frame.js';
+import { AQUARIUM_SWIM_FRAME_TICKS, objectBodySprite, buildInstances, instanceCount } from '../src/frame.js';
 import { FLOATS_PER_INSTANCE as STRIDE } from '../src/render/instances.js';
 import { emissiveForSprite } from '../src/render/lighting.js';
 import { pickSprite, type PickSource } from '../src/input.js';
@@ -51,15 +51,18 @@ it.each(['', 'NW', 'SW', 'NE'])('keeps fish timing and the picking envelope for 
   const zero = atlas.spriteIndex('offlineAquarium' + suffix);
   const one = atlas.spriteIndex('offlineAquariumFrame1' + suffix);
   const frames = Array.from({ length: 8 }, (_, frame) => atlas.spriteIndex(`offlineAquariumSwim${frame}` + suffix));
+  expect(AQUARIUM_SWIM_FRAME_TICKS).toBe(2);
+  const cycleTicks = frames.length * AQUARIUM_SWIM_FRAME_TICKS;
   for (let frame = 0; frame < 8; frame++) {
-    for (const tick of [frame*6, frame*6+5]) {
+    const start = frame * AQUARIUM_SWIM_FRAME_TICKS;
+    for (const tick of [start, start + AQUARIUM_SWIM_FRAME_TICKS - 1]) {
       expect(objectBodySprite(zero, tick, false)).toBe(frames[frame]);
-      expect(objectBodySprite(zero, tick+48, false)).toBe(frames[frame]);
+      expect(objectBodySprite(zero, tick + cycleTicks, false)).toBe(frames[frame]);
     }
-    expect(objectBodySprite(one, frame*6, false)).toBe(one);
-    expect(objectBodySprite(zero, frame*6, true)).toBe(frames[0]);
+    expect(objectBodySprite(one, start, false)).toBe(one);
+    expect(objectBodySprite(zero, start, true)).toBe(frames[0]);
   }
-  expect(objectBodySprite(zero, 48, false)).toBe(frames[0]);
+  expect(objectBodySprite(zero, cycleTicks, false)).toBe(frames[0]);
   expect(atlas.SPRITE_ANCHORS[zero]).toEqual(atlas.SPRITE_ANCHORS[one]);
   expect(atlas.SPRITE_CONTENT_BOUNDS[zero]).toEqual(atlas.SPRITE_CONTENT_BOUNDS[one]);
   for (const index of [zero, one, ...frames]) {

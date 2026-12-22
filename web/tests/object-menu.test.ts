@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as playerOrders from '../src/ui/player-orders.js';
 import {
+  NO_TABLE_ACTION,
   NOTHING,
   ObjectMenu,
   menuEntries,
@@ -496,7 +497,7 @@ it('offers Play cards when a dining table is idle and View card game when active
     selectedIndex: () => 2,
     entityName: () => 'Dining table',
     interactionLabels: () => ['Sit'],
-    tableActions: () => new Uint32Array([1, 0]),
+    tableActions: () => new Uint32Array([0, NO_TABLE_ACTION]),
     activeCardGames: () => [],
     cardGameSetup: () => null,
     activeGathering: () => null,
@@ -508,7 +509,7 @@ it('offers Play cards when a dining table is idle and View card game when active
     selectedIndex: () => null,
     entityName: () => 'Dining table',
     interactionLabels: () => ['Sit'],
-    tableActions: () => new Uint32Array([1, 0]),
+    tableActions: () => new Uint32Array([0, NO_TABLE_ACTION]),
     activeCardGames: () => [{ table: 12 }],
     cardGameSetup: () => null,
   }, 12);
@@ -528,11 +529,45 @@ it('offers Play cards when a dining table is idle and View card game when active
     selectedIndex: () => null,
     entityName: () => 'Dining table',
     interactionLabels: () => ['Sit'],
-    tableActions: () => new Uint32Array([1, 0]),
+    tableActions: () => new Uint32Array([0, NO_TABLE_ACTION]),
     activeCardGames: () => [{ table: 12 }],
     activeGathering: () => ({ id: 1n }),
     dishPiles: () => new Uint32Array([12, 1, 0]),
   }, 12);
   expect(dirtyWithGame.entries.map(e => e.label)).toEqual(['Clean up', 'View card game', 'Enter build mode']);
   expect(dirtyWithGame.entries[1]).toMatchObject({ enabled: true, action: { kind: 'view-card-game', table: 12 } });
+});
+
+it('dispatches dining table Sit and Eat prepared food using the row indices returned by tableActions', () => {
+  const reversed = surfaceMenuEntries({
+    selectedIndex: () => 2,
+    entityName: () => 'Dining table',
+    interactionLabels: () => ['Eat prepared food', 'Sit'],
+    tableActions: () => new Uint32Array([1, 0]),
+  }, 12);
+  expect(reversed.entries.slice(0, 2)).toEqual([
+    { label: 'Sit', enabled: true, action: { kind: 'use', object: 12, interaction: 1 } },
+    { label: 'Eat prepared food', enabled: true, action: { kind: 'use', object: 12, interaction: 0 } },
+  ]);
+});
+
+it('reads live WASM dining table row indices through SimBridge.tableActions', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { default: init, SimHandle } = await import('../src/wasm/terri_wasm.js');
+  const { SimBridge } = await import('../src/bridge.js');
+  const { memory } = await init({ module_or_path: readFileSync('src/wasm/terri_wasm_bg.wasm') });
+  const handle = SimHandle.from_lot(), bridge = new SimBridge(handle, memory);
+  try {
+    const ids = Array.from(bridge.ids());
+    const table = ids.find(entity => bridge.objectModel(entity)?.id === 'dining_table')!;
+    expect(table).toBeDefined();
+    expect(Array.from(bridge.tableActions(table))).toEqual([0, NO_TABLE_ACTION]);
+    const menu = surfaceMenuEntries(bridge, table);
+    expect(menu.entries[0]).toMatchObject({
+      label: 'Sit',
+      action: { kind: 'use', object: table, interaction: 0 },
+    });
+  } finally {
+    handle.free();
+  }
 });

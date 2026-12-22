@@ -7,7 +7,8 @@ mod tests;
 use crate::{Content, SaveError};
 use bevy_ecs::prelude::*;
 pub(crate) use table_actions::{
-    is_table_meal, is_table_sit, ordinary_sitting, table_actions, take_prepared_food,
+    has_historical_table_meal, is_table_meal, is_table_sit, ordinary_sitting, table_actions,
+    take_prepared_food, SIT_PROPERLY, TAKE_PREPARED_FOOD,
 };
 use terri_core::{
     save::*, Agent, AtWork, Blocked, ChainState, Commuting, Eating, IntentQueue, ObjectFacing,

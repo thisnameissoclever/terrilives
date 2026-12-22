@@ -11,7 +11,7 @@ use terri_data::ContentPack;
 const MODEL: &str = "dining_table";
 const ACTION: &str = "sit_properly";
 
-fn compatibility_pack(
+pub(super) fn compatibility_pack(
     destination: &'static ContentPack,
 ) -> Result<&'static ContentPack, SaveError> {
     static PACKS: OnceLock<Mutex<BTreeMap<usize, &'static ContentPack>>> = OnceLock::new();
@@ -29,11 +29,13 @@ fn compatibility_pack(
         .find(MODEL)
         .ok_or(SaveError::InvalidContentReference)?;
     let target = destination.object(id);
-    let retained_table = target
-        .interactions
-        .iter()
-        .map(|action| action.id.as_str())
-        .eq(["sit_properly", "take_prepared_food"]);
+    let retained_table = target.interactions.len() == 2
+        && [
+            crate::dining::SIT_PROPERLY,
+            crate::dining::TAKE_PREPARED_FOOD,
+        ]
+        .into_iter()
+        .all(|id| target.interactions.iter().any(|action| action.id == id));
     if (!target.interactions.is_empty() && !retained_table)
         || action_refs::object_structure(source, false)
             != action_refs::object_structure(target, false)
@@ -218,5 +220,21 @@ mod tests {
             other_first,
             super::compatibility_pack(other).unwrap()
         ));
+    }
+
+    #[test]
+    fn compatibility_pack_accepts_reversed_table_actions_and_exposes_row_one_meal() {
+        let mut reversed = terri_data::pack().clone();
+        let table = reversed.find(super::MODEL).unwrap();
+        reversed.objects[table.0 as usize].interactions.reverse();
+        let reversed: &'static terri_data::ContentPack = Box::leak(Box::new(reversed));
+        let compat = super::compatibility_pack(reversed).unwrap();
+        assert!(crate::dining::has_historical_table_meal(
+            compat.object(table)
+        ));
+        assert_eq!(
+            super::super::validate_flyout_row(compat, super::MODEL, 1, false),
+            Ok(())
+        );
     }
 }

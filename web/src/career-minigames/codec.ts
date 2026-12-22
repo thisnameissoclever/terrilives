@@ -1,6 +1,9 @@
 /** Binary decoders for career shift minigame views matching `crates/terri-wasm/src/browser_career_minigames.rs`. */
 
 const WIRE_VERSION = 1;
+const UTF8_DECODER = new TextDecoder('utf-8', { fatal: true });
+const MIN_SAFE_I64 = BigInt(Number.MIN_SAFE_INTEGER);
+const MAX_SAFE_I64 = BigInt(Number.MAX_SAFE_INTEGER);
 
 export interface ActiveCareerOfferView {
   readonly offerId: bigint;
@@ -51,7 +54,6 @@ export interface CareerMinigameSummaryView {
 class Reader {
   private offset = 0;
   private readonly view: DataView;
-  private readonly utf8 = new TextDecoder();
 
   constructor(private readonly bytes: Uint8Array) {
     this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -71,7 +73,11 @@ class Reader {
   }
 
   bool(): boolean {
-    return this.u8() !== 0;
+    const v = this.u8();
+    if (v !== 0 && v !== 1) {
+      throw new Error('Malformed career minigame boolean');
+    }
+    return v === 1;
   }
 
   u16(): number {
@@ -92,6 +98,9 @@ class Reader {
     this.need(8);
     const v = this.view.getBigInt64(this.offset, true);
     this.offset += 8;
+    if (v < MIN_SAFE_I64 || v > MAX_SAFE_I64) {
+      throw new Error('Career minigame integer exceeds safe range');
+    }
     return Number(v);
   }
 
@@ -105,7 +114,7 @@ class Reader {
   str(): string {
     const len = this.u32();
     this.need(len);
-    const text = this.utf8.decode(this.bytes.subarray(this.offset, this.offset + len));
+    const text = UTF8_DECODER.decode(this.bytes.subarray(this.offset, this.offset + len));
     this.offset += len;
     return text;
   }

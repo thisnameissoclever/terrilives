@@ -15,6 +15,7 @@ use terri_sim::{Content, Sim};
 use wasm_bindgen::prelude::*;
 
 mod admin_exports;
+mod binary_wire;
 #[cfg(test)]
 mod book_commerce_tests;
 mod browser_bills;

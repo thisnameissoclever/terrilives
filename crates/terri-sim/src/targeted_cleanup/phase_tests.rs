@@ -571,7 +571,7 @@ fn prepared_food_approach_does_not_claim_station_work_started() {
     sim.flush_commands();
     assert_eq!(
         sim.table_action_rows(table.index_u32()),
-        vec![0, 1],
+        vec![Sim::NO_TABLE_ACTION_ROW, 1],
         "the public table protocol exposes its prepared-food row"
     );
     sim.world_mut()
