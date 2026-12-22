@@ -1,5 +1,16 @@
-import { readFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, existsSync, realpathSync, statSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+
+function hasSourceFile(root, candidate) {
+  if (typeof candidate !== 'string' || !candidate.trim() || isAbsolute(candidate) || /^[A-Za-z]:/.test(candidate)) return false;
+  const base = resolve(root);
+  const target = resolve(base, candidate);
+  const within = relative(base, target);
+  if (!within || within === '..' || within.startsWith('..' + sep) || isAbsolute(within)) return false;
+  if (statSync(target, { throwIfNoEntry: false })?.isFile() !== true) return false;
+  const realWithin = relative(realpathSync(base), realpathSync(target));
+  return Boolean(realWithin) && realWithin !== '..' && !realWithin.startsWith('..' + sep) && !isAbsolute(realWithin);
+}
 
 /** Compare enumerated gameplay IDs with reviewed explanatory destinations. */
 export function validatePlayerCoverage(root, reference, articles) {
@@ -14,7 +25,7 @@ export function validatePlayerCoverage(root, reference, articles) {
       if (!ids.has(row.id) || mapped.has(row.id)) throw Error(`Unknown or duplicate ${name} mapping ${row.id}`);
       mapped.add(row.id);
       if (!articles.get(row.article)?.ids.has(row.section)) throw Error(`Missing ${name} explanation ${row.article}/#${row.section}`);
-      if (!Array.isArray(row.sources) || !row.sources.length || row.sources.some((path) => !existsSync(join(root, path)))) throw Error(`Missing ${name} source evidence ${row.id}`);
+      if (!Array.isArray(row.sources) || !row.sources.length || row.sources.some((path) => !hasSourceFile(root, path))) throw Error(`Missing ${name} source evidence ${row.id}`);
       if (!row.review?.basis) throw Error(`Missing ${name} review basis ${row.id}`);
     }
     for (const id of ids) if (!mapped.has(id)) throw Error(`Unmapped ${name}: ${id}`);
@@ -31,8 +42,9 @@ export function validatePlayerCoverage(root, reference, articles) {
     if (!variant) throw Error('Cannot enumerate relationship cause line: ' + code);
     causes.add(variant[1]);
   }
+  if (!causes.size) throw Error('Cannot enumerate relationship causes');
   check(effects.relationshipCauses, causes, 'relationship cause');
-  if (reference.traits) check(effects.conditions, new Set(reference.traits.filter((trait) => trait.kind.Condition).map((trait) => trait.id)), 'condition');
+  if (reference.traits) check(effects.conditions, new Set(reference.traits.filter((trait) => trait.kind?.Condition).map((trait) => trait.id)), 'condition');
 }
 
 export function baselineHtml(reference) {

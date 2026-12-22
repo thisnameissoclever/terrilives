@@ -14,6 +14,7 @@ from unittest import mock
 import changes
 
 ROOT = Path(__file__).resolve().parents[2]
+WIN_HIDE = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
 
 
 def expand_braces(pattern):
@@ -175,7 +176,14 @@ class DecideFromGit(unittest.TestCase):
         self.folder.cleanup()
 
     def git(self, *args):
-        return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout.strip()
+        return subprocess.run(
+            ["git", *args],
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            **WIN_HIDE,
+        ).stdout.strip()
 
     def commit(self, files):
         for path, text in files.items():
@@ -284,6 +292,30 @@ class DecideFromGit(unittest.TestCase):
                 os.environ["GITHUB_OUTPUT"] = previous
         with open(output, encoding="utf-8") as handle:
             self.assertEqual(handle.read(), "code=false\nsite=false\ncode=true\nsite=true\n")
+
+    def test_non_ascii_paths_are_classified_without_quote_path_escaping(self):
+        self.git("config", "core.quotePath", "true")
+        changelog = self.commit({"docs/player/changelog/2026-10-01-caf\u00e9.md": "note"})
+        self.assertFalse(changes.decide("push", self.base, changelog))
+        self.assertTrue(changes.decide_site("push", self.base, changelog))
+        docs = self.commit({"docs/caf\u00e9.md": "doc"})
+        self.assertFalse(changes.decide("push", changelog, docs))
+        self.assertFalse(changes.decide_site("push", changelog, docs))
+        code = self.commit({"web/src/caf\u00e9.ts": "export const x = 1;\n"})
+        self.assertTrue(changes.decide("push", docs, code))
+        self.assertTrue(changes.decide_site("push", docs, code))
+
+    def test_flag_like_refs_fall_back_conservatively_without_invoking_git_options(self):
+        head = self.commit({"README.md": "two"})
+        for bad_ref in ("--stat", "-p"):
+            self.assertTrue(changes.decide("push", bad_ref, head))
+            self.assertTrue(changes.decide("push", self.base, bad_ref))
+            self.assertTrue(changes.decide_site("push", bad_ref, head))
+            self.assertTrue(changes.decide_site("push", self.base, bad_ref))
+
+    def test_newline_paths_still_match_publication_globs(self):
+        self.assertTrue(changes.is_publication_input("web/src/a\nb.ts"))
+        self.assertTrue(changes.is_publication_input("docs/player/a\nb.md"))
 
 
 if __name__ == "__main__":

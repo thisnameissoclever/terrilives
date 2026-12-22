@@ -59,15 +59,17 @@ export function refreshReview(root = repository) {
   return review;
 }
 
+const isRecord = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
 export function checkReference(root = repository) {
   const errors = [];
   if (!existsSync(join(root, reviewPath))) return ['Missing player guide source review record.'];
   let review;
   try { review = JSON.parse(readFileSync(join(root, reviewPath), 'utf8')); }
   catch { return ['Invalid player guide source review record.']; }
-  if (review.schema_version !== 1 || !review.sources || typeof review.sources !== 'object'
-      || Array.isArray(review.sources) || review.snapshot?.path !== snapshotPath
-      || !/^[a-f0-9]{64}$/.test(review.snapshot?.sha256 ?? '')) {
+  if (!isRecord(review) || review.schema_version !== 1 || !isRecord(review.sources)
+      || !isRecord(review.snapshot) || review.snapshot.path !== snapshotPath
+      || !/^[a-f0-9]{64}$/.test(review.snapshot.sha256 ?? '')) {
     return ['Invalid player guide source review record schema.'];
   }
   const current = new Set(sourceInventory(root));
@@ -84,12 +86,13 @@ export function checkReference(root = repository) {
   else {
     const snapshot = readFileSync(join(root, snapshotPath));
     if (hash(snapshot) !== review.snapshot.sha256) errors.push('Generated reference changed without a source review.');
-    try {
-      const data = JSON.parse(snapshot.toString('utf8'));
-      if (data.schema_version !== 1 || !Array.isArray(data.actions) || !data.needs || !data.tuning) {
-        errors.push('Invalid generated player reference schema.');
-      }
-    } catch { errors.push('Invalid generated player reference JSON.'); }
+    let data;
+    try { data = JSON.parse(snapshot.toString('utf8')); }
+    catch { errors.push('Invalid generated player reference JSON.'); }
+    if (data !== undefined && (!isRecord(data) || data.schema_version !== 1
+        || !Array.isArray(data.actions) || !isRecord(data.needs) || !isRecord(data.tuning))) {
+      errors.push('Invalid generated player reference schema.');
+    }
   }
   return errors;
 }
@@ -98,7 +101,11 @@ export function exportReference(root = repository, run = spawnSync) {
   const result = run('cargo', ['run', '--quiet', '-p', 'terri-data', '--example', 'player_guide'], {
     cwd: root, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, windowsHide: true,
   });
-  if (result.error || result.status !== 0) throw new Error(`Player reference exporter failed: ${result.error?.message ?? result.stderr}`);
+  if (result.error || result.status !== 0) {
+    const detail = result.error?.message || result.stderr?.trim()
+      || (result.signal ? `terminated by ${result.signal}` : `exit status ${result.status}`);
+    throw new Error(`Player reference exporter failed: ${detail}`);
+  }
   const output = normalized(result.stdout);
   JSON.parse(output);
   return output;

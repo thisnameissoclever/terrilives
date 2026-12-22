@@ -97,3 +97,30 @@ test('CLI rejects unknown arguments even when invoked from another directory', (
   assert.match(result.stderr, /Unknown argument: --unknown/);
   assert.equal(result.stdout, '');
 });
+
+test('non-object review records and malformed reference shapes report schema errors', () => fixture((root, write) => {
+  for (const invalidReview of ['null', '[]', '42']) {
+    write('docs/player/reviewed-sources.json', invalidReview);
+    assert.deepEqual(checkReference(root), ['Invalid player guide source review record schema.']);
+  }
+  refreshReview(root);
+  for (const invalidReference of [
+    'null',
+    '{"schema_version":1,"actions":[],"needs":[],"tuning":{}}',
+    '{"schema_version":1,"actions":[],"needs":{},"tuning":[]}',
+  ]) {
+    write('docs/player/generated/reference.json', invalidReference);
+    assert.match(checkReference(root).join('\n'), /Invalid generated player reference schema\./);
+  }
+}));
+
+test('signal-terminated exporter failures report the signal instead of an empty message', () => {
+  assert.throws(
+    () => exportReference(tmpdir(), () => ({ status: null, signal: 'SIGKILL', stderr: '' })),
+    /terminated by SIGKILL/,
+  );
+  assert.throws(
+    () => exportReference(tmpdir(), () => ({ status: 2, signal: null, stderr: '   ' })),
+    /exit status 2/,
+  );
+});
