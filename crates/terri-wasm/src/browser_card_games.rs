@@ -1,5 +1,6 @@
 //! Binary view encoders for browser card-game UI state (issue #394).
 
+use crate::binary_wire::WireWriter;
 use terri_core::card_games::{SavedCardPhase, SavedCardReactionKind, SavedCheatMethod};
 use terri_sim::card_games::{
     CardCheatView, CardCompanionOption, CardDeclineReason, CardGameSessionView, CardGameSetupView,
@@ -7,48 +8,6 @@ use terri_sim::card_games::{
 };
 
 const WIRE_VERSION: u8 = 1;
-
-struct Writer(Vec<u8>);
-
-impl Writer {
-    fn new() -> Self {
-        Self(vec![WIRE_VERSION])
-    }
-
-    fn u8(&mut self, value: u8) {
-        self.0.push(value);
-    }
-
-    fn bool(&mut self, value: bool) {
-        self.0.push(u8::from(value));
-    }
-
-    fn u16(&mut self, value: u16) {
-        self.0.extend_from_slice(&value.to_le_bytes());
-    }
-
-    fn u32(&mut self, value: u32) {
-        self.0.extend_from_slice(&value.to_le_bytes());
-    }
-
-    fn i32(&mut self, value: i32) {
-        self.0.extend_from_slice(&value.to_le_bytes());
-    }
-
-    fn u64(&mut self, value: u64) {
-        self.0.extend_from_slice(&value.to_le_bytes());
-    }
-
-    fn f32(&mut self, value: f32) {
-        self.0.extend_from_slice(&value.to_le_bytes());
-    }
-
-    fn str(&mut self, value: &str) {
-        let len = u32::try_from(value.len()).unwrap_or(u32::MAX);
-        self.u32(len);
-        self.0.extend_from_slice(&value.as_bytes()[..len as usize]);
-    }
-}
 
 fn cheat_method_code(method: SavedCheatMethod) -> u8 {
     match method {
@@ -66,7 +25,7 @@ fn reaction_kind_code(kind: SavedCardReactionKind) -> u8 {
     }
 }
 
-fn write_reason(w: &mut Writer, reason: Option<CardDeclineReason>) {
+fn write_reason(w: &mut WireWriter, reason: Option<CardDeclineReason>) {
     let Some(reason) = reason else {
         w.u8(0);
         return;
@@ -99,23 +58,17 @@ fn write_reason(w: &mut Writer, reason: Option<CardDeclineReason>) {
     }
 }
 
-fn write_companion(w: &mut Writer, option: &CardCompanionOption) {
+fn write_companion(w: &mut WireWriter, option: &CardCompanionOption) {
     w.u32(option.sim_id);
     w.u32(option.entity);
     w.str(&option.name);
     w.u8(option.honesty);
-    match option.next_shift_tick {
-        Some(tick) => {
-            w.u8(1);
-            w.u64(tick);
-        }
-        None => w.u8(0),
-    }
+    w.opt_u64(option.next_shift_tick);
     w.bool(option.available);
     write_reason(w, option.reason);
 }
 
-fn write_participant(w: &mut Writer, participant: &CardParticipantView) {
+fn write_participant(w: &mut WireWriter, participant: &CardParticipantView) {
     w.u32(participant.sim_id);
     w.u32(participant.entity);
     w.str(&participant.name);
@@ -126,14 +79,14 @@ fn write_participant(w: &mut Writer, participant: &CardParticipantView) {
     w.i32(participant.friendship_gained_milli);
 }
 
-fn write_reaction(w: &mut Writer, reaction: &CardReactionView) {
+fn write_reaction(w: &mut WireWriter, reaction: &CardReactionView) {
     w.u32(reaction.speaker_sim_id);
     w.u32(reaction.target_sim_id);
     w.u8(reaction_kind_code(reaction.kind));
     w.u64(reaction.tick);
 }
 
-fn write_witness(w: &mut Writer, witness: &CardWitnessView) {
+fn write_witness(w: &mut WireWriter, witness: &CardWitnessView) {
     w.u32(witness.sim_id);
     w.u32(witness.entity);
     w.str(&witness.name);
@@ -141,7 +94,7 @@ fn write_witness(w: &mut Writer, witness: &CardWitnessView) {
     w.f32(witness.after_feeling);
 }
 
-fn write_cheat(w: &mut Writer, cheat: &CardCheatView) {
+fn write_cheat(w: &mut WireWriter, cheat: &CardCheatView) {
     w.u16(cheat.hand_number);
     w.u64(cheat.tick);
     w.u32(cheat.cheater_sim_id);
@@ -158,7 +111,7 @@ fn write_cheat(w: &mut Writer, cheat: &CardCheatView) {
     }
 }
 
-fn write_session(w: &mut Writer, session: &CardGameSessionView) {
+fn write_session(w: &mut WireWriter, session: &CardGameSessionView) {
     w.u64(session.session_id);
     w.u32(session.table);
     w.u32(session.host_sim_id);
@@ -175,13 +128,7 @@ fn write_session(w: &mut Writer, session: &CardGameSessionView) {
     w.u16(session.hand_total_ticks);
     w.u32(session.dealer_sim_id);
     w.u32(session.next_turn_sim_id);
-    match session.last_winner_sim_id {
-        Some(winner) => {
-            w.u8(1);
-            w.u32(winner);
-        }
-        None => w.u8(0),
-    }
+    w.opt_u32(session.last_winner_sim_id);
     w.bool(session.autonomous);
     w.u32(session.participants.len() as u32);
     for participant in &session.participants {
@@ -207,7 +154,7 @@ pub(crate) fn encode_setup(view: Option<&CardGameSetupView>) -> Vec<u8> {
     let Some(view) = view else {
         return Vec::new();
     };
-    let mut w = Writer::new();
+    let mut w = WireWriter::with_version(WIRE_VERSION);
     w.u32(view.table);
     w.u32(view.host);
     w.u32(view.host_sim_id);
@@ -222,23 +169,23 @@ pub(crate) fn encode_setup(view: Option<&CardGameSetupView>) -> Vec<u8> {
         write_companion(&mut w, companion);
     }
     write_reason(&mut w, view.host_reason);
-    w.0
+    w.into_bytes()
 }
 
 pub(crate) fn encode_session(view: Option<&CardGameSessionView>) -> Vec<u8> {
     let Some(view) = view else {
         return Vec::new();
     };
-    let mut w = Writer::new();
+    let mut w = WireWriter::with_version(WIRE_VERSION);
     write_session(&mut w, view);
-    w.0
+    w.into_bytes()
 }
 
 pub(crate) fn encode_sessions(views: &[CardGameSessionView]) -> Vec<u8> {
-    let mut w = Writer::new();
+    let mut w = WireWriter::with_version(WIRE_VERSION);
     w.u32(views.len() as u32);
     for view in views {
         write_session(&mut w, view);
     }
-    w.0
+    w.into_bytes()
 }

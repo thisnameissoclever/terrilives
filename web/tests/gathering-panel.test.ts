@@ -153,9 +153,9 @@ class BinaryWriter {
     this.out.push(...new Uint8Array(b));
     return this;
   }
-  i64(v: number) {
+  i64(v: number | bigint) {
     const b = new ArrayBuffer(8);
-    new DataView(b).setBigInt64(0, BigInt(v), true);
+    new DataView(b).setBigInt64(0, typeof v === 'bigint' ? v : BigInt(v), true);
     this.out.push(...new Uint8Array(b));
     return this;
   }
@@ -325,6 +325,59 @@ describe('gatherings codec', () => {
     expect(hood.neighbors[0]?.locationKind).toBe('visiting');
     expect(hood.neighbors[0]?.onLotEntity).toBe(20);
   });
+
+  it('rejects malformed booleans, unsafe i64 values, non-finite floats, invalid UTF-8, and unknown wire tags', () => {
+    const plannerBytes = (activeFlag: number, foodCost: bigint, feeling: number, nameBytes?: number[]) => {
+      const w = new BinaryWriter()
+        .u32(2).u32(2);
+      if (nameBytes) {
+        w.u32(nameBytes.length);
+        for (const byte of nameBytes) w.u8(byte);
+      } else {
+        w.str('Casey');
+      }
+      const raw = w.u32(18).u32(16).u32(3).i64(foodCost).i64(18200n).u8(activeFlag)
+        .u32(1).u32(10001).str('Nell Park').str('Park').str('14 Cedar').str('Bus driver')
+        .str('Day').bool(false).bool(false).f32(feeling).bool(true).optStr(null)
+        .optStr(null).optU32(null).optStr(null)
+        .bytes();
+      return raw;
+    };
+
+    expect(() => decodeGatheringPlanner(plannerBytes(2, 900n, 0.5))).toThrow(/boolean/i);
+    expect(() => decodeGatheringPlanner(plannerBytes(0, BigInt(Number.MAX_SAFE_INTEGER) + 2n, 0.5))).toThrow(/safe range/i);
+    expect(() => decodeGatheringPlanner(plannerBytes(0, 900n, Number.NaN))).toThrow(/float/i);
+    expect(() => decodeGatheringPlanner(plannerBytes(0, 900n, Number.POSITIVE_INFINITY))).toThrow(/float/i);
+    expect(() => decodeGatheringPlanner(plannerBytes(0, 900n, 0.5, [0xff]))).toThrow();
+
+    const badPhase = new BinaryWriter()
+      .u64(1n).str('Dinner').u32(2).str('Casey').u8(99).u64(1n).u64(2n)
+      .i64(100).bool(false).u16(0).u16(0).bool(false).u32(0).u32(0).bytes();
+    expect(() => decodeActiveGathering(badPhase)).toThrow(/phase/i);
+
+    const badStatus = new BinaryWriter()
+      .u64(1n).str('Dinner').u32(2).str('Casey').u8(2).u64(1n).u64(2n)
+      .i64(100).bool(false).u16(0).u16(0).bool(false)
+      .u32(1).u32(10001).optU32(null).str('Nell').str('14 Cedar').str('Bus driver')
+      .optU32(null).u8(99).u8(0).str('Goal').optStr(null).bool(false).bool(false).u32(0)
+      .u32(0).bytes();
+    expect(() => decodeActiveGathering(badStatus)).toThrow(/status/i);
+
+    const badDecline = new BinaryWriter()
+      .u64(1n).str('Dinner').u32(2).str('Casey').u8(2).u64(1n).u64(2n)
+      .i64(100).bool(false).u16(0).u16(0).bool(false)
+      .u32(1).u32(10001).optU32(null).str('Nell').str('14 Cedar').str('Bus driver')
+      .optU32(null).u8(1).u8(99).str('Goal').optStr(null).bool(false).bool(false).u32(0)
+      .u32(0).bytes();
+    expect(() => decodeActiveGathering(badDecline)).toThrow(/decline/i);
+
+    const badLocation = new BinaryWriter()
+      .u32(4).u32(3).u32(3).u32(1)
+      .u32(10001).str('Nell').str('Park').str('14 Cedar').str('orbit').str('In orbit')
+      .str('neighborhood').str('Bus driver').str('Day').optStr(null).u16(0).f32(0)
+      .bool(true).str('Summary').optU32(null).bytes();
+    expect(() => decodeNeighborhoodOverview(badLocation)).toThrow(/location/i);
+  });
 });
 
 describe('visitor isolation and menus', () => {
@@ -392,7 +445,7 @@ describe('visitor isolation and menus', () => {
       selectedIndex: () => 1,
       entityName: () => 'Dining table',
       interactionLabels: () => ['Sit', 'Eat'],
-      tableActions: () => new Uint32Array([1, 1]),
+      tableActions: () => new Uint32Array([0, 1]),
       activeGathering: () => active,
     };
     const idleMenu = surfaceMenuEntries(base, 5);

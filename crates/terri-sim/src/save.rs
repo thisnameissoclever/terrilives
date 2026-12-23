@@ -2210,7 +2210,7 @@ fn validate_flyout_row(
 ) -> Result<(), SaveError> {
     reject_impossible_pre_aquarium_bike_row(object, row, pre_aquarium_bike)?;
     let id = resolve_object(pack, object)?;
-    if terri_data::is_latest_pre_books_pack(pack) && object == "dining_table" && row == 1 {
+    if row == 1 && crate::dining::has_historical_table_meal(pack.object(id)) {
         return Ok(());
     }
     let rows = crate::action_rows::rows(pack, id).len();

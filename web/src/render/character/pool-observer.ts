@@ -64,6 +64,13 @@ export function observePoolSource(fixture:PoolFixtureV1,surfaces:readonly PoolSu
   return registerSourceObservation(fixture,observation,location,record.limbs,sourceKey);
 }
 
+/** Observe caller-supplied physical surfaces without computing unused legacy contact reports. */
+export function observePoolPhysicalSource(fixture:PoolFixtureV1,surfaces:readonly PoolSurfaceInput[],location:PoolSourceLocation):PoolObservation {
+  const record=poolSourceRecord(fixture,location),sourceKey=poolOwnsObservationRows(fixture,surfaces)?undefined:canonicalPoolValue(record);
+  const observation=observePoolGeometry(fixture,surfaces,{kind:'source-references',limbs:record.limbs});
+  return registerSourceObservation(fixture,observation,location,record.limbs,sourceKey);
+}
+
 /** Observe the active owned rows for physical and finite-patch admission. */
 export function observeOwnedPoolPhysicalSource(fixture:PoolFixtureV1,surfaces:readonly PoolSurfaceInput[],location:PoolSourceLocation):PoolObservation {
   const record=poolSourceRecord(fixture,location);
