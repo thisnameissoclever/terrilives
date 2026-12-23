@@ -8,10 +8,10 @@
   let storage;try{storage=window.localStorage;}catch{}
   function read(){try{
     const raw=storage?.getItem(KEY);if(!raw||raw.length>MAX_STORE)return [];
-    const saved=JSON.parse(raw);return saved.version===1&&Array.isArray(saved.attempts)
-      ?saved.attempts.filter(row=>row&&['loading','ready','failed'].includes(row.state)).slice(-3):[];
+    const saved=JSON.parse(raw);return saved&&typeof saved==='object'&&saved.version===1&&Array.isArray(saved.attempts)
+      ?saved.attempts.filter(row=>row&&typeof row==='object'&&!Array.isArray(row)&&['loading','ready','failed'].includes(row.state)).slice(-3):[];
   }catch{return [];}}
-  function path(value){if(typeof value!=='string'||!value)return '';try{return new URL(value,window.location.href).pathname.slice(0,512);}catch{return '';}}
+  function path(value){if(typeof value!=='string'||!value)return '';try{const parsed=new URL(value,window.location.href);return parsed.protocol==='data:'?'data:':parsed.pathname.slice(0,512);}catch{return '';}}
   const coordinate=value=>typeof value==='number'&&Number.isFinite(value)?Math.max(0,Math.floor(value)):undefined;
   const sourceDetails=value=>value?{operation:text(value.operation,80)||undefined,context:text(value.context,512)||undefined,path:path(value.path),line:coordinate(value.line),column:coordinate(value.column)}:undefined;
   const size=value=>JSON.stringify(value).length;
@@ -52,6 +52,7 @@
     if(attempt.error)result.error={name:fitText(attempt.error.name,64),message:fitText(attempt.error.message,160)};
     return result;
   }
+  const EXCLUDED_KEY=/(?:^|[-_])(?:authorization|cookie|password|passwd|secret|token)$|(?:authorization|cookie|password|passwd|secret|api[-_]?key|(?:access|refresh|id|auth|bearer|session)[-_]?token|household[-_]?save)$/i;
   function valueText(value,limit=1024){
     try{
       const seen=new Set();
@@ -59,20 +60,22 @@
         if(typeof item==='string')return text(item,limit);
         if(typeof item==='bigint')return String(item);
         if(!item||typeof item!=='object')return typeof item==='function'?'[function]':item;
-        if(seen.has(item))return '[circular]';seen.add(item);
         if(ArrayBuffer.isView(item))return `[${item.constructor.name}: ${item.byteLength} bytes]`;
         if(item instanceof ArrayBuffer)return `[ArrayBuffer: ${item.byteLength} bytes]`;
+        if(seen.has(item))return '[circular]';
         if(depth>2)return '[nested value]';
-        if(Array.isArray(item))return item.slice(0,12).map(child=>bounded(child,depth+1));
-        const result=Object.fromEntries(Object.keys(item).slice(0,16).map(key=>[key,
-          /^(authorization|cookie|password|access[_-]?token|refresh[_-]?token|secret|api[_-]?key|householdSave)$/i.test(key)
-            ?'[excluded]':bounded(item[key],depth+1)]));
-        if(typeof item.message==='string'){
-          result.name=text(item.name,160)||item.constructor?.name||'Error';result.message=text(item.message,limit);
-          if(typeof item.stack==='string')result.stack=text(item.stack,768);
-          if(item.cause!==undefined)result.cause=bounded(item.cause,depth+1);
-        }
-        return result;
+        seen.add(item);
+        try{
+          if(Array.isArray(item))return item.slice(0,12).map(child=>bounded(child,depth+1));
+          const result=Object.fromEntries(Object.keys(item).slice(0,16).map(key=>[key,
+            EXCLUDED_KEY.test(key)?'[excluded]':bounded(item[key],depth+1)]));
+          if(typeof item.message==='string'){
+            result.name=text(item.name,160)||item.constructor?.name||'Error';result.message=text(item.message,limit);
+            if(typeof item.stack==='string')result.stack=text(item.stack,768);
+            if(item.cause!==undefined)result.cause=bounded(item.cause,depth+1);
+          }
+          return result;
+        }finally{seen.delete(item);}
       }
       const result=typeof value==='string'?value:JSON.stringify(bounded(value));
       return text(result??String(value),limit);

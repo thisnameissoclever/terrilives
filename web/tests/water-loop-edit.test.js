@@ -56,3 +56,18 @@ test('rejects invalid or mismatched channels and invalid overlaps before editing
     expect(() => conditionWaterLoop([new Float32Array(8)], overlap)).toThrow(/Invalid/);
   }
 });
+
+test('encodeWaterWave rejects empty, excessive, mismatched, and non-finite channels', () => {
+  const invalid = [
+    [],
+    [new Float32Array(0)],
+    [new Float32Array(2), new Float32Array(2), new Float32Array(2)],
+    [new Float32Array(4), new Float32Array(3)],
+    [Float32Array.of(0, NaN, 0)],
+    [Float32Array.of(0, Infinity, 0)],
+    [Float32Array.of(0, -Infinity, 0)],
+  ];
+  for (const channels of invalid) {
+    expect(() => encodeWaterWave(channels)).toThrow(/Invalid/);
+  }
+});

@@ -1,10 +1,16 @@
-// Offline asset preparation only. This module is not imported by the game.
-export function conditionWaterLoop(channels, overlapFrames) {
+function validateWaveChannels(channels, { requireUnitRange = false } = {}) {
   if (!Array.isArray(channels) || channels.length < 1 || channels.length > 2 ||
       !channels.every(channel => channel instanceof Float32Array && channel.length > 0 &&
         channel.length <= 480_000 && channel.length === channels[0].length &&
-        channel.every(value => Number.isFinite(value) && Math.abs(value) <= 1)) ||
-      !Number.isInteger(overlapFrames) || overlapFrames < 2 || overlapFrames * 2 >= channels[0].length) {
+        channel.every(value => Number.isFinite(value) && (!requireUnitRange || Math.abs(value) <= 1)))) {
+    throw new Error('Invalid channels or loop overlap');
+  }
+}
+
+// Offline asset preparation only. This module is not imported by the game.
+export function conditionWaterLoop(channels, overlapFrames) {
+  validateWaveChannels(channels, { requireUnitRange: true });
+  if (!Number.isInteger(overlapFrames) || overlapFrames < 2 || overlapFrames * 2 >= channels[0].length) {
     throw new Error('Invalid channels or loop overlap');
   }
   const length = channels[0].length;
@@ -23,6 +29,7 @@ export function conditionWaterLoop(channels, overlapFrames) {
 
 // Fixed 48 kHz signed PCM16 export; no normalization, gain boost or dithering.
 export function encodeWaterWave(channels) {
+  validateWaveChannels(channels);
   const frames = channels[0].length;
   const channelCount = channels.length;
   const bytes = new Uint8Array(44 + frames * channelCount * 2);

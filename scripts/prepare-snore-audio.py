@@ -21,6 +21,7 @@ FFmpeg's MP3 decoder can differ slightly between versions, so a rerun may not
 be byte-identical; web/tests/snore-audio-assets.test.js pins the committed
 files' hashes and must be updated with any regenerated output.
 """
+import os
 import shutil
 import subprocess
 import wave
@@ -37,6 +38,7 @@ WINDOWS = [(1.9, 6.0), (7.6, 11.8), (14.6, 19.0), (20.2, 25.4), (25.9, 29.6)]
 TARGET_ACTIVE_RMS = 0.1
 FADE_IN_SECONDS = 0.05
 FADE_OUT_SECONDS = 0.4
+WIN_HIDE = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
 
 
 def decode(start, end):
@@ -44,6 +46,8 @@ def decode(start, end):
     if ffmpeg is None:
         raise SystemExit("ffmpeg is not on PATH")
     duration = end - start
+    if duration <= FADE_IN_SECONDS + FADE_OUT_SECONDS:
+        raise ValueError(f"snore window duration {duration:.3f}s must exceed combined fade length")
     filters = ",".join([
         "highpass=f=40",
         "lowpass=f=1200:poles=2",
@@ -54,15 +58,22 @@ def decode(start, end):
     raw = subprocess.run(
         [ffmpeg, "-v", "error", "-ss", f"{start}", "-t", f"{duration}", "-i", str(SOURCE),
          "-af", filters, "-ac", "1", "-ar", str(RATE), "-f", "f32le", "-"],
-        check=True, capture_output=True).stdout
+        check=True, capture_output=True, **WIN_HIDE).stdout
     return np.frombuffer(raw, dtype="<f4").astype(np.float64)
 
 
 def active_rms(samples):
     """RMS of the 50 ms frames within 20 dB of the loudest: the snore itself."""
     hop = RATE // 20
-    frames = np.array([np.sqrt(np.mean(samples[i:i + hop] ** 2)) for i in range(0, len(samples) - hop, hop)])
-    loud = frames[frames > frames.max() * 0.1]
+    if len(samples) < hop:
+        raise ValueError("snore sample buffer is shorter than one 50 ms RMS frame")
+    if not np.all(np.isfinite(samples)):
+        raise ValueError("snore sample buffer contains non-finite values")
+    frames = np.array([np.sqrt(np.mean(samples[i:i + hop] ** 2)) for i in range(0, len(samples) - hop + 1, hop)])
+    peak_frame = float(frames.max())
+    if peak_frame <= 0:
+        raise ValueError("snore sample buffer is silent")
+    loud = frames[frames > peak_frame * 0.1]
     return float(np.sqrt(np.mean(loud ** 2)))
 
 
@@ -81,8 +92,8 @@ def main():
         samples = decode(start, end)
         samples *= TARGET_ACTIVE_RMS / active_rms(samples)
         peak = float(np.abs(samples).max())
-        if peak >= 1:
-            raise SystemExit(f"snore {index} would clip at peak {peak:.3f}")
+        if not np.isfinite(peak) or peak >= 1:
+            raise SystemExit(f"snore {index} would clip or overflow at peak {peak:.3f}")
         path = OUTPUT_DIR / f"snore-{index}.wav"
         write(path, samples)
         print(f"{path.relative_to(ROOT)}  {len(samples) / RATE:.2f} s  peak {peak:.3f}")

@@ -38,6 +38,12 @@ class CoveragePayloadTests(unittest.TestCase):
         self.assertEqual(keyed['3']['offset'], 8)
         with self.assertRaises(ValueError):
             restore({**placed[0], 'offset': len(data) - 1}, data)
+        for bad_offset in (-4, 2, True):
+            with self.assertRaisesRegex(ValueError, 'non-negative aligned integer'):
+                restore({**placed[0], 'offset': bad_offset}, data)
+        for bad_box in ([4, 0, 2, 1], [4, 3, 2, 1]):
+            with self.assertRaisesRegex(ValueError, 'negative dimensions'):
+                restore({**placed[0], 'box': bad_box}, data)
 
     def test_compression_is_plain_gzip_with_a_fixed_header(self):
         data = bytes(range(256)) * 300

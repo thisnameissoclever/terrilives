@@ -321,3 +321,62 @@ it('loads the recorder before the game module and provides a standalone report p
   expect(page).not.toContain('type="module"');
   expect(page).not.toMatch(/<canvas|wasm|main\.ts/);
 });
+
+it('serializes shared non-circular objects while still marking true cycles',()=>{
+  const run=boot();
+  const shared={label:'shared-leaf'};
+  const cycle:Record<string,unknown>={label:'loop'};
+  cycle.self=cycle;
+  run.console.info('DAG check',{first:shared,second:shared,cycle});
+  const line=run.report().attempts[0].logs.find((row:{message:string})=>row.message.includes('DAG check')).message;
+  expect(line).toContain('"first":{"label":"shared-leaf"}');
+  expect(line).toContain('"second":{"label":"shared-leaf"}');
+  expect(line).toContain('"self":"[circular]"');
+});
+
+it('redacts composite credential and save keys without hiding benign diagnostics',()=>{
+  const run=boot();
+  run.console.info('Header check',{
+    'x-api-key':'api-key-secret-1',
+    'proxy-authorization':'Basic secret-auth-2',
+    'set-cookie':'cookie-secret-3',
+    session_cookie:'session-secret-4',
+    client_secret:'client-secret-5',
+    user_password:'password-secret-6',
+    id_token:'id-token-secret-7',
+    authToken:'auth-token-secret-8',
+    bearer_token:'bearer-token-secret-9',
+    household_save:'household-save-bytes-10',
+    tokenCount:4,
+    cookieEnabled:true,
+  });
+  const raw=run.values.get(key)!;
+  for(const secret of [
+    'api-key-secret-1',
+    'Basic secret-auth-2',
+    'cookie-secret-3',
+    'session-secret-4',
+    'client-secret-5',
+    'password-secret-6',
+    'id-token-secret-7',
+    'auth-token-secret-8',
+    'bearer-token-secret-9',
+    'household-save-bytes-10',
+  ]){
+    expect(raw).not.toContain(secret);
+  }
+  expect(raw).toContain('\\"tokenCount\\":4');
+  expect(raw).toContain('\\"cookieEnabled\\":true');
+});
+
+it('redacts data URLs in source paths and rejects array-typed attempts in storage',()=>{
+  const run=boot();
+  run.emit('error',{error:new Error('Inline failure'),filename:'data:text/javascript;base64,c2VjcmV0LXBheWxvYWQ=',lineno:1,colno:1});
+  expect(run.report().attempts[0].error.source.path).toBe('data:');
+  expect(run.values.get(key)).not.toContain('c2VjcmV0LXBheWxvYWQ');
+
+  const rawWithArray=JSON.stringify({version:1,attempts:[[],{state:'ready',phase:'Valid'}]});
+  const loaded=boot(rawWithArray);
+  expect(loaded.report().attempts).toHaveLength(2);
+  expect(loaded.report().attempts[0]).toMatchObject({state:'ready',phase:'Valid'});
+});
