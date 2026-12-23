@@ -1,78 +1,15 @@
 //! Binary view encoders for browser career shift minigame offers and summaries (issue #397).
 
+use crate::binary_wire::WireWriter;
 use terri_sim::career_minigames::{ActiveCareerOfferView, CareerMinigameSummaryView};
 
 const WIRE_VERSION: u8 = 1;
-
-struct Writer(Vec<u8>);
-
-impl Writer {
-    fn new() -> Self {
-        Self(vec![WIRE_VERSION])
-    }
-
-    fn bool(&mut self, value: bool) {
-        self.0.push(u8::from(value));
-    }
-
-    fn u16(&mut self, value: u16) {
-        self.0.extend_from_slice(&value.to_le_bytes());
-    }
-
-    fn u32(&mut self, value: u32) {
-        self.0.extend_from_slice(&value.to_le_bytes());
-    }
-
-    fn i64(&mut self, value: i64) {
-        self.0.extend_from_slice(&value.to_le_bytes());
-    }
-
-    fn u64(&mut self, value: u64) {
-        self.0.extend_from_slice(&value.to_le_bytes());
-    }
-
-    fn str(&mut self, value: &str) {
-        let len = u32::try_from(value.len()).unwrap_or(u32::MAX);
-        self.u32(len);
-        self.0.extend_from_slice(&value.as_bytes()[..len as usize]);
-    }
-
-    fn opt_u64(&mut self, value: Option<u64>) {
-        match value {
-            Some(v) => {
-                self.bool(true);
-                self.u64(v);
-            }
-            None => self.bool(false),
-        }
-    }
-
-    fn opt_i64(&mut self, value: Option<i64>) {
-        match value {
-            Some(v) => {
-                self.bool(true);
-                self.i64(v);
-            }
-            None => self.bool(false),
-        }
-    }
-
-    fn opt_str(&mut self, value: Option<&str>) {
-        match value {
-            Some(s) => {
-                self.bool(true);
-                self.str(s);
-            }
-            None => self.bool(false),
-        }
-    }
-}
 
 pub fn encode_active_offer(view: Option<&ActiveCareerOfferView>) -> Vec<u8> {
     let Some(view) = view else {
         return Vec::new();
     };
-    let mut w = Writer::new();
+    let mut w = WireWriter::with_version(WIRE_VERSION);
     w.u64(view.offer_id);
     w.u32(view.entity);
     w.u32(view.sim.0);
@@ -92,11 +29,11 @@ pub fn encode_active_offer(view: Option<&ActiveCareerOfferView>) -> Vec<u8> {
     w.u64(view.offered_at_tick);
     w.u64(view.shift_start_tick);
     w.u64(view.shift_end_tick);
-    w.0
+    w.into_bytes()
 }
 
 pub fn encode_summary(view: &CareerMinigameSummaryView) -> Vec<u8> {
-    let mut w = Writer::new();
+    let mut w = WireWriter::with_version(WIRE_VERSION);
     w.bool(view.offers_enabled);
     w.bool(view.has_active_offer_for_sim);
     w.opt_u64(view.active_offer_id);
@@ -120,5 +57,5 @@ pub fn encode_summary(view: &CareerMinigameSummaryView) -> Vec<u8> {
         }
         None => w.bool(false),
     }
-    w.0
+    w.into_bytes()
 }

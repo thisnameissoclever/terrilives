@@ -24,7 +24,7 @@ import {solveCertifiedPoolRail} from './pool-rail-construction-arithmetic.js';
 import {solvePoolHierarchyLimb,type PoolHierarchy} from './pool-canonical-pose.js';
 import {configuredPoolChainReach} from './pool-entry-domain.js';
 import {posedCageSurface} from './geometry-proof.js';
-import {observeOwnedPoolPhysicalSource,observePoolSource,type PoolObservation,type PoolSurfaceInput} from './pool-observer.js';
+import {observeOwnedPoolPhysicalSource,observePoolPhysicalSource,type PoolObservation,type PoolSurfaceInput} from './pool-observer.js';
 import {derivePoolSupportArithmetic,derivePoolApproachClearanceArithmetic,type PoolContactArithmetic} from './pool-support-arithmetic.js';
 import {derivePoolRailArithmetic} from './pool-rail-support-arithmetic.js';
 import {poolFootOverlapsTread} from './pool-tread-footprint.js';
@@ -564,7 +564,7 @@ function observe(source:PoolCycleSource,left:PoolPoseProgram,right:PoolPoseProgr
  }
  const surfaces=posedSurfaces();
  if(owner)owner.active={identity:Object.freeze({}),rows:surfaces,replay};
- const observation=owner?observeOwnedPoolPhysicalSource(fixture,surfaces,location):observePoolSource(fixture,surfaces,location);
+ const observation=owner?observeOwnedPoolPhysicalSource(fixture,surfaces,location):observePoolPhysicalSource(fixture,surfaces,location);
  if(owner)owner.active!.observation=observation;
  const arithmetic:PoolContactArithmetic[]=constructed.flatMap<PoolContactArithmetic>(c=>c.frame?[derivePoolSupportArithmetic(fixture,surfaces[0],cages[0],replay,c.patch,record.limbs[c.limb],c.frame,observation)]:c.rail?[derivePoolRailArithmetic(fixture,surfaces[0],cages[0],replay,c.patch,record.limbs[c.limb],c.rail,observation)]:c.approach?[derivePoolApproachClearanceArithmetic(fixture,surfaces[0],cages[0],replay,c.patch,record.limbs[c.limb],c.limb as PoolFoot,c.approach.frame,c.approach.plan,observation)]:[]);
  const admission=observePoolPatchSupports(fixture,surfaces,constructed.map(c=>({patch:c.patch,support:record.limbs[c.limb],phase:location.phase})),observation,arithmetic);

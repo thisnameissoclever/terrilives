@@ -549,25 +549,25 @@ fn a_save_mid_walk_and_mid_return_continues_identically() {
     }
 }
 
-/// This test was written for the case traced in
-/// `docs/specs/2026-11-19-late-book-returns-verification.md`: in the shipped
-/// household at world seed 11, Casey was reading across the house when her
-/// shift started at tick 9960, walked the book back for an hour and, before
-/// the book return cap, left 66 minutes late.
-///
-/// Main's mood changes and then the study desk chair's new seat approaches
-/// moved the household, so seed 11 no longer has Casey carrying a book back
-/// at a shift start. Of seeds 0 to 39, seed 12 is the first where she is, at
-/// her start at tick 7080. She leaves at 7140, the start plus the limit, with
-/// the book on the floor, and a housemate shelves it at tick 7198. On this
-/// tree, with the cap forced false, seed 12 fails because she leaves at 7141
-/// instead. Manual, like the other long shipped-household runs: about 7,200
-/// ticks, five game days. Run with `--release --ignored`.
-#[test]
-#[ignore = "manual check: about five game days; run with --release and --ignored"]
-fn seed_12_casey_leaves_at_the_limit_and_her_book_is_shelved() {
-    const CASEY_START: u64 = 7080;
-    let mut sim = Sim::new_from_shipped_lot_with_seed(12);
+/// Replaces the earlier seed-12 search from
+/// `docs/specs/2026-11-19-late-book-returns-verification.md`, which drifted to
+/// a one-tick guard margin as household schedules changed. This builds the
+/// late return directly in the shipped household by expanding the south yard,
+/// placing an armchair far from the shipped bookcase, and asserting both
+/// Casey's shift-start precondition and a wide uncapped departure margin.
+fn shipped_casey_late_return_world(capped: bool) -> (Sim, Entity, SimId, u64, u64) {
+    let mut sim = Sim::new_from_shipped_lot();
+    sim.world_mut()
+        .insert_resource(Funds::from_dollars(1_000_000));
+    let mut pack = sim.world().resource::<Content>().0.clone();
+    let limit = u64::from(pack.tuning.work_lateness_limit_ticks);
+    let day_ticks = u64::from(pack.tuning.day_ticks);
+    if !capped {
+        pack.tuning.work_lateness_limit_ticks = 0;
+    }
+    let content = Content(Box::leak(Box::new(pack)));
+    sim.world_mut().insert_resource(content);
+
     let casey = sim
         .world_mut()
         .query::<(Entity, &SimName)>()
@@ -575,42 +575,198 @@ fn seed_12_casey_leaves_at_the_limit_and_her_book_is_shelved() {
         .find(|(_, name)| name.0 == "Casey")
         .map(|(entity, _)| entity)
         .expect("the shipped household has Casey");
-    let limit = u64::from(
-        sim.world()
-            .resource::<Content>()
-            .0
-            .tuning
-            .work_lateness_limit_ticks,
+    let casey_id = *sim.world().get::<SimId>(casey).unwrap();
+    sim.world_mut().entity_mut(casey).insert(Career(0));
+    issue(
+        &mut sim,
+        SimCommand::SetCareerAutonomy {
+            change: false,
+            search: false,
+        },
     );
-    while now(&sim) <= CASEY_START {
-        sim.tick();
+    sim.flush_commands();
+
+    sim.begin_build().unwrap();
+    for _ in 0..4 {
+        issue(&mut sim, SimCommand::BuyLand { side: 1 });
+        sim.flush_commands();
+        assert!(
+            sim.world()
+                .resource::<crate::placement::LotEditState>()
+                .last_land_result
+                .unwrap()
+                .reason
+                .is_none(),
+            "south land expansion succeeds"
+        );
     }
+    let armchair = content.0.find("armchair").unwrap();
+    issue(
+        &mut sim,
+        SimCommand::BuyObject {
+            definition: armchair.0,
+            x: 18,
+            y: 52,
+            facing: content.0.object(armchair).base_facing,
+        },
+    );
+    sim.flush_commands();
+    assert!(
+        sim.world()
+            .resource::<crate::placement::LotEditState>()
+            .last_purchase_result
+            .unwrap()
+            .reason
+            .is_none(),
+        "far armchair placement succeeds"
+    );
+    let review = sim
+        .prepare_build_commit(crate::rooms::RoomChoices::default())
+        .unwrap();
+    sim.commit_build_with_access_ack(review.token).unwrap();
+    sim.end_build().unwrap();
+
+    let far = sim
+        .world_mut()
+        .query::<(Entity, &SmartObject, &Position)>()
+        .iter(sim.world())
+        .find(|(_, obj, pos)| {
+            obj.0 == armchair && pos.x.round() as u32 == 18 && pos.y.round() as u32 == 52
+        })
+        .map(|(entity, _, _)| entity)
+        .expect("far armchair exists after Build confirm");
+    let shelf = sim
+        .world_mut()
+        .query::<(Entity, &SmartObject)>()
+        .iter(sim.world())
+        .find(|(_, obj)| content.0.object(obj.0).shelf_capacity > 0)
+        .map(|(entity, _)| entity)
+        .expect("the shipped household has a bookcase");
+    let title = sim
+        .book_copies()
+        .iter()
+        .find(|copy| matches!(copy.location, BookLocation::Shelf(_)))
+        .map(|copy| copy.title_id.clone())
+        .unwrap_or_else(|| {
+            let first = content.0.books[0].id.clone();
+            purchase(&mut sim, Some(shelf), &first);
+            first
+        });
+
+    let residents: Vec<Entity> = sim
+        .world_mut()
+        .query_filtered::<Entity, With<Agent>>()
+        .iter(sim.world())
+        .collect();
+    for resident in &residents {
+        sim.world_mut()
+            .entity_mut(*resident)
+            .insert(Needs::all_at(80.0));
+    }
+
+    read(&mut sim, casey, far, &title, false);
+    until(&mut sim, casey, ReadingStage::Read);
+    make_autonomous(&mut sim, casey);
+
+    let (shift_start, _) = crate::shifts::next_start(sim.world(), content.0, casey, now(&sim), 7)
+        .expect("Casey has a scheduled shift within seven days");
+    for resident in residents {
+        sim.world_mut()
+            .entity_mut(resident)
+            .insert(Needs::all_at(80.0));
+    }
+    sim.world_mut().resource_mut::<SimClock>().tick = shift_start - 1;
+    assert_eq!(
+        stage(&sim, casey),
+        Some(ReadingStage::Read),
+        "Casey is reading right before her shift starts"
+    );
+    assert!(
+        sim.book_copies().iter().any(
+            |copy| matches!(copy.location, BookLocation::Carried(holder) if holder == casey_id)
+        ),
+        "Casey is holding a book right before her shift starts"
+    );
+
+    sim.tick();
+    assert_eq!(now(&sim), shift_start);
+    assert!(
+        sim.book_copies().iter().any(
+            |copy| matches!(copy.location, BookLocation::Carried(holder) if holder == casey_id)
+        ),
+        "Casey is still carrying her book at shift start"
+    );
     assert!(
         matches!(
             stage(&sim, casey),
             Some(ReadingStage::Return | ReadingStage::WaitingReturn)
         ),
-        "the case under test: Casey walks a book back when her shift starts"
+        "Casey started returning her book at shift start"
     );
-    let left = departure(&mut sim, casey, 200);
-    assert_eq!(left, CASEY_START + limit, "Casey left at the limit");
-    let dropped = sim
+    (sim, casey, casey_id, shift_start, limit.max(day_ticks))
+}
+
+#[test]
+fn shipped_household_casey_leaves_at_the_limit_and_her_book_is_shelved() {
+    let (mut capped, casey, _casey_id, shift_start, day_ticks) =
+        shipped_casey_late_return_world(true);
+    let limit = u64::from(
+        capped
+            .world()
+            .resource::<Content>()
+            .0
+            .tuning
+            .work_lateness_limit_ticks,
+    );
+    let left = departure(&mut capped, casey, limit + 200);
+    assert_eq!(left, shift_start + limit, "Casey left at the limit");
+    let dropped = capped
         .book_copies()
         .iter()
         .find(|copy| on_the_floor(copy))
         .map(|copy| copy.id)
-        .expect("her book is on the floor");
+        .expect("Casey's book is on the floor");
     let mut shelved = None;
-    for _ in 0..1440 {
-        sim.tick();
-        let book = sim.book_copies().iter().find(|c| c.id == dropped).unwrap();
+    for _ in 0..day_ticks {
+        capped.tick();
+        let book = capped
+            .book_copies()
+            .iter()
+            .find(|copy| copy.id == dropped)
+            .unwrap();
         if matches!(book.location, BookLocation::Shelf(_)) {
-            shelved = Some(now(&sim));
+            shelved = Some(now(&capped));
             break;
         }
     }
-    let shelved = shelved.expect("a housemate shelved the book within a day");
-    eprintln!("Casey left at {left}; her book was shelved at tick {shelved}");
+    shelved.expect("a shipped housemate shelved the dropped book within a day");
+
+    let (mut uncapped, uncapped_casey, uncapped_casey_id, uncapped_start, _) =
+        shipped_casey_late_return_world(false);
+    let uncapped_book = uncapped
+        .book_copies()
+        .iter()
+        .find(|copy| {
+            matches!(copy.location, BookLocation::Carried(holder) if holder == uncapped_casey_id)
+        })
+        .map(|copy| copy.id)
+        .expect("Casey is carrying her book at shift start");
+    let uncapped_left = departure(&mut uncapped, uncapped_casey, limit + 400);
+    assert!(
+        uncapped_left >= uncapped_start + limit + 30,
+        "expected at least a 30-tick guard margin without the cap; left at {uncapped_left} vs limit {}",
+        uncapped_start + limit
+    );
+    let returned = uncapped
+        .book_copies()
+        .iter()
+        .find(|copy| copy.id == uncapped_book)
+        .expect("Casey's book still exists");
+    assert!(
+        matches!(returned.location, BookLocation::Shelf(_)),
+        "without the cap, Casey shelves her book before leaving; got {:?}",
+        returned.location
+    );
 }
 
 /// A critical need comes before a floor book, and so does an open shift:

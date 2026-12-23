@@ -159,9 +159,8 @@ pub(super) fn capture_origins(
                     interactions: {
                         let mut rows: Vec<_> =
                             object.interactions.iter().map(|a| a.id.clone()).collect();
-                        if terri_data::is_latest_pre_books_pack(pack) && object.id == "dining_table"
-                        {
-                            rows.push("take_prepared_food".into());
+                        if crate::dining::has_historical_table_meal(object) {
+                            rows.push(crate::dining::TAKE_PREPARED_FOOD.into());
                         }
                         rows
                     },
@@ -217,7 +216,7 @@ fn unique<'a>(values: impl IntoIterator<Item = &'a str>) -> Result<(), SaveError
 }
 
 struct ModelRows {
-    interactions: Vec<u32>,
+    interactions: Vec<Option<u32>>,
     flyout: Vec<u32>,
 }
 
@@ -313,7 +312,9 @@ pub(super) fn remap(
     for source in &manifest.objects {
         let definition = pack.find(&source.model).ok_or(invalid)?;
         let object = pack.object(definition);
-        if source.structure != object_structure(object, !migration) {
+        if source.structure
+            != object_structure(object, !migration && !terri_data::is_pre_books_pack(pack))
+        {
             return Err(SaveError::IncompatibleContent);
         }
         unique(source.required_roles.iter().map(String::as_str))?;
@@ -327,22 +328,26 @@ pub(super) fn remap(
         }
         unique(source.interactions.iter().map(String::as_str))?;
         unique(source.advertised_chains.iter().map(String::as_str))?;
-        let interactions: Vec<u32> = source
-            .interactions
-            .iter()
-            .map(|id| {
-                object
-                    .interactions
-                    .iter()
-                    .position(|a| a.id == *id)
-                    .map(|i| i as u32)
-                    .ok_or(invalid)
-            })
-            .collect::<Result<_, _>>()?;
+        let mut interactions = Vec::with_capacity(source.interactions.len());
+        let mut flyout = Vec::with_capacity(source.interactions.len());
+        for id in &source.interactions {
+            if let Some(index) = object.interactions.iter().position(|a| a.id == *id) {
+                interactions.push(Some(index as u32));
+                flyout.push(index as u32);
+            } else if id == crate::dining::TAKE_PREPARED_FOOD
+                && crate::dining::has_historical_table_meal(object)
+            {
+                // Historical 1-interaction tables expose the managed meal only on
+                // flyout/order rows; a Target or Eating record at row 1 stays invalid.
+                interactions.push(None);
+                flyout.push(1);
+            } else {
+                return Err(invalid);
+            }
+        }
         let advertised: Vec<_> = crate::action_rows::aliases(pack, definition)
             .map(|(_, c)| c)
             .collect();
-        let mut flyout = interactions.clone();
         for id in &source.advertised_chains {
             if migration
                 && ((source.model == "fridge" && id == "cook_dinner")
@@ -466,12 +471,11 @@ pub(super) fn remap(
         .collect();
     let map_model = |model: &str, row: &mut u32, flyout: bool| -> Result<(), SaveError> {
         let model = rows.get(model).ok_or(invalid)?;
-        *row = *(if flyout {
-            &model.flyout
+        *row = if flyout {
+            model.flyout.get(*row as usize).copied()
         } else {
-            &model.interactions
-        })
-        .get(*row as usize)
+            model.interactions.get(*row as usize).copied().flatten()
+        }
         .ok_or(invalid)?;
         Ok(())
     };
@@ -542,4 +546,138 @@ pub(super) fn remap(
     // This is valid only after all ordinal spaces and retained structures pass.
     snapshot.world.content_fingerprint = terri_data::content_fingerprint(pack);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Sim;
+
+    fn historical_packs() -> [(&'static str, &'static ContentPack); 6] {
+        [
+            ("pre_books", terri_data::pre_books_pack()),
+            (
+                "published_pre_books",
+                terri_data::published_pre_books_pack(),
+            ),
+            ("affinity_pre_books", terri_data::affinity_pre_books_pack()),
+            ("latest_pre_books", terri_data::latest_pre_books_pack()),
+            (
+                "contextual_pre_books",
+                terri_data::contextual_pre_books_pack(),
+            ),
+            (
+                "table_retirement_compat",
+                super::super::table_retirement::compatibility_pack(terri_data::pack()).unwrap(),
+            ),
+        ]
+    }
+
+    #[test]
+    fn historical_table_meal_validates_captures_and_remaps_across_all_pre_books_packs() {
+        for (name, pack) in historical_packs() {
+            let table_id = pack.find("dining_table").expect("table in historical pack");
+            assert!(
+                crate::dining::has_historical_table_meal(pack.object(table_id)),
+                "{name} exposes the historical single-interaction dining table"
+            );
+            assert_eq!(
+                super::super::validate_flyout_row(pack, "dining_table", 1, false),
+                Ok(()),
+                "{name} accepts flyout row 1 for dining_table"
+            );
+
+            let sim = Sim::new_household_with_content(crate::Content(pack), 1);
+            let mut snapshot = sim.save_snapshot_v5();
+            let table = snapshot
+                .world
+                .entities
+                .iter()
+                .find(|entity| entity.smart_object.as_deref() == Some("dining_table"))
+                .expect("shipped lot has a dining table")
+                .index;
+            let person = snapshot
+                .world
+                .entities
+                .iter()
+                .position(|entity| entity.agent)
+                .expect("shipped lot has a person");
+            snapshot.world.entities[person]
+                .habituation
+                .get_or_insert_with(Vec::new)
+                .push(terri_core::SavedHabituation {
+                    object: "dining_table".into(),
+                    interaction: 1,
+                    value: 0.25,
+                });
+            let manifest = capture(&snapshot, pack);
+            let table_manifest = manifest
+                .objects
+                .iter()
+                .find(|object| object.model == "dining_table")
+                .expect("dining_table manifest entry");
+            assert_eq!(
+                table_manifest.interactions,
+                vec![
+                    crate::dining::SIT_PROPERLY.to_string(),
+                    crate::dining::TAKE_PREPARED_FOOD.to_string(),
+                ],
+                "{name} captures take_prepared_food at row 1"
+            );
+
+            let mut remapped_same = snapshot.clone();
+            assert_eq!(
+                remap(&mut remapped_same, &manifest, pack, &[], false),
+                Ok(()),
+                "{name} remaps flyout row 1 back onto itself"
+            );
+            assert_eq!(
+                remapped_same.world.entities[person]
+                    .habituation
+                    .as_ref()
+                    .and_then(|rows| rows.last())
+                    .map(|row| row.interaction),
+                Some(1)
+            );
+
+            // A forged Target at interaction 1 on a 1-interaction table must still fail.
+            let mut forged_target = snapshot.clone();
+            forged_target.world.entities[person].target = Some(terri_core::SavedTarget {
+                object: table,
+                interaction: 1,
+            });
+            assert_eq!(
+                remap(&mut forged_target, &manifest, pack, &[], false),
+                Err(SaveError::InvalidContentReference),
+                "{name} rejects a Target at virtual meal row 1"
+            );
+
+            // Remapping into a reversed current pack maps virtual meal row 1 to index 0.
+            let mut reversed = terri_data::pack().clone();
+            for object in &mut reversed.objects {
+                object.interactions.reverse();
+            }
+            let is_migration = terri_data::is_pre_books_pack(pack);
+            let mut remapped_reversed = snapshot;
+            assert_eq!(
+                remap(
+                    &mut remapped_reversed,
+                    &manifest,
+                    &reversed,
+                    &[],
+                    is_migration
+                ),
+                Ok(()),
+                "{name} remaps virtual meal row 1 into a reversed current pack"
+            );
+            assert_eq!(
+                remapped_reversed.world.entities[person]
+                    .habituation
+                    .as_ref()
+                    .and_then(|rows| rows.last())
+                    .map(|row| row.interaction),
+                Some(0)
+            );
+        }
+    }
 }

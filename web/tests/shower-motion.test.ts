@@ -23,9 +23,11 @@ it('lets a shower fill Hygiene from a clearly partial level and ends it within a
     const person=sim.characterAppearances().find(row=>row.sim===1)!;
     const fixture=Array.from(sim.ids()).find(id=>sim.objectModel(id)?.id==='shower')!;
     const row=Array.from(sim.ids()).indexOf(person.entity),hygiene=2,full=sim.needMax();
-    // A new household starts with every need full and nothing here can set one, so let Hygiene
-    // drain on its own until it is clearly partial before ordering the shower.
-    for(let tick=0;tick<2500&&sim.needsOf(person.entity)[hygiene]>55;tick++)sim.tick();
+    // Set Hygiene to a clearly partial level before ordering the shower so
+    // autonomous bathroom trips cannot refill it first.
+    expect(sim.adminBegin()).toBe('ok');
+    expect(sim.adminApply({edits:[{edit:'SetNeed',sim:person.sim,need:hygiene,value:45}]})).toMatchObject({applied:true});
+    sim.adminEnd();
     const before=sim.needsOf(person.entity)[hygiene];
     expect(before).toBeLessThan(60);
     expect(sim.useObjectFirst(person.entity,fixture,0)).toBe(true);sim.flushCommands();

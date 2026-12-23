@@ -1,76 +1,15 @@
 //! Binary view encoders for browser neighborhood and gathering UI (issue #396).
 
+use crate::binary_wire::WireWriter;
 use terri_sim::gatherings::{ActiveGatheringView, GatheringPlannerView, NeighborhoodOverview};
 
 const WIRE_VERSION: u8 = 1;
-
-struct Writer(Vec<u8>);
-
-impl Writer {
-    fn new() -> Self {
-        Self(vec![WIRE_VERSION])
-    }
-
-    fn u8(&mut self, value: u8) {
-        self.0.push(value);
-    }
-
-    fn bool(&mut self, value: bool) {
-        self.0.push(u8::from(value));
-    }
-
-    fn u16(&mut self, value: u16) {
-        self.0.extend_from_slice(&value.to_le_bytes());
-    }
-
-    fn u32(&mut self, value: u32) {
-        self.0.extend_from_slice(&value.to_le_bytes());
-    }
-
-    fn i64(&mut self, value: i64) {
-        self.0.extend_from_slice(&value.to_le_bytes());
-    }
-
-    fn u64(&mut self, value: u64) {
-        self.0.extend_from_slice(&value.to_le_bytes());
-    }
-
-    fn f32(&mut self, value: f32) {
-        self.0.extend_from_slice(&value.to_le_bytes());
-    }
-
-    fn str(&mut self, value: &str) {
-        let len = u32::try_from(value.len()).unwrap_or(u32::MAX);
-        self.u32(len);
-        self.0.extend_from_slice(&value.as_bytes()[..len as usize]);
-    }
-
-    fn opt_u32(&mut self, value: Option<u32>) {
-        match value {
-            Some(v) => {
-                self.bool(true);
-                self.u32(v);
-            }
-            None => self.bool(false),
-        }
-    }
-
-    fn opt_str(&mut self, value: Option<&str>) {
-        match value {
-            Some(s) => {
-                self.bool(true);
-                self.str(s);
-            }
-            None => self.bool(false),
-        }
-    }
-}
 
 pub fn encode_planner(view: Option<&GatheringPlannerView>) -> Vec<u8> {
     let Some(view) = view else {
         return Vec::new();
     };
-    let mut w = Writer::new();
+    let mut w = WireWriter::with_version(WIRE_VERSION);
     w.u32(view.host_entity);
     w.u32(view.host_sim_id);
     w.str(&view.host_name);
@@ -97,14 +36,14 @@ pub fn encode_planner(view: Option<&GatheringPlannerView>) -> Vec<u8> {
         w.opt_u32(n.plus_one_sim_id);
         w.opt_str(n.plus_one_name.as_deref());
     }
-    w.0
+    w.into_bytes()
 }
 
 pub fn encode_active(view: Option<&ActiveGatheringView>) -> Vec<u8> {
     let Some(view) = view else {
         return Vec::new();
     };
-    let mut w = Writer::new();
+    let mut w = WireWriter::with_version(WIRE_VERSION);
     w.u64(view.id);
     w.str(&view.title);
     w.u32(view.host_sim_id);
@@ -141,11 +80,11 @@ pub fn encode_active(view: Option<&ActiveGatheringView>) -> Vec<u8> {
     for note in &view.activity_notes {
         w.str(note);
     }
-    w.0
+    w.into_bytes()
 }
 
 pub fn encode_neighborhood(view: &NeighborhoodOverview) -> Vec<u8> {
-    let mut w = Writer::new();
+    let mut w = WireWriter::with_version(WIRE_VERSION);
     w.u32(view.lot_count as u32);
     w.u32(view.workplace_count as u32);
     w.u32(view.household_count as u32);
@@ -167,5 +106,5 @@ pub fn encode_neighborhood(view: &NeighborhoodOverview) -> Vec<u8> {
         w.str(&n.last_story_summary);
         w.opt_u32(n.on_lot_entity);
     }
-    w.0
+    w.into_bytes()
 }
