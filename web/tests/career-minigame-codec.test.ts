@@ -207,4 +207,34 @@ describe('career minigames binary codec', () => {
       /Truncated/,
     );
   });
+
+  it('rejects non-boolean flags, unsafe i64 integers, and invalid UTF-8 bytes', () => {
+    const badBool = new TestWriter();
+    badBool.bool(true);
+    const badBoolBytes = badBool.finish();
+    badBoolBytes[1] = 2;
+    expect(() => decodeCareerMinigameSummary(badBoolBytes)).toThrow(/boolean/i);
+
+    const badInt = new TestWriter();
+    badInt.bool(true);
+    badInt.bool(false);
+    badInt.optU64(null);
+    badInt.optStr(null);
+    badInt.optStr(null);
+    badInt.optStr(null);
+    badInt.bool(true);
+    const big = new ArrayBuffer(8);
+    new DataView(big).setBigInt64(0, BigInt(Number.MAX_SAFE_INTEGER) + 2n, true);
+    const badIntBytes = new Uint8Array([...badInt.finish(), ...new Uint8Array(big), 0]);
+    expect(() => decodeCareerMinigameSummary(badIntBytes)).toThrow(/safe range/i);
+
+    const badUtf8 = new TestWriter();
+    badUtf8.bool(true);
+    badUtf8.bool(false);
+    badUtf8.optU64(null);
+    badUtf8.bool(true);
+    badUtf8.u32(1);
+    const badUtf8Bytes = new Uint8Array([...badUtf8.finish(), 0xff, 0, 0, 0, 0]);
+    expect(() => decodeCareerMinigameSummary(badUtf8Bytes)).toThrow();
+  });
 });

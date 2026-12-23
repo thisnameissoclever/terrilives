@@ -16,6 +16,14 @@ pub(crate) fn is_table_sit(object: &terri_data::CompiledObject, interaction: u32
             .is_some_and(|action| action.id == SIT_PROPERLY)
 }
 
+/// Whether `object` is a historical dining table that lists only sitting and
+/// addresses its managed meal at flyout row 1, past its authored actions.
+pub(crate) fn has_historical_table_meal(object: &terri_data::CompiledObject) -> bool {
+    object.id == "dining_table"
+        && object.interactions.len() == 1
+        && object.interactions[0].id == SIT_PROPERLY
+}
+
 /// Whether `interaction` is the dining table's Eat prepared food action. A
 /// historical table lists only sitting and addresses the managed meal at
 /// position 1, past its authored actions.
@@ -25,11 +33,7 @@ pub(crate) fn is_table_meal(object: &terri_data::CompiledObject, interaction: u3
     }
     match object.interactions.get(interaction as usize) {
         Some(action) => action.id == TAKE_PREPARED_FOOD,
-        None => {
-            interaction == 1
-                && object.interactions.len() == 1
-                && object.interactions[0].id == SIT_PROPERLY
-        }
+        None => interaction == 1 && has_historical_table_meal(object),
     }
 }
 
@@ -62,13 +66,28 @@ pub(crate) fn table_actions(
     world: &World,
     table: u32,
     person: Option<u32>,
-) -> Option<(bool, bool)> {
+) -> Option<(Option<u32>, Option<u32>)> {
     let table = entity(world, table).filter(|e| role(world, *e, "meal_table"))?;
-    let sit = !chairs(world, table).is_empty();
-    let eat = person
-        .and_then(|id| entity(world, id))
-        .and_then(|e| world.get::<SimId>(e))
-        .is_some_and(|id| meal_index(world, *id, table.index_u32()).is_some());
+    let object_id = world.get::<SmartObject>(table)?.0;
+    let object = world.resource::<Content>().0.object(object_id);
+    let sit_row = object
+        .interactions
+        .iter()
+        .position(|action| action.id == SIT_PROPERLY)
+        .map(|index| index as u32);
+    let eat_row = object
+        .interactions
+        .iter()
+        .position(|action| action.id == TAKE_PREPARED_FOOD)
+        .map(|index| index as u32)
+        .or_else(|| has_historical_table_meal(object).then_some(1));
+    let sit = sit_row.filter(|_| !chairs(world, table).is_empty());
+    let eat = eat_row.filter(|_| {
+        person
+            .and_then(|id| entity(world, id))
+            .and_then(|e| world.get::<SimId>(e))
+            .is_some_and(|id| meal_index(world, *id, table.index_u32()).is_some())
+    });
     Some((sit, eat))
 }
 
@@ -249,7 +268,7 @@ pub(super) fn route_sitting(world: &mut World) {
                 if let Some(mut queue) = world.get_mut::<IntentQueue>(person) {
                     let intent = terri_core::Intent {
                         object: target.object,
-                        interaction: 0,
+                        interaction: target.interaction,
                         cleanup: None,
                         chore: None,
                     };
@@ -572,7 +591,7 @@ mod tests {
         let (mut sim, person, table) = fixture();
         assert_eq!(
             table_actions(sim.world(), table.index_u32(), Some(person.index_u32())),
-            Some((true, false))
+            Some((Some(0), None))
         );
         for chair in chairs(sim.world(), table) {
             sim.world_mut()
@@ -584,7 +603,7 @@ mod tests {
         }
         assert_eq!(
             table_actions(sim.world(), table.index_u32(), Some(person.index_u32())),
-            Some((false, false))
+            Some((None, None))
         );
         sim.world_mut()
             .resource_mut::<CommandQueue>()
@@ -693,7 +712,7 @@ mod tests {
             .set(NeedId::Hunger, 30.0);
         assert_eq!(
             table_actions(sim.world(), table.index_u32(), Some(person.index_u32())),
-            Some((true, true))
+            Some((Some(0), Some(1)))
         );
         sim.world_mut()
             .resource_mut::<CommandQueue>()
@@ -731,9 +750,96 @@ mod tests {
         }
         assert!(carrying && ate);
         assert!(
-            !table_actions(sim.world(), table.index_u32(), Some(person.index_u32()))
+            table_actions(sim.world(), table.index_u32(), Some(person.index_u32()))
                 .unwrap()
                 .1
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn table_action_rows_reports_reversed_row_indices_and_missing_sentinel() {
+        let (mut sim, person, table, sit, eat) = reversed_table();
+        assert_eq!((sit, eat), (1, 0));
+        sim.world_mut()
+            .resource_mut::<CommandQueue>()
+            .push(SimCommand::Select(Some(person.index_u32())));
+        sim.flush_commands();
+        assert_eq!(
+            sim.table_action_rows(table.index_u32()),
+            vec![sit, crate::Sim::NO_TABLE_ACTION_ROW]
+        );
+        let id = sim.world().get::<SimId>(person).unwrap().0;
+        let counter = sim
+            .world_mut()
+            .query::<(Entity, &SmartObject)>()
+            .iter(sim.world())
+            .find(|(_, o)| sim.world().resource::<Content>().0.object(o.0).id == "counter")
+            .unwrap()
+            .0;
+        sim.world_mut().insert_resource(SavedDomestic {
+            meals: vec![SavedMeal {
+                cook: id,
+                counter: counter.index_u32(),
+                table: Some(table.index_u32()),
+                guests: vec![id],
+                claimed: vec![],
+                collected: vec![],
+                eaten: vec![],
+                scale: 1.0,
+                tick: 0,
+                dining_started: true,
+            }],
+            ..Default::default()
+        });
+        assert_eq!(sim.table_action_rows(table.index_u32()), vec![sit, eat]);
+    }
+
+    #[test]
+    fn route_sitting_fails_a_reversed_sit_order_when_chairs_disappear() {
+        let (mut sim, person, table, sit, _) = reversed_table();
+        assert_eq!(sit, 1);
+        for chair in chairs(sim.world(), table) {
+            sim.world_mut()
+                .resource_mut::<CommandQueue>()
+                .push(SimCommand::SellObject {
+                    object: chair.index_u32(),
+                });
+            sim.flush_commands();
+        }
+        assert!(
+            chairs(sim.world(), table).is_empty(),
+            "all chairs removed before route_sitting runs"
+        );
+        sim.world_mut()
+            .resource_mut::<CommandQueue>()
+            .push(SimCommand::UseObjectFirst {
+                agent: person.index_u32(),
+                object: table.index_u32(),
+                interaction: sit,
+            });
+        sim.flush_commands();
+        sim.world_mut().entity_mut(person).insert(Target {
+            object: table,
+            interaction: sit,
+        });
+        assert_eq!(ordinary_sitting(sim.world(), person), Some(table));
+        assert!(sim
+            .world()
+            .get::<terri_core::IntentQueue>(person)
+            .is_some_and(|queue| !queue.is_empty()));
+        let since = sim.action_events_since(0).events.len();
+        route_sitting(sim.world_mut());
+        assert!(sim
+            .world()
+            .get::<terri_core::IntentQueue>(person)
+            .is_none_or(|queue| queue.is_empty()));
+        assert_eq!(
+            sim.action_events_since(0).events[since..]
+                .iter()
+                .find(|event| event.phase == "failed")
+                .and_then(|event| event.reason.as_deref()),
+            Some("No usable dining place remains")
         );
     }
 }

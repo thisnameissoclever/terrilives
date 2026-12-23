@@ -74,6 +74,7 @@ test('anything outside the bundle or another host is a 404 with the isolation he
     'natural-causes://game/C:/Windows/win.ini',
     'natural-causes://game/missing.js',
     'natural-causes://other/index.html',
+    'natural-causes://user:pass@game/index.html',
     'https://game/index.html',
     `natural-causes://game/${encodeURIComponent(path.join(path.dirname(root), secret))}`,
   ]) {

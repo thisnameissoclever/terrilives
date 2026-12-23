@@ -148,6 +148,9 @@ export function menuEntries(
   return { title, entries, ...(details ? { details } : {}) };
 }
 
+/** Sentinel returned by `tableActions` when Sit or Eat prepared food is unavailable. */
+export const NO_TABLE_ACTION = 0xffff_ffff;
+
 export interface SurfaceMenuSource {
   selectedIndex?(): number | null;
   objectModel?(entity: number): { shelfCapacity: number; actions: readonly { id: string; reading: boolean }[] } | undefined;
@@ -187,8 +190,8 @@ export function surfaceMenuEntries(source: SurfaceMenuSource, entity: number): M
   }
   const table = source.tableActions?.(entity);
   if (table?.length === 2) menu = { ...menu, entries: [
-    ...(table[0] ? [{ label: 'Sit', action: { kind: 'use' as const, object: entity, interaction: 0 } }] : []),
-    ...(table[1] ? [{ label: 'Eat prepared food', action: { kind: 'use' as const, object: entity, interaction: 1 } }] : []), NOTHING] };
+    ...(table[0] !== NO_TABLE_ACTION ? [{ label: 'Sit', action: { kind: 'use' as const, object: entity, interaction: table[0] } }] : []),
+    ...(table[1] !== NO_TABLE_ACTION ? [{ label: 'Eat prepared food', action: { kind: 'use' as const, object: entity, interaction: table[1] } }] : []), NOTHING] };
   const entries: MenuEntry[] = menu.entries.filter(entry => entry.action.kind !== 'cancel').map(entry => {
     const action = entry.action.kind === 'use' ? model?.actions[entry.action.interaction] : undefined;
     if (action?.reading) {

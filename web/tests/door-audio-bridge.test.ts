@@ -86,12 +86,9 @@ test('real household crossings emit physical door events after WASM growth witho
     expect(sim.useObjectFirst(witness, kitchenSink, 0)).toBe(true);
     crossAndClose(2);
     expect(crossings).toEqual(['bedroom', 'kitchen']);
-    // Measured from this household run. The study desk chair's side and back
-    // seat approaches moved the household's schedule: between the witness's
-    // two crossings a housemate now walks north through the same door, which
-    // opens and closes once before the witness opens it again.
+    // Measured from this household run. At the two-tick-per-tile walk pace,
+    // the witness completes both crossings before any housemate uses this door.
     expect(physicalEvents).toEqual([
-      'door.opened', 'door.closed',
       'door.opened', 'door.closed',
       'door.opened', 'door.closed',
     ]);

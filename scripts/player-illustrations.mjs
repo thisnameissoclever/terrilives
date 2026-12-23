@@ -10,9 +10,10 @@ function dimensions(bytes) {
     let offset = 2;
     while (offset + 3 < bytes.length) {
       if (bytes[offset++] !== 255) throw Error('Invalid JPEG marker');
-      while (bytes[offset] === 255) offset++;
+      while (offset < bytes.length && bytes[offset] === 255) offset++;
+      if (offset >= bytes.length) break;
       const marker = bytes[offset++];
-      if (marker === 217 || marker === 218) break;
+      if (marker === 217 || marker === 218 || offset + 2 > bytes.length) break;
       const length = bytes.readUInt16BE(offset);
       if (length < 2 || offset + length > bytes.length) break;
       if ([192,193,194,195,197,198,199,201,202,203,205,206,207].includes(marker) && length >= 7) {

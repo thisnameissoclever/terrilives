@@ -5387,14 +5387,18 @@ impl Sim {
             .unwrap_or(0)
     }
 
+    /// Sentinel returned by [`Sim::table_action_rows`] when Sit or Eat
+    /// prepared food is unavailable for the inspected table.
+    pub const NO_TABLE_ACTION_ROW: u32 = u32::MAX;
+
     pub fn table_action_rows(&self, index: u32) -> Vec<u32> {
-        let selected = self
-            .world
-            .try_query_filtered::<Entity, With<terri_core::Selected>>()
-            .and_then(|mut q| q.iter(&self.world).next())
-            .map(|e| e.index_u32());
-        dining::table_actions(&self.world, index, selected)
-            .map_or_else(Vec::new, |(sit, eat)| vec![u32::from(sit), u32::from(eat)])
+        let selected = self.selected_index();
+        dining::table_actions(&self.world, index, selected).map_or_else(Vec::new, |(sit, eat)| {
+            vec![
+                sit.unwrap_or(Self::NO_TABLE_ACTION_ROW),
+                eat.unwrap_or(Self::NO_TABLE_ACTION_ROW),
+            ]
+        })
     }
 
     /// One label per entry in the pack's SOCIAL vocabulary, in index

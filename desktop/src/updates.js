@@ -19,6 +19,12 @@
 
 const UPDATING_PLATFORMS = Object.freeze(['win32', 'darwin']);
 
+function downloadedVersion(info) {
+  if (!info || typeof info.version !== 'string') return null;
+  const trimmed = info.version.trim();
+  return trimmed === '' ? null : trimmed;
+}
+
 /**
  * Starts the update check on Windows and macOS; does nothing elsewhere.
  * `notify` receives `{ kind: 'ready', version }` once an update will install
@@ -35,13 +41,27 @@ async function startUpdateCheck({ platform, autoUpdater, nativeUpdater = null, n
   autoUpdater.on('error', (error) => log(error));
   if (platform === 'darwin') {
     let version = null;
-    autoUpdater.on('update-downloaded', (info) => { version = String(info && info.version); });
+    autoUpdater.on('update-downloaded', (info) => {
+      version = downloadedVersion(info);
+      if (version === null) log(new Error('Downloaded update metadata has no version.'));
+    });
     nativeUpdater.on('error', (error) => log(error));
     nativeUpdater.on('update-downloaded', () => {
-      if (version !== null) notify({ kind: 'ready', version });
+      if (version !== null) {
+        const readyVersion = version;
+        version = null;
+        notify({ kind: 'ready', version: readyVersion });
+      }
     });
   } else {
-    autoUpdater.on('update-downloaded', (info) => notify({ kind: 'ready', version: String(info && info.version) }));
+    autoUpdater.on('update-downloaded', (info) => {
+      const version = downloadedVersion(info);
+      if (version === null) {
+        log(new Error('Downloaded update metadata has no version.'));
+        return;
+      }
+      notify({ kind: 'ready', version });
+    });
   }
   try {
     const result = await autoUpdater.checkForUpdates();

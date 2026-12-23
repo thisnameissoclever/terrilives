@@ -135,7 +135,7 @@ pub(crate) fn restore_migrated(
     content: &'static ContentPack,
     portals: super::Carried,
 ) -> Result<Sim, SaveError> {
-    if super::table_retirement::needed(&snapshot, content) {
+    if super::table_retirement::needed_for_migration(&snapshot, content) {
         return super::table_retirement::restore(snapshot, content, portals, true);
     }
     restore_inner(snapshot, content, portals, true)

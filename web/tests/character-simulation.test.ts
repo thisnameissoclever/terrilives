@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, expect, it } from 'vitest';
 import init from '../src/wasm/terri_wasm.js';
 import { createMotionStudy } from '../proofs/character-simulation.js';
+import { READ_FRAME_TICKS } from '../src/frame.js';
 import { distanceAnimationFrame, tickAnimationFrame } from '../src/render/sim-animation.js';
 
 let memory: WebAssembly.Memory;
@@ -14,14 +15,15 @@ it('samples real walking and reading states in all four simulation facings',()=>
       const value=study.sample();
       expect(value.action).toBe(mode);expect(value.facing).toBe(facing);
       expect(value.entity).toBe(study.entity);
+      const readHoldTicks=(2*READ_FRAME_TICKS)/4;
       const expected=mode==='walk'?distanceAnimationFrame(value.x,value.y,facing,8,1,false)
-        :tickAnimationFrame(value.tick,value.entity%24,4,12,false);
+        :tickAnimationFrame(value.tick,value.entity%READ_FRAME_TICKS,4,readHoldTicks,false);
       expect(Math.floor(value.frame)).toBe(expected);
       const hash=study.sim.worldHash(),paused=study.sample();study.advance(1000);
       expect(study.sim.worldHash()).toBe(hash);expect(study.sample()).toEqual(paused);
       if(mode==='read') {
         study.play(true);
-        for(let i=0;i<24;i++) {
+        for(let i=0;i<readHoldTicks*2;i++) {
           study.advance(50);const reading=study.sample();
           expect(reading.action).toBe('read');
           expect([reading.x,reading.y]).toEqual([value.x,value.y]);

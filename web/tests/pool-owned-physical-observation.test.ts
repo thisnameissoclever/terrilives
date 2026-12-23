@@ -63,6 +63,21 @@ it('skips unused legacy hand-gap queries while admitting both actual rail contac
  }finally{gap.mockRestore();}
 });
 
+it('skips unused legacy hand-gap queries during raw pool physical observation',async()=>{
+ const {sourceDefinition,sources}=await openingSources(),{bundle,shape,top,geometry,fixture}=sources;
+ const source=new PoolCycleSource(bundle,shape,top,geometry,fixture,sourceDefinition);
+ const node=source.entry(.05),gap=vi.spyOn(PoolSolidIndex.prototype,'minimumTriangleGap');
+ try{
+  const result=measureRawPoolPhysicalObservation(source,node,node,0,{action:'pool_enter',phase:.05});
+  expect(result.passed).toBe(true);
+  expect(result.supports).toEqual(expect.arrayContaining([
+   expect.objectContaining({limb:'handL',required:true,satisfied:true}),
+   expect.objectContaining({limb:'handR',required:true,satisfied:true}),
+  ]));
+  expect(gap.mock.calls.length).toBe(0);
+ }finally{gap.mockRestore();}
+});
+
 it.each([
  {phase:.01,limb:'handL',mode:'approach'},
  {phase:.22001,limb:'footL',mode:'release'},

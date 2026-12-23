@@ -1,6 +1,9 @@
 /** Binary decoders for browser neighborhood and gathering views matching `crates/terri-wasm/src/browser_gatherings.rs`. */
 
 const WIRE_VERSION = 1;
+const UTF8_DECODER = new TextDecoder('utf-8', { fatal: true });
+const MIN_SAFE_I64 = BigInt(Number.MIN_SAFE_INTEGER);
+const MAX_SAFE_I64 = BigInt(Number.MAX_SAFE_INTEGER);
 
 export type GatheringPhase =
   | 'planned'
@@ -119,7 +122,6 @@ export interface NeighborhoodOverview {
 class Reader {
   private offset = 0;
   private readonly view: DataView;
-  private readonly utf8 = new TextDecoder();
 
   constructor(private readonly bytes: Uint8Array) {
     this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -139,7 +141,11 @@ class Reader {
   }
 
   bool(): boolean {
-    return this.u8() !== 0;
+    const v = this.u8();
+    if (v !== 0 && v !== 1) {
+      throw new Error('Malformed gathering boolean');
+    }
+    return v === 1;
   }
 
   u16(): number {
@@ -160,6 +166,9 @@ class Reader {
     this.need(8);
     const v = this.view.getBigInt64(this.offset, true);
     this.offset += 8;
+    if (v < MIN_SAFE_I64 || v > MAX_SAFE_I64) {
+      throw new Error('Gathering integer exceeds safe range');
+    }
     return Number(v);
   }
 
@@ -174,13 +183,16 @@ class Reader {
     this.need(4);
     const v = this.view.getFloat32(this.offset, true);
     this.offset += 4;
+    if (!Number.isFinite(v)) {
+      throw new Error('Malformed gathering float');
+    }
     return v;
   }
 
   str(): string {
     const len = this.u32();
     this.need(len);
-    const text = this.utf8.decode(this.bytes.subarray(this.offset, this.offset + len));
+    const text = UTF8_DECODER.decode(this.bytes.subarray(this.offset, this.offset + len));
     this.offset += len;
     return text;
   }
@@ -208,7 +220,7 @@ function decodePhase(code: number): GatheringPhase {
     case 3: return 'dinner_called';
     case 4: return 'wrapping_up';
     case 5: return 'ended';
-    default: return 'planned';
+    default: throw new Error(`Unknown gathering phase code: ${code}`);
   }
 }
 
@@ -219,7 +231,7 @@ function decodeStatus(code: number): GatheringGuestStatus {
     case 2: return 'en_route';
     case 3: return 'on_lot';
     case 4: return 'departed';
-    default: return 'invited';
+    default: throw new Error(`Unknown gathering guest status code: ${code}`);
   }
 }
 
@@ -229,7 +241,7 @@ function decodeDecline(code: number): GatheringDeclineReason {
     case 1: return 'work_shift_conflict';
     case 2: return 'card_cheat_distrust';
     case 3: return 'exhausted';
-    default: return 'none';
+    default: throw new Error(`Unknown gathering decline reason code: ${code}`);
   }
 }
 
@@ -372,8 +384,10 @@ export function decodeNeighborhoodOverview(bytes: Uint8Array): NeighborhoodOverv
     const householdName = r.str();
     const homeLotName = r.str();
     const rawKind = r.str();
-    const locationKind =
-      rawKind === 'visiting' || rawKind === 'work' || rawKind === 'park' ? rawKind : 'home';
+    if (rawKind !== 'visiting' && rawKind !== 'work' && rawKind !== 'park' && rawKind !== 'home') {
+      throw new Error(`Unknown gathering location kind: ${rawKind}`);
+    }
+    const locationKind = rawKind;
     const locationLabel = r.str();
     const tier = r.str();
     const careerTitle = r.str();

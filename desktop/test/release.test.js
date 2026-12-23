@@ -36,6 +36,9 @@ test('refuses a dirty tree, a HEAD that is not origin/main, and a missing sign-i
 
 test('refuses the wrong tools', () => {
   assert.match(release.preflightProblems(facts({ wasmPackVersion: 'wasm-pack 0.14.9' })).join(), /wasm-pack 0\.15\.0/);
+  assert.match(release.preflightProblems(facts({ wasmPackVersion: 'wasm-pack 0.15.1', pinnedWasmPack: '0.15.2' })).join(), /wasm-pack 0\.15\.2/);
+  assert.deepEqual(release.preflightProblems(facts({ wasmPackVersion: 'wasm-pack 0.15.2', pinnedWasmPack: '0.15.2' })), []);
+  assert.deepEqual(release.preflightProblems(facts({ wasmPackVersion: 'wasm-pack 0.15.3', pinnedWasmPack: '0.15.2' })), []);
   assert.match(release.preflightProblems(facts({ wasmPackVersion: '' })).join(), /wasm-pack/);
   assert.match(release.preflightProblems(facts({ nodeVersion: 'v22.11.0' })).join(), /Node 22\.12\.0/);
   assert.match(release.preflightProblems(facts({ version: '1.1' })).join(), /major\.minor\.patch/);
@@ -91,7 +94,37 @@ test('checks that latest.yml describes this version and installer', () => {
   assert.deepEqual(release.updateInfoProblems(good, '1.1.0'), []);
   assert.equal(release.updateInfoProblems(good.replace('version: 1.1.0', 'version: 1.0.0'), '1.1.0').length, 1);
   assert.equal(release.updateInfoProblems('version: 1.1.0\npath: other.exe\n', '1.1.0').length, 1);
-  const withHash = `${good}sha512: abc==\nsize: 10\n`;
+  assert.equal(
+    release.updateInfoProblems(
+      'version: 1.1.0\nfiles:\n  - url: Natural-Causes-Setup-1.1.0-x64.exe.blockmap\n    sha512: abc==\n    size: 10\npath: other.exe\n',
+      '1.1.0',
+    ).length,
+    1,
+  );
+  assert.equal(
+    release.updateInfoProblems(
+      'version: 1.1.0\nfiles:\n  - url: Natural-Causes-Setup-1.1.0-x64.exe.blockmap\n    sha512: abc==\n    size: 10\npath: Natural-Causes-Setup-1.1.0-x64.exe\n',
+      '1.1.0',
+    ).length,
+    1,
+  );
+  assert.deepEqual(
+    release.updateInfoProblems(
+      'version: 1.1.0\nfiles:\n  - url: Natural-Causes-Setup-1.1.0-x64.exe\n    sha512: abc==\n    size: 10\n',
+      '1.1.0',
+      { sha512: 'abc==', size: 10 },
+    ),
+    [],
+  );
+  assert.equal(
+    release.updateInfoProblems(
+      'version: 1.1.0\nfiles:\n  - url: Natural-Causes-Setup-1.1.0-x64.exe\n    sha512: wrong==\n    size: 10\n  - url: other.exe\n    sha512: abc==\n    size: 10\npath: Natural-Causes-Setup-1.1.0-x64.exe\n',
+      '1.1.0',
+      { sha512: 'abc==', size: 10 },
+    ).length,
+    1,
+  );
+  const withHash = 'version: 1.1.0\nfiles:\n  - url: Natural-Causes-Setup-1.1.0-x64.exe\n    sha512: abc==\n    size: 10\npath: Natural-Causes-Setup-1.1.0-x64.exe\nsha512: abc==\nsize: 10\n';
   assert.deepEqual(release.updateInfoProblems(withHash, '1.1.0', { sha512: 'abc==', size: 10 }), []);
   assert.equal(release.updateInfoProblems(withHash, '1.1.0', { sha512: 'xyz==', size: 10 }).length, 1);
   assert.equal(release.updateInfoProblems(withHash, '1.1.0', { sha512: 'abc==', size: 11 }).length, 1);

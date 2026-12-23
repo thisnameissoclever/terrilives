@@ -160,8 +160,8 @@ test('authored illustrations reject incomplete pairs, unknown IDs and missing im
   assert.throws(() => buildPlayerGuide(root), /missing image images\/missing.png/);
 });
 
-test('illustration sizing rejects truncated PNGs and zero dimensions', (t) => {
-  const { root, put } = illustratedFixture(t);
+test('illustration sizing rejects truncated PNGs, malformed JPEGs, and zero dimensions', (t) => {
+  const { root, put, figures, registry } = illustratedFixture(t);
   const truncated = Buffer.from([137,80,78,71,13,10,26,10,0,0,0,0]);
   put('images/options-desktop.png', truncated);
   assert.throws(() => buildPlayerGuide(root), /valid PNG or JPEG with dimensions/);
@@ -170,4 +170,19 @@ test('illustration sizing rejects truncated PNGs and zero dimensions', (t) => {
   zeroWidth.writeUInt32BE(1, 20);
   put('images/options-desktop.png', zeroWidth);
   assert.throws(() => buildPlayerGuide(root), /Invalid illustration dimensions: options/);
+  figures.options.desktop = 'images/options-desktop.jpg';
+  registry();
+  for (const malformed of [
+    Buffer.from([0xff, 0xd8, 0xff, 0xff, 0xff, 0xff]),
+    Buffer.from([0xff, 0xd8, 0xff, 0xff, 0xe0, 0x00]),
+  ]) {
+    put('images/options-desktop.jpg', malformed);
+    assert.throws(() => buildPlayerGuide(root), /valid PNG or JPEG with dimensions/);
+  }
+});
+
+test('rejects separator-only markdown tables', (t) => {
+  const { root, put } = fixture(t);
+  put('start-here.md', '# Start here\n\n|---|---|\n');
+  assert.throws(() => buildPlayerGuide(root), /table needs a header row/);
 });
