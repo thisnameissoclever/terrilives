@@ -210,13 +210,15 @@ test('duplicate will-quit events during save drain share one timer and clear it 
   assert.equal(preventedAfterDrain, false, 'follow-up will-quit proceeds after drain completes');
 });
 
-test('holdQuitForSaveWrites finishes cleanly when saves.idle rejects', async (t) => {
+test('quitting reports an unexpected save drain failure', async (t) => {
+  const failure = new Error('idle failure');
+  const warn = t.mock.method(console, 'warn', () => {});
   const unhandled = [];
   const onUnhandled = (reason) => { unhandled.push(reason); };
   process.on('unhandledRejection', onUnhandled);
   t.after(() => process.removeListener('unhandledRejection', onUnhandled));
 
-  const env = bootMain(t, { idleGate: () => Promise.reject(new Error('idle failure')) });
+  const env = bootMain(t, { idleGate: () => Promise.reject(failure) });
   await env.waitReady();
 
   env.app.emit('will-quit', { preventDefault: () => {} });
@@ -224,6 +226,9 @@ test('holdQuitForSaveWrites finishes cleanly when saves.idle rejects', async (t)
   await new Promise((resolve) => setImmediate(resolve));
 
   assert.deepEqual(unhandled, []);
+  assert.deepEqual(warn.mock.calls.map(({ arguments: args }) => args), [
+    ['Could not confirm save writes finished before quitting.', failure],
+  ]);
   assert.equal(env.getQuitCalls(), 1);
 });
 

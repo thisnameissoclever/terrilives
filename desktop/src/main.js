@@ -185,7 +185,9 @@ function holdQuitForSaveWrites(event) {
   const limit = new Promise((resolve) => {
     timer = setTimeout(resolve, QUIT_WRITE_TIMEOUT_MS);
   });
-  const idle = Promise.resolve().then(() => saves.idle()).then(() => undefined, () => undefined);
+  const idle = Promise.resolve().then(() => saves.idle()).catch((error) => {
+    console.warn('Could not confirm save writes finished before quitting.', error);
+  });
   void Promise.race([idle, limit]).finally(() => {
     if (timer !== null) clearTimeout(timer);
     saveWritesDraining = false;
