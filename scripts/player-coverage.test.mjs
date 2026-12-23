@@ -45,3 +45,48 @@ test('removed activity mapping, new relationship cause and broken evidence each 
     assert.throws(() => validatePlayerCoverage(root, reference, articles), /Missing action explanation/);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test('source evidence rejects directories and escaping paths, and enum/trait guards reject malformed entries', () => {
+  const root = mkdtempSync(join(tmpdir(), 'guide-coverage-bounds-'));
+  const outside = mkdtempSync(join(tmpdir(), 'guide-coverage-outside-'));
+  try {
+    mkdirSync(join(root, 'docs/player'), { recursive: true });
+    mkdirSync(join(root, 'crates/terri-sim/src'), { recursive: true });
+    const source = 'crates/terri-sim/src/relationship_effects.rs';
+    writeFileSync(join(root, source), 'pub enum RelationshipCause {\n    Conversation,\n}\n');
+    const outsideFile = join(outside, 'escape.rs');
+    writeFileSync(outsideFile, 'fn outside() {}\n');
+    const articles = new Map([['relationships', { ids: new Set(['chat']) }]]);
+    const row = (id, sources = [source]) => ({ id, article: 'relationships', section: 'chat', sources, review: { basis: 'Actual completed chat.' } });
+    const writeEffects = (effects) => writeFileSync(join(root, 'docs/player/effects.json'), JSON.stringify(effects));
+
+    writeEffects({ actions: [row('social:chat', ['crates/terri-sim/src'])], relationshipCauses: [row('Conversation')] });
+    assert.throws(() => validatePlayerCoverage(root, { actions: [{ id: 'social:chat' }] }, articles), /Missing action source evidence/);
+
+    writeEffects({ actions: [row('social:chat', ['../outside.rs'])], relationshipCauses: [row('Conversation')] });
+    assert.throws(() => validatePlayerCoverage(root, { actions: [{ id: 'social:chat' }] }, articles), /Missing action source evidence/);
+
+    writeEffects({ actions: [row('social:chat', [outsideFile])], relationshipCauses: [row('Conversation')] });
+    assert.throws(() => validatePlayerCoverage(root, { actions: [{ id: 'social:chat' }] }, articles), /Missing action source evidence/);
+
+    writeEffects({ actions: [row('social:chat', ['C:crates/terri-sim/src/relationship_effects.rs'])], relationshipCauses: [row('Conversation')] });
+    assert.throws(() => validatePlayerCoverage(root, { actions: [{ id: 'social:chat' }] }, articles), /Missing action source evidence/);
+
+    const dotDotPrefixed = 'crates/terri-sim/src/..notes.rs';
+    writeFileSync(join(root, dotDotPrefixed), 'fn ok() {}\n');
+    writeEffects({ actions: [row('social:chat', [dotDotPrefixed])], relationshipCauses: [row('Conversation')] });
+    assert.doesNotThrow(() => validatePlayerCoverage(root, { actions: [{ id: 'social:chat' }] }, articles));
+
+    writeEffects({ actions: [row('social:chat')], relationshipCauses: [row('Conversation')], conditions: [] });
+    assert.doesNotThrow(() => validatePlayerCoverage(root, {
+      actions: [{ id: 'social:chat' }],
+      traits: [{ id: 'null_kind', kind: null }, { id: 'string_kind', kind: 'Trait' }],
+    }, articles));
+
+    writeFileSync(join(root, source), 'pub enum RelationshipCause {\n}\n');
+    assert.throws(() => validatePlayerCoverage(root, { actions: [{ id: 'social:chat' }] }, articles), /Cannot enumerate relationship causes/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
+  }
+});

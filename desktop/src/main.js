@@ -73,9 +73,10 @@ async function start() {
   // blob: address. Export save does not download; it uses natural-causes:export
   // so a cancelled dialog is reported to the page.
   session.defaultSession.on('will-download', (_event, item) => {
+    const filename = safeDownloadFilename(item.getFilename());
     item.setSaveDialogOptions({
-      title: item.getFilename().endsWith('.json') ? 'Download report' : 'Export save',
-      defaultPath: path.join(app.getPath('downloads'), item.getFilename()),
+      title: filename.endsWith('.json') ? 'Download report' : 'Export save',
+      defaultPath: path.join(app.getPath('downloads'), filename),
     });
   });
   saves = new SaveFiles({ directory: path.join(app.getPath('userData'), 'saves') });
@@ -156,7 +157,19 @@ function createGameWindow() {
   void window.loadURL(START_URL);
 }
 
+const WINDOWS_ILLEGAL_FILENAME_CHARS = /[<>:"|?*\x00-\x1f]/;
+const WINDOWS_RESERVED_FILENAME = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]) *(?:\..*)?$/i;
+
+function safeDownloadFilename(rawName) {
+  if (typeof rawName !== 'string') return 'download';
+  const base = rawName.split(/[\\/]/).pop().trim().replace(/[. ]+$/, '');
+  if (!base || base === '.' || base === '..') return 'download';
+  if (WINDOWS_ILLEGAL_FILENAME_CHARS.test(base) || WINDOWS_RESERVED_FILENAME.test(base)) return 'download';
+  return base;
+}
+
 let saveWritesDrained = false;
+let saveWritesDraining = false;
 
 /**
  * A save file write the page asked for keeps running in this process after
@@ -166,8 +179,18 @@ let saveWritesDrained = false;
 function holdQuitForSaveWrites(event) {
   if (saves === null || saveWritesDrained) return;
   event.preventDefault();
-  const limit = new Promise((resolve) => setTimeout(resolve, QUIT_WRITE_TIMEOUT_MS));
-  void Promise.race([saves.idle(), limit]).then(() => {
+  if (saveWritesDraining) return;
+  saveWritesDraining = true;
+  let timer = null;
+  const limit = new Promise((resolve) => {
+    timer = setTimeout(resolve, QUIT_WRITE_TIMEOUT_MS);
+  });
+  const idle = Promise.resolve().then(() => saves.idle()).catch((error) => {
+    console.warn('Could not confirm save writes finished before quitting.', error);
+  });
+  void Promise.race([idle, limit]).finally(() => {
+    if (timer !== null) clearTimeout(timer);
+    saveWritesDraining = false;
     saveWritesDrained = true;
     app.quit();
   });
@@ -196,6 +219,10 @@ function installCloseSave(window) {
     if (!window.isDestroyed()) window.destroy();
     if (quitting) app.quit();
   };
+  const onSaveFinished = (event, id) => {
+    if (window.isDestroyed() || event.sender !== window.webContents) return;
+    if (pending && pending.id === id) finish();
+  };
   window.on('close', (event) => {
     if (closing) return;
     event.preventDefault();
@@ -211,10 +238,14 @@ function installCloseSave(window) {
     }
     pending = { id, timer: setTimeout(finish, CLOSE_SAVE_TIMEOUT_MS) };
   });
-  ipcMain.on('natural-causes:save-finished', (event, id) => {
-    if (window.isDestroyed() || event.sender !== window.webContents) return;
-    if (pending && pending.id === id) finish();
+  window.once('closed', () => {
+    if (pending) {
+      clearTimeout(pending.timer);
+      pending = null;
+    }
+    ipcMain.removeListener('natural-causes:save-finished', onSaveFinished);
   });
+  ipcMain.on('natural-causes:save-finished', onSaveFinished);
 }
 
 function trustedSaveRequest(event) {

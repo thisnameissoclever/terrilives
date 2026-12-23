@@ -16,6 +16,7 @@ import subprocess
 import sys
 
 SKILL_FOLDERS = (".agents/", ".claude/")
+WIN_HIDE = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
 
 # GitHub's ordered path-filter subset: *, **, **/ and leading ! exclusions.
 # Keep this identical to pages.yml. Tests verify equality and actual build inputs.
@@ -76,7 +77,7 @@ def publication_pattern_matches(pattern: str, path: str) -> bool:
     tokens = re.split(r"(\*\*/|\*\*|\*)", pattern)
     expression = "".join({"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*"}.get(token, re.escape(token))
                          for token in tokens)
-    return re.fullmatch(expression, path) is not None
+    return re.fullmatch(expression, path, flags=re.DOTALL) is not None
 
 
 def is_publication_input(path: str) -> bool:
@@ -118,15 +119,20 @@ def changed_paths(base: str, head: str, merge_base: bool) -> list[str]:
     as a push whose previous commit is all zeros because it opened the
     branch, lists nothing, and an empty list runs the checks.
     """
+    if base.startswith("-") or head.startswith("-"):
+        return []
     spread = f"{base}...{head}" if merge_base else f"{base}..{head}"
     result = subprocess.run(
-        ["git", "diff", "--name-only", "--no-renames", spread],
+        ["git", "diff", "-z", "--name-only", "--no-renames", spread, "--"],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="surrogateescape",
+        **WIN_HIDE,
     )
     if result.returncode != 0:
         return []
-    return [line for line in result.stdout.splitlines() if line]
+    return [line for line in result.stdout.split("\0") if line]
 
 
 def decide(event: str, base: str, head: str) -> bool:

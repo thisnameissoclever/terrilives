@@ -187,7 +187,7 @@ test('the repository history renders and the CLI writes the same standalone page
   const folder = mkdtempSync(join(tmpdir(), 'natural-causes-changelog-cli-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const output = join(folder, 'changelog/index.html');
-  execFileSync(process.execPath, [join(ROOT, 'scripts/build-changelog.mjs'), output]);
+  execFileSync(process.execPath, [join(ROOT, 'scripts/build-changelog.mjs'), output], { windowsHide: true });
   const html = readFileSync(output, 'utf8');
   assert.equal(html, buildChangelog());
   assert.ok(html.includes('The first playable alpha'));
@@ -196,4 +196,32 @@ test('the repository history renders and the CLI writes the same standalone page
   assert.ok(html.includes('window.addEventListener'));
   assert.ok(html.includes('href="../"'));
   assert.equal(new URL('../', 'https://thisnameissoclever.github.io/terrilives/changelog/').pathname, '/terrilives/');
+});
+
+test('relative and credentialed links are rejected with clear HTTPS errors', (t) => {
+  const { root, put } = fixture(t);
+  for (const link of ['[Guide](../guide/)', '[Creds](https://user:pass@example.com/)']) {
+    put('2026-10-01-bad-link.md', note('Bad link', link));
+    assert.throws(() => buildChangelog(root), /HTTPS/);
+  }
+});
+
+test('indented nested list items and post-blank-line continuations are rejected', () => {
+  for (const body of [
+    '- First item\n  - Second nested item',
+    '- First item\n  * Second nested item',
+    '- First item\n  1. Numbered nested item',
+    '- First item\n  1) Numbered paren nested item',
+    '- First item\n  - ',
+    '- First item\n  -',
+    '- First item\n  * ',
+    '- First item\n  1. ',
+    '- First item\n  1) ',
+    '- First item\n\n  Orphan indented paragraph',
+  ]) {
+    assert.throws(
+      () => parseEntry('2026-10-01-bad-list.md', `# Title\n\nSummary.\n\n## Fixed\n${body}\n`),
+      /use a summary paragraph, ## sections and - changes/,
+    );
+  }
 });

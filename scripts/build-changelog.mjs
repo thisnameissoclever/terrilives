@@ -27,8 +27,15 @@ function inline(text) {
     if (match[1]) result += `<code>${escapeHtml(match[1])}</code>`;
     else if (match[2]) result += `<strong>${escapeHtml(match[2])}</strong>`;
     else {
-      const url = new URL(match[4]);
-      if (url.protocol !== 'https:') throw new Error('Changelog links must use HTTPS');
+      let url;
+      try {
+        url = new URL(match[4]);
+      } catch {
+        throw new Error('Changelog links must use valid HTTPS URLs');
+      }
+      if (url.protocol !== 'https:' || url.username || url.password) {
+        throw new Error('Changelog links must use HTTPS without credentials');
+      }
       result += `<a href="${escapeHtml(url.href)}">${escapeHtml(match[3])}</a>`;
     }
     end = match.index + match[0].length;
@@ -50,10 +57,12 @@ export function parseEntry(filename, source) {
   const sections = [];
   let section;
   let summaryEnded = false;
+  let inItem = false;
   for (const raw of lines) {
     const line = raw.trim();
     if (!line) {
       if (summary.length) summaryEnded = true;
+      inItem = false;
       continue;
     }
     if (line.startsWith('## ')) {
@@ -63,10 +72,12 @@ export function parseEntry(filename, source) {
       }
       section = { heading, items: [] };
       sections.push(section);
-    } else if (section && line.startsWith('- ')) {
+      inItem = false;
+    } else if (section && raw.startsWith('- ')) {
       if (!line.slice(2).trim()) throw new Error(`${filename}: empty change`);
       section.items.push(line.slice(2));
-    } else if (section && /^\s{2,}\S/.test(raw) && section.items.length) {
+      inItem = true;
+    } else if (section && inItem && /^\s{2,}\S/.test(raw) && !/^(?:[-*+]|\d+[.)])(?:\s|$)/.test(line)) {
       section.items[section.items.length - 1] += ` ${line}`;
     } else if (!section && !summaryEnded && !/^[#*-]/.test(line)) {
       summary.push(line);
