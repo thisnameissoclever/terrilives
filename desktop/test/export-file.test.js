@@ -95,3 +95,9 @@ test('a write failure rejects and frees the next export', async () => {
   fail = false;
   assert.equal(await exportFile(NAME, new Uint8Array([1])), 'saved');
 });
+
+test('createExportFile rejects invalid maxBytes limits', () => {
+  for (const maxBytes of [undefined, 0, -1, 1.5, Number.NaN]) {
+    assert.throws(() => setup({ maxBytes }), TypeError, String(maxBytes));
+  }
+});

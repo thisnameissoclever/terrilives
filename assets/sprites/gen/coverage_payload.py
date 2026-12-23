@@ -115,8 +115,12 @@ def restore(record, payload):
     if "offset" not in record:
         return record
     left, top, right, bottom = record["box"]
+    if right < left or bottom < top:
+        raise ValueError("coverage record box has negative dimensions")
     stride = 2 if record.get("bitDepth") == 16 or record.get("encoding") == "float16" else 1
     start = record["offset"]
+    if not isinstance(start, int) or isinstance(start, bool) or start < 0 or start % ALIGNMENT != 0:
+        raise ValueError("coverage record offset must be a non-negative aligned integer")
     end = start + (right - left) * (bottom - top) * stride
     if end > len(payload):
         raise ValueError("coverage record reaches past the end of its payload")

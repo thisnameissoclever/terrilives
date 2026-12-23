@@ -22,23 +22,26 @@ export function changelogPlugin(): Plugin {
       this.emitFile({ type: 'asset', fileName: 'changelog/index.html', source: buildChangelog(root) });
     },
     configureServer(server) {
-      server.watcher.add(notes);
+      server.watcher.add([notes, presentation]);
       server.watcher.on('all', (_event, filename) => {
-        const changed = path.resolve(filename);
+        if (typeof filename !== 'string' || !filename) return;
+        const changed = path.resolve(server.config?.root ?? root, filename);
         if (changed.startsWith(notes + path.sep) || changed.startsWith(presentation + path.sep)) {
           server.ws.send({ type: 'full-reload' });
         }
       });
       server.middlewares.use((request, response, next) => {
-        const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
+        if (request.method !== 'GET' && request.method !== 'HEAD') { next(); return; }
+        const url = new URL(request.url ?? '/', 'http://localhost');
+        const pathname = url.pathname;
         if (pathname === '/changelog') {
-          response.writeHead(302, { Location: './changelog/' });
+          response.writeHead(302, { Location: `./changelog/${url.search}` });
           response.end();
         } else if (pathname === '/changelog/' || pathname === '/changelog/index.html') {
           try {
             const html = buildChangelog(root);
             response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-            response.end(html);
+            response.end(request.method === 'HEAD' ? undefined : html);
           } catch (error) {
             next(error);
           }

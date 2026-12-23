@@ -18,6 +18,9 @@ const EXPORT_NAME = /^natural-causes-save-\d{4}-\d{2}-\d{2}\.ncsave$/;
  * @param {number} options.maxBytes
  */
 function createExportFile({ showSaveDialog, writeFile, downloadsDirectory, join, maxBytes }) {
+  if (!Number.isInteger(maxBytes) || maxBytes < 1) {
+    throw new TypeError('maxBytes must be a positive integer.');
+  }
   let dialogOpen = false;
   /**
    * Resolves 'saved' or 'cancelled'. A second export while a dialog is open
