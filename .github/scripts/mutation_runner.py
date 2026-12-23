@@ -447,6 +447,8 @@ class OwnedProcess:
         require(seconds > 0, "shutdown budget must be positive")
         until = time.monotonic() + seconds
         if os.name == "nt":
+            if self.job is None:
+                return
             import ctypes
             if self.poll() is None:
                 try:

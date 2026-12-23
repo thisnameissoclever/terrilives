@@ -93,3 +93,31 @@ test('other systems check nothing', async () => {
   const untouchable = new Proxy({}, { get(_target, name) { throw new Error(`touched the updater: ${String(name)}`); } });
   assert.equal(await startUpdateCheck({ platform: 'linux', autoUpdater: untouchable, notify: () => assert.fail('notified') }), false);
 });
+
+for (const platform of ['win32', 'darwin']) {
+  test(`${platform} ignores missing or blank update versions and trims surrounding spaces`, async () => {
+    const updater = fakeUpdater();
+    const native = new EventEmitter();
+    const news = [];
+    const logged = [];
+    await startUpdateCheck({ platform, autoUpdater: updater, nativeUpdater: native, notify: (n) => news.push(n), log: (e) => logged.push(e.message) });
+    for (const info of [null, {}, { version: 123 }, { version: '   ' }]) {
+      updater.emit('update-downloaded', info);
+      if (platform === 'darwin') native.emit('update-downloaded', {}, '', '');
+    }
+    assert.deepEqual(news, []);
+    assert.equal(logged.length, 4);
+    updater.emit('update-downloaded', { version: ' 1.2.0 ' });
+    if (platform === 'darwin') {
+      native.emit('update-downloaded', {}, '', 'Natural Causes 1.2.0');
+      // A duplicate native event must not re-emit the previous version.
+      native.emit('update-downloaded', {}, '', 'Natural Causes 1.2.0');
+      // Invalid metadata after a valid download must clear the pending version.
+      updater.emit('update-downloaded', { version: '1.3.0' });
+      updater.emit('update-downloaded', { version: '   ' });
+      native.emit('update-downloaded', {}, '', '');
+      assert.equal(logged.length, 5);
+    }
+    assert.deepEqual(news, [{ kind: 'ready', version: '1.2.0' }]);
+  });
+}

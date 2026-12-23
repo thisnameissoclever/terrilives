@@ -66,6 +66,7 @@ export function parsePlayerMarkdown(source, context) {
     list = undefined;
     if (table.length) {
       const rows = table.filter((row) => !/^\|?[\s:|-]+\|?$/.test(row));
+      if (!rows.length) throw Error(`${filename}: table needs a header row`);
       const cells = (row) => row.replace(/^\||\|$/g, '').split('|').map((cell) => cell.trim());
       html.push(`<div class="table-scroll" tabindex="0" role="region" aria-label="${escapeHtml(headings.at(-1)?.text ?? 'Reference table')}"><table><thead><tr>${cells(rows[0]).map((cell) => `<th scope="col">${inline(cell)}</th>`).join('')}</tr></thead><tbody>${rows.slice(1).map((row) => `<tr>${cells(row).map((cell) => `<td>${inline(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
       table = [];

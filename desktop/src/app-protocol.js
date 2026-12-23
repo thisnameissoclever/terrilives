@@ -71,7 +71,7 @@ function resolveRequestPath(root, requestUrl) {
   } catch {
     return null;
   }
-  if (url.protocol !== `${SCHEME}:` || url.host !== HOST) return null;
+  if (url.protocol !== `${SCHEME}:` || url.host !== HOST || url.username !== '' || url.password !== '') return null;
   const raw = url.pathname;
   // A backslash is a separator on Windows; an encoded one must not smuggle one in.
   if (raw.includes('\\') || /%5c/i.test(raw) || /%00/.test(raw)) return null;

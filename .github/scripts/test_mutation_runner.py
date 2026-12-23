@@ -101,6 +101,21 @@ while True:
                 raise OSError("fixture handshake timed out: " + name)
             time.sleep(.005)
 
+    def test_owned_process_stop_is_idempotent(self):
+        argv = self.fixture(raw_report(self.selected[:1]))
+        with (self.root / "idempotent.log").open("wb") as log:
+            process = runner.OwnedProcess(argv, cwd=self.root, env=dict(os.environ), log=log)
+            try:
+                self.wait_fixture_file("ready")
+                process.stop(3)
+                process.stop(3)
+                self.assertIsNotNone(process.poll())
+                with self.assertRaisesRegex(ValueError, "shutdown budget must be positive"):
+                    process.stop(0)
+            finally:
+                if process.poll() is None:
+                    process.stop(3)
+
     def test_production_deadline_still_includes_child_startup(self):
         argv = self.fixture(raw_report(self.selected[:1], interrupted=True))
         script = Path(argv[2])

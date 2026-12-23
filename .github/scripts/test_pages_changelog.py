@@ -1,6 +1,6 @@
 """Source contracts for the publication route; GitHub validates YAML syntax."""
 
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import os
 import shutil
 import subprocess
@@ -12,6 +12,21 @@ import re
 import changes
 
 WORKFLOWS = Path(__file__).resolve().parents[1] / "workflows"
+
+
+def find_bash(*, os_name=None, which=shutil.which, is_file=None):
+    active_os = os.name if os_name is None else os_name
+    exists = (lambda path: Path(str(path)).is_file()) if is_file is None else is_file
+    if active_os == "nt":
+        git_binary = which("git")
+        if git_binary:
+            parents = PureWindowsPath(git_binary).parents
+            if len(parents) >= 2:
+                candidate = parents[1] / "bin" / "bash.exe"
+                if exists(candidate):
+                    return str(candidate)
+    fallback = which("bash")
+    return fallback if fallback and exists(Path(fallback)) else None
 
 
 class ChangelogPublication(unittest.TestCase):
@@ -105,15 +120,35 @@ class ChangelogPublication(unittest.TestCase):
         self.pages = original
 
 
+    def test_find_bash_handles_missing_shallow_and_shim_git_on_windows(self):
+        self.assertIsNone(find_bash(os_name="nt", which=lambda _name: None, is_file=lambda _p: True))
+        self.assertIsNone(find_bash(os_name="nt", which=lambda name: "git.exe" if name == "git" else None,
+                                    is_file=lambda _p: True))
+        self.assertEqual(
+            find_bash(
+                os_name="nt",
+                which=lambda name: r"C:\Scoop\shims\git.exe" if name == "git" else r"C:\Other\bash.exe",
+                is_file=lambda path: path == Path(r"C:\Other\bash.exe"),
+            ),
+            r"C:\Other\bash.exe",
+        )
+        self.assertEqual(
+            find_bash(
+                os_name="nt",
+                which=lambda name: r"C:\Program Files\Git\cmd\git.exe" if name == "git" else r"C:\Other\bash.exe",
+                is_file=lambda path: path == PureWindowsPath(r"C:\Program Files\Git\bin\bash.exe"),
+            ),
+            str(PureWindowsPath(r"C:\Program Files\Git\cmd\git.exe").parents[1] / "bin" / "bash.exe"),
+        )
+
+
 class PublicationDecisionBehavior(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
-        self.bash = shutil.which("bash")
-        if os.name == "nt":
-            self.bash = str(Path(shutil.which("git")).parents[1] / "bin/bash.exe")
-        if not self.bash or not Path(self.bash).is_file():
+        self.bash = find_bash()
+        if not self.bash:
             self.skipTest("Bash is needed to execute the publication decision")
 
     def decide(self, **environment):
@@ -178,10 +213,8 @@ class StalePublicationBehavior(unittest.TestCase):
         self.commit("web/src/main.ts", "tested")
         self.git("symbolic-ref", "HEAD", "refs/heads/main", cwd=self.origin)
         self.tested = self.git("rev-parse", "HEAD").strip()
-        self.bash = shutil.which("bash")
-        if os.name == "nt":
-            self.bash = str(Path(shutil.which("git")).parents[1] / "bin/bash.exe")
-        if not self.bash or not Path(self.bash).is_file():
+        self.bash = find_bash()
+        if not self.bash:
             self.skipTest("Bash is needed to execute the production release guard")
 
     def git(self, *args, cwd=None):
