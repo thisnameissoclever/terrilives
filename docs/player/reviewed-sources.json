@@ -6,7 +6,7 @@
     "sha256": "715ec6a41a948440a716dd9f62d8fb7e977e5c50baf68e981a812989982673f1"
   },
   "sources": {
-    "Cargo.lock": "a1eca3f0daa79c3beefb3cece2f07f495bccebbae3913a194b4dd38cec975b16",
+    "Cargo.lock": "29cf4a9490849e96cbb9052892bff0683da5fd6409ca2c77c10476734df53cda",
     "Cargo.toml": "ef2eff5d45a3a1fb2fce96f1910f539fbbcc519ece41597bd1347fe4348e5f0c",
     "content/books.toml": "37b977de5c22399feb4f2f2ddc3e2f739549de4ec0d1cc1933da417c1f27a926",
     "content/careers.toml": "c6e2256d32e0bf870b6e4b0edca173a0706be1063afc197ee4ae994b123523e4",
