@@ -13,10 +13,10 @@
     "pack:pool-motion": "node proofs/package-pool-motion.mjs"
   },
   "devDependencies": {
-    "typescript": "^5.5.0",
-    "vite": "^8.1.5",
-    "vitest": "^4.1.10",
-    "@webgpu/types": "^0.1.44",
-    "@types/node": "^24.13.3"
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "@webgpu/types": "^0.1.74",
+    "@types/node": "^24.19.5"
   }
 }
