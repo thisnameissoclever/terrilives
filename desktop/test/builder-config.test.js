@@ -93,25 +93,29 @@ test('pins exactly Electron, electron-builder and the matching electron-updater'
     desktopLock.packages['node_modules/app-builder-lib'].dependencies['builder-util-runtime']);
 });
 
-test('keeps patched cross-spawn and semver versions locked', () => {
+test('keeps patched cross-spawn, semver, and tar versions locked', () => {
   const versionAtLeast = (version, target) => {
     const left = version.split('.').map(Number);
     const right = target.split('.').map(Number);
     for (let i = 0; i < 3; i++) {
+      if (Number.isNaN(left[i])) return false;
       if (left[i] !== right[i]) return left[i] > right[i];
     }
     return true;
   };
-  const crossSpawn = desktopLock.packages['node_modules/cross-spawn']?.version;
-  assert.ok(crossSpawn && versionAtLeast(crossSpawn, '7.1.1'),
-    `Expected patched cross-spawn >= 7.1.1, found ${crossSpawn}`);
-  const rootSemver = desktopLock.packages['node_modules/semver']?.version;
-  assert.ok(rootSemver && versionAtLeast(rootSemver, '7.8.6'),
-    `Expected patched semver >= 7.8.6, found ${rootSemver}`);
-  for (const parent of ['node_modules/electron-updater', 'node_modules/app-builder-lib']) {
-    const nested = desktopLock.packages[`${parent}/node_modules/semver`]?.version;
-    assert.ok(!nested || versionAtLeast(nested, '7.8.6'),
-      `Expected ${parent} not to bundle vulnerable semver < 7.8.6, found ${nested}`);
+  const lockedVersions = (pkg) => {
+    const pattern = new RegExp(`(?:^|/)node_modules/${pkg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+    return Object.entries(desktopLock.packages)
+      .filter(([key]) => pattern.test(key))
+      .map(([key, entry]) => [key, entry.version]);
+  };
+  for (const [pkg, minimum] of [['cross-spawn', '7.1.1'], ['semver', '7.8.6'], ['tar', '7.5.24']]) {
+    const entries = lockedVersions(pkg);
+    assert.ok(entries.length > 0, `Expected at least one ${pkg} entry in desktop/package-lock.json`);
+    for (const [key, version] of entries) {
+      assert.ok(version && versionAtLeast(version, minimum),
+        `Expected ${key} >= ${minimum}, found ${version}`);
+    }
   }
 });
 
