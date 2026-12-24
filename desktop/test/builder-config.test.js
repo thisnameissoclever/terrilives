@@ -76,17 +76,43 @@ test('ships its icons', () => {
 });
 
 test('pins exactly Electron, electron-builder and the matching electron-updater', () => {
-  assert.deepEqual(desktopPackage.devDependencies, { electron: '45.3.0', 'electron-builder': '26.18.0' });
+  assert.deepEqual(desktopPackage.devDependencies, { electron: '45.7.0', 'electron-builder': '26.18.0' });
   assert.deepEqual(desktopPackage.dependencies, { 'electron-updater': '6.8.11' });
+  assert.deepEqual(desktopPackage.overrides, {
+    'app-builder-lib': { semver: '^7.8.6' },
+    'electron-updater': { semver: '^7.8.6' },
+  });
   const root = desktopLock.packages[''];
   assert.deepEqual(root.devDependencies, desktopPackage.devDependencies);
   assert.deepEqual(root.dependencies, desktopPackage.dependencies);
-  assert.equal(desktopLock.packages['node_modules/electron'].version, '45.3.0');
+  assert.equal(desktopLock.packages['node_modules/electron'].version, '45.7.0');
   assert.equal(desktopLock.packages['node_modules/electron-builder'].version, '26.18.0');
   assert.equal(desktopLock.packages['node_modules/electron-updater'].version, '6.8.11');
   // electron-updater reads the update files with the runtime electron-builder writes them with.
   assert.equal(desktopLock.packages['node_modules/builder-util-runtime'].version,
     desktopLock.packages['node_modules/app-builder-lib'].dependencies['builder-util-runtime']);
+});
+
+test('keeps patched cross-spawn and semver versions locked', () => {
+  const versionAtLeast = (version, target) => {
+    const left = version.split('.').map(Number);
+    const right = target.split('.').map(Number);
+    for (let i = 0; i < 3; i++) {
+      if (left[i] !== right[i]) return left[i] > right[i];
+    }
+    return true;
+  };
+  const crossSpawn = desktopLock.packages['node_modules/cross-spawn']?.version;
+  assert.ok(crossSpawn && versionAtLeast(crossSpawn, '7.1.1'),
+    `Expected patched cross-spawn >= 7.1.1, found ${crossSpawn}`);
+  const rootSemver = desktopLock.packages['node_modules/semver']?.version;
+  assert.ok(rootSemver && versionAtLeast(rootSemver, '7.8.6'),
+    `Expected patched semver >= 7.8.6, found ${rootSemver}`);
+  for (const parent of ['node_modules/electron-updater', 'node_modules/app-builder-lib']) {
+    const nested = desktopLock.packages[`${parent}/node_modules/semver`]?.version;
+    assert.ok(!nested || versionAtLeast(nested, '7.8.6'),
+      `Expected ${parent} not to bundle vulnerable semver < 7.8.6, found ${nested}`);
+  }
 });
 
 test('the shell is plain CommonJS that the website never imports', () => {
