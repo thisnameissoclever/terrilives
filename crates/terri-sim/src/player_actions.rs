@@ -505,6 +505,12 @@ pub(crate) fn terminal_with_cause(
         if let Some(mut queue) = world.get_mut::<IntentQueue>(actor) {
             queue.remove_order(id);
         }
+        if phase != "completed" {
+            crate::social_conflicts::cancel_order(world, actor, id);
+            world
+                .resource_mut::<crate::fights::Fights>()
+                .clear_order(actor, id);
+        }
     }
     let state = world
         .get_resource_mut::<PlayerActions>()

@@ -244,6 +244,29 @@ fn forget_person_with_reason(
     }
 }
 
+fn clear_recipient_reservation_if_unused(world: &mut World, recipient: Entity) {
+    let still_claimed = {
+        let episodes = world.resource::<SocialEpisodes>();
+        episodes
+            .executions
+            .values()
+            .any(|e| e.recipient == recipient && e.admitted)
+            || episodes.rendezvous.contains_key(&recipient)
+    };
+    if still_claimed {
+        return;
+    }
+    let still_talking = world.get::<Socialising>(recipient).is_some()
+        || world
+            .try_query::<&Socialising>()
+            .is_some_and(|mut q| q.iter(world).any(|s| s.partner == recipient));
+    if !still_talking {
+        if let Ok(mut person) = world.get_entity_mut(recipient) {
+            person.remove::<terri_core::Reserved>();
+        }
+    }
+}
+
 pub(crate) fn cancel_obstructed_approach(world: &mut World, actor: Entity, target: Target) {
     if !world.contains_resource::<SocialEpisodes>() {
         return;
@@ -262,24 +285,7 @@ pub(crate) fn cancel_obstructed_approach(world: &mut World, actor: Entity, targe
             .resource_mut::<SocialEpisodes>()
             .rendezvous
             .remove(&target.object);
-        let another_execution = world
-            .resource::<SocialEpisodes>()
-            .executions
-            .values()
-            .any(|e| e.recipient == target.object && e.admitted);
-        let still_talking = world.get::<Socialising>(target.object).is_some()
-            || world
-                .try_query::<&Socialising>()
-                .is_some_and(|mut q| q.iter(world).any(|s| s.partner == target.object));
-        let still_targeted = world.try_query::<(Entity, &Target)>().is_some_and(|mut q| {
-            q.iter(world)
-                .any(|(other, t)| other != actor && t.object == target.object)
-        });
-        if !another_execution && !still_talking && !still_targeted {
-            if let Ok(mut person) = world.get_entity_mut(target.object) {
-                person.remove::<terri_core::Reserved>();
-            }
-        }
+        clear_recipient_reservation_if_unused(world, target.object);
     }
 }
 
@@ -310,18 +316,7 @@ pub(crate) fn maintain(world: &mut World) {
                 .resource_mut::<SocialEpisodes>()
                 .rendezvous
                 .remove(&recipient);
-            let still_talking = world.get::<Socialising>(recipient).is_some()
-                || world
-                    .try_query::<&Socialising>()
-                    .is_some_and(|mut q| q.iter(world).any(|s| s.partner == recipient));
-            let still_targeted = world
-                .try_query::<(Entity, &Target)>()
-                .is_some_and(|mut q| q.iter(world).any(|(_, t)| t.object == recipient));
-            if !still_talking && !still_targeted {
-                if let Ok(mut person) = world.get_entity_mut(recipient) {
-                    person.remove::<terri_core::Reserved>();
-                }
-            }
+            clear_recipient_reservation_if_unused(world, recipient);
         }
     }
     let mut held_readers: Vec<_> = world

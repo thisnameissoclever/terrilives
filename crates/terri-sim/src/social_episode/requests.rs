@@ -448,6 +448,7 @@ pub(crate) fn cancel_obstructed_target(world: &mut World, person: Entity, t: Tar
         .values()
         .filter(|r| {
             !managed_player(world, r)
+                && r.phase != RequestPhase::Suspended
                 && r.initiator == person
                 && r.recipient == t.object
                 && r.interaction == t.interaction

@@ -2301,6 +2301,9 @@ fn social_episode_maintain_clears_orphaned_rendezvous_and_broken_approaching_req
         .unwrap()
         .phase = requests::RequestPhase::Talking;
     sim.world_mut()
+        .entity_mut(a)
+        .insert(requests::CommittedConversation(id));
+    sim.world_mut()
         .resource_mut::<SocialEpisodes>()
         .rendezvous
         .insert(b, a);
@@ -2319,4 +2322,120 @@ fn social_episode_maintain_clears_orphaned_rendezvous_and_broken_approaching_req
             .phase,
         requests::RequestPhase::Waiting
     );
+}
+
+#[test]
+fn requests_maintain_demotes_unmanaged_player_broken_approach_and_preserves_suspended() {
+    let (mut sim, a, b) = chat_fixture();
+    let order_id = 42;
+    sim.world_mut().entity_mut(a).insert(
+        IntentQueue::from_entries(
+            vec![terri_core::components::QueuedOrder {
+                id: order_id,
+                intent: terri_core::Intent {
+                    object: b,
+                    interaction: 0,
+                    chore: None,
+                    cleanup: None,
+                },
+                title_id: None,
+            }],
+            order_id + 1,
+        )
+        .expect("valid intent queue"),
+    );
+    // Remove PlayerActions so this request follows the unmanaged legacy Player path.
+    sim.world_mut()
+        .remove_resource::<crate::player_actions::PlayerActions>();
+    let id = requests::enqueue(
+        sim.world_mut(),
+        a,
+        b,
+        0,
+        requests::ConversationOrigin::Player { order_id },
+    )
+    .expect("unmanaged player request enqueues");
+    // Strip Target so the Approaching request is broken while keeping IntentQueue order valid.
+    sim.world_mut().entity_mut(a).remove::<Target>();
+    sim.world_mut()
+        .resource_mut::<requests::ConversationRequests>()
+        .requests
+        .get_mut(&id)
+        .unwrap()
+        .phase = requests::RequestPhase::Approaching;
+    sim.world_mut()
+        .entity_mut(a)
+        .insert(requests::CommittedConversation(id));
+    sim.world_mut()
+        .resource_mut::<SocialEpisodes>()
+        .rendezvous
+        .insert(b, a);
+    sim.world_mut().entity_mut(b).insert(Reserved);
+    requests::maintain(sim.world_mut());
+    assert!(sim
+        .world()
+        .resource::<SocialEpisodes>()
+        .rendezvous
+        .is_empty());
+    assert!(sim.world().get::<Reserved>(b).is_none());
+    assert_eq!(
+        sim.world()
+            .resource::<requests::ConversationRequests>()
+            .requests[&id]
+            .phase,
+        requests::RequestPhase::Waiting
+    );
+
+    // Suspended unmanaged requests with the same tuple survive cancel_obstructed_target.
+    sim.world_mut()
+        .resource_mut::<requests::ConversationRequests>()
+        .requests
+        .get_mut(&id)
+        .unwrap()
+        .phase = requests::RequestPhase::Suspended;
+    requests::cancel_obstructed_target(
+        sim.world_mut(),
+        a,
+        Target {
+            object: b,
+            interaction: 0,
+        },
+    );
+    assert!(sim
+        .world()
+        .resource::<requests::ConversationRequests>()
+        .requests
+        .contains_key(&id));
+}
+
+#[test]
+fn orphaned_rendezvous_clears_reserved_even_when_waiting_request_targets_recipient() {
+    let (mut sim, a, b) = chat_fixture();
+    let c_id = sim.world_mut().resource_mut::<SimIdAllocator>().issue();
+    let c = sim
+        .world_mut()
+        .spawn((
+            Agent,
+            c_id,
+            terri_core::Position { x: 1., y: 4. },
+            Needs::all_at(90.),
+        ))
+        .id();
+    // Third Sim c has an un-admitted Target pointing at b (no execution, no rendezvous).
+    sim.world_mut().entity_mut(c).insert(Target {
+        object: b,
+        interaction: 0,
+    });
+    sim.world_mut()
+        .resource_mut::<SocialEpisodes>()
+        .rendezvous
+        .insert(b, a);
+    sim.world_mut().entity_mut(b).insert(Reserved);
+    maintain(sim.world_mut());
+    assert!(sim
+        .world()
+        .resource::<SocialEpisodes>()
+        .rendezvous
+        .is_empty());
+    assert!(sim.world().get::<Reserved>(b).is_none());
 }

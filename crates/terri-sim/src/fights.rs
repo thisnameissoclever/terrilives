@@ -69,6 +69,14 @@ impl Fights {
     pub(crate) fn owns_order(&self, person: Entity, id: u64) -> bool {
         self.system_orders.get(&person) == Some(&id)
     }
+    pub(crate) fn clear_order(&mut self, person: Entity, id: u64) {
+        if self.provoked.get(&person) == Some(&id) {
+            self.provoked.remove(&person);
+        }
+        if self.system_orders.get(&person) == Some(&id) {
+            self.system_orders.remove(&person);
+        }
+    }
 }
 
 impl std::ops::Deref for Fights {

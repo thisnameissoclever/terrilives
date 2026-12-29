@@ -207,6 +207,18 @@ pub(crate) fn seated_projection(world: &World, person: Entity) -> Option<SocketA
     })
 }
 
+pub(crate) fn seated_chair(world: &World, person: Entity) -> Option<Entity> {
+    let sim = world.get::<SimId>(person).copied()?;
+    let chair = world.get_resource::<Gatherings>().and_then(|g| {
+        g.runtime
+            .diners
+            .iter()
+            .find(|d| d.sim == sim && d.seated && d.remaining_ticks > 0)
+            .and_then(|d| d.chair)
+    })?;
+    crate::dining::entity(world, chair)
+}
+
 pub(crate) fn standing_projection(world: &World, person: Entity) -> Option<(u32, u32)> {
     if world.get::<Path>(person).is_some()
         || world.get::<AtWork>(person).is_some()
@@ -1979,7 +1991,6 @@ fn send_visitor_to_exit(world: &mut World, entity: Entity) {
         em.remove::<(
             crate::recipe_actions::RecipeOrder,
             terri_core::Carrying,
-            terri_core::Fumbled,
             terri_core::StepWorkTotal,
             crate::bath::BathEpisode,
             terri_core::Wander,
@@ -3471,6 +3482,178 @@ mod tests {
         assert!(sim.world().get::<terri_core::Fumbled>(guest).is_none());
         assert_eq!(sim.begin_build(), Ok(()), "{:?}", sim.build_diagnosis());
         sim.end_build().unwrap();
+        let saved = sim.save_snapshot_v42();
+        let mut restored = Sim::new_with_lot(1, 1);
+        restored.load_snapshot_v42(saved.clone()).unwrap();
+        assert_eq!(restored.save_snapshot_v42(), saved);
+    }
+
+    #[test]
+    fn leaving_visitor_clears_domestic_seat_bath_and_anchors_exit_path() {
+        let mut sim = Sim::new_from_shipped_lot();
+        neighborhood::ensure_initialized(sim.world_mut());
+        let host = sim
+            .world_mut()
+            .query_filtered::<&SimId, (With<Agent>, Without<Visitor>)>()
+            .iter(sim.world())
+            .next()
+            .copied()
+            .unwrap();
+        let guest_sim = sim.world().resource::<Neighborhood>().state.neighbors[0].sim;
+        let guest = neighborhood::promote_to_active_lot(sim.world_mut(), guest_sim)
+            .expect("neighbor promoted onto lot");
+        let pack = sim.world().resource::<Content>().0;
+        let (fridge, fridge_def) = sim
+            .world_mut()
+            .query::<(Entity, &SmartObject)>()
+            .iter(sim.world())
+            .find(|(_, object)| pack.object(object.0).id == "fridge")
+            .map(|(entity, object)| (entity, object.0))
+            .unwrap();
+        let (row, recipe) = pack
+            .object(fridge_def)
+            .interactions
+            .iter()
+            .enumerate()
+            .find_map(|(row, action)| {
+                let binding = action.recipe.as_ref()?;
+                let recipe = pack.chains.iter().position(|c| c.id == binding.recipe)?;
+                Some((row as u32, recipe))
+            })
+            .expect("fridge has a recipe interaction");
+        let chair = sim
+            .world_mut()
+            .query::<(Entity, &SmartObject)>()
+            .iter(sim.world())
+            .find(|(entity, _)| crate::dining::dining_seat(sim.world(), *entity))
+            .map(|(entity, _)| entity)
+            .expect("shipped lot has a dining chair");
+        let exit = exit_tile(sim.world()).expect("shipped lot has a front door");
+        let (from_x, from_y) = {
+            let grid = sim.world().resource::<TileGrid>();
+            (0..grid.width() as i32)
+                .flat_map(|x| (0..grid.height() as i32).map(move |y| (x, y)))
+                .find(|&(x, y)| {
+                    (x, y) != exit
+                        && grid.is_walkable(x, y)
+                        && grid.segment_can_cross((x as f32 + 0.3, y as f32), (x as f32, y as f32))
+                        && grid.find_path((x, y), exit).is_some()
+                })
+                .expect("shipped lot has an off-exit walkable tile for a fractional position")
+        };
+        let now = sim.world().resource::<SimClock>().tick;
+        let active_recipe = crate::recipe_actions::begin(pack, fridge_def, row, recipe, fridge);
+        sim.world_mut().entity_mut(guest).insert((
+            Position {
+                x: from_x as f32 + 0.3,
+                y: from_y as f32,
+            },
+            active_recipe,
+            crate::seating::PhysicalClaim {
+                furniture: chair,
+                seat: "seat".into(),
+                target: Target {
+                    object: chair,
+                    interaction: 0,
+                },
+                all: false,
+            },
+            terri_core::StepWorkTotal { ticks: 5 },
+            crate::bath::BathEpisode {
+                tub: chair,
+                interaction: 0,
+                toy: 1,
+                total: 5,
+                elapsed: 2,
+            },
+            terri_core::Wander { pause_ticks: 0 },
+        ));
+        sim.world_mut()
+            .insert_resource(terri_core::save::SavedDomestic {
+                meals: vec![terri_core::save::SavedMeal {
+                    cook: host.0,
+                    counter: fridge.index_u32(),
+                    table: None,
+                    guests: vec![guest_sim.0],
+                    claimed: vec![guest_sim.0],
+                    collected: Vec::new(),
+                    eaten: Vec::new(),
+                    scale: 1.0,
+                    tick: now,
+                    dining_started: false,
+                }],
+                ..Default::default()
+            });
+        sim.world_mut().insert_resource(Gatherings {
+            state: SavedGatherings {
+                next_id: 2,
+                active: Some(SavedGathering {
+                    id: 1,
+                    title: "Dinner".into(),
+                    host,
+                    phase: GatheringPhase::Active,
+                    created_tick: now,
+                    start_tick: now,
+                    end_tick: now,
+                    food_cost_cents: 0,
+                    dinner_called_tick: None,
+                    dinners_served: 0,
+                    extra_dinners_served: 0,
+                    guests: vec![SavedGatheringGuest {
+                        sim: guest_sim,
+                        plus_one_of: None,
+                        status: GatheringGuestStatus::OnLot,
+                        decline_reason: GatheringDeclineReason::None,
+                        goal: GuestGoalKind::CatchUpWithHost,
+                        arrived_tick: Some(now),
+                        ate_dinner: false,
+                        introduced_to_count: 0,
+                        habit_acted: true,
+                    }],
+                    activity_notes: Vec::new(),
+                }),
+                on_lot_visitors: vec![SavedOnLotVisitor {
+                    sim: guest_sim,
+                    entity_hint: Some(guest.index_u32()),
+                    arrived_tick: now,
+                    depart_after_tick: now,
+                    leaving: false,
+                }],
+                history: Vec::new(),
+                rng: terri_core::SimRng::from_seed(7),
+            },
+            runtime: SavedGatheringRuntime::default(),
+            feedback: None,
+        });
+        tick(sim.world_mut());
+        assert!(
+            sim.world()
+                .resource::<terri_core::save::SavedDomestic>()
+                .meals
+                .is_empty(),
+            "departing visitor must abandon their claimed domestic meal"
+        );
+        assert!(
+            sim.world()
+                .get::<crate::seating::PhysicalClaim>(guest)
+                .is_none(),
+            "departing visitor must release their physical seat claim"
+        );
+        assert!(sim
+            .world()
+            .get::<terri_core::StepWorkTotal>(guest)
+            .is_none());
+        assert!(sim.world().get::<crate::bath::BathEpisode>(guest).is_none());
+        assert!(sim.world().get::<terri_core::Wander>(guest).is_none());
+        let exit_path = sim
+            .world()
+            .get::<Path>(guest)
+            .expect("visitor gets exit path");
+        assert_eq!(
+            exit_path.steps.first(),
+            Some(&(from_x, from_y)),
+            "fractional departure position must be anchored to its own tile"
+        );
         let saved = sim.save_snapshot_v42();
         let mut restored = Sim::new_with_lot(1, 1);
         restored.load_snapshot_v42(saved.clone()).unwrap();

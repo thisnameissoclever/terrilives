@@ -2562,11 +2562,140 @@ fn revalidate_routes_clears_obstructed_autonomous_and_system_fight_approaches() 
         .world()
         .get::<terri_core::IntentQueue>(a)
         .is_none_or(|q| q.order(order_id).is_none()));
+    assert!(!sim
+        .world()
+        .resource::<crate::fights::Fights>()
+        .owns_order(a, order_id));
+    assert!(!sim
+        .world()
+        .resource::<crate::social_conflicts::State>()
+        .pending_fights
+        .contains_key(&a));
     assert!(sim
         .world()
         .resource::<crate::social_episode::SocialEpisodes>()
         .executions
         .is_empty());
+    assert!(sim
+        .world()
+        .resource::<crate::social_episode::SocialEpisodes>()
+        .rendezvous
+        .is_empty());
+    assert!(sim.world().get::<terri_core::Reserved>(b).is_none());
+    let saved = sim.save_snapshot_v42();
+    let mut restored = Sim::new_with_lot(1, 1);
+    restored.load_snapshot_v42(saved.clone()).unwrap();
+    assert_eq!(restored.save_snapshot_v42(), saved);
+
+    // Subcase 3: System(None) execution approach cleared by revalidate_routes alone
+    // (guards execution::detach_obstructed directly without social_episode::maintain).
+    let (mut sim, a, b, _) = social_lot();
+    let fight = crate::fights::fight_index(sim.world().resource::<Content>().0).unwrap();
+    let target = terri_core::Target {
+        object: b,
+        interaction: fight,
+    };
+    let steps = sim
+        .world()
+        .resource::<terri_core::TileGrid>()
+        .find_path((1, 1), (8, 1))
+        .unwrap();
+    sim.world_mut()
+        .entity_mut(a)
+        .insert((target, terri_core::Path { steps, cursor: 0 }));
+    sim.world_mut().entity_mut(b).insert(terri_core::Reserved);
+    {
+        let mut episodes = sim
+            .world_mut()
+            .resource_mut::<crate::social_episode::SocialEpisodes>();
+        episodes.executions.insert(
+            a,
+            crate::social_episode::Execution {
+                recipient: b,
+                interaction: fight,
+                owner: crate::social_episode::ExecutionOwner::System(None),
+                phase: crate::social_episode::ExecutionPhase::Approaching,
+                admitted: true,
+            },
+        );
+        episodes.rendezvous.insert(b, a);
+    }
+    sim.begin_build().unwrap();
+    issue(
+        &mut sim,
+        SimCommand::BuildRoom {
+            x0: 6,
+            y0: 1,
+            x1: 8,
+            y1: 3,
+            doorway: None,
+        },
+    );
+    assert_eq!(
+        sim.world()
+            .resource::<crate::placement::LotEditState>()
+            .last_room_result
+            .unwrap()
+            .reason,
+        None
+    );
+    crate::world_geometry::revalidate_routes(sim.world_mut());
+    assert!(sim
+        .world()
+        .resource::<crate::social_episode::SocialEpisodes>()
+        .executions
+        .is_empty());
+    assert!(sim
+        .world()
+        .resource::<crate::social_episode::SocialEpisodes>()
+        .rendezvous
+        .is_empty());
+    assert!(sim.world().get::<terri_core::Reserved>(b).is_none());
+    let saved = sim.save_snapshot_v42();
+    let mut restored = Sim::new_with_lot(1, 1);
+    restored.load_snapshot_v42(saved.clone()).unwrap();
+    assert_eq!(restored.save_snapshot_v42(), saved);
+
+    // Subcase 4: bare rendezvous + Target + Reserved (no Execution, no ConversationRequest)
+    // cleared by revalidate_routes alone (guards cancel_obstructed_approach fallback).
+    let (mut sim, a, b, chat) = social_lot();
+    let steps = sim
+        .world()
+        .resource::<terri_core::TileGrid>()
+        .find_path((1, 1), (8, 1))
+        .unwrap();
+    sim.world_mut().entity_mut(a).insert((
+        terri_core::Target {
+            object: b,
+            interaction: chat,
+        },
+        terri_core::Path { steps, cursor: 0 },
+    ));
+    sim.world_mut().entity_mut(b).insert(terri_core::Reserved);
+    sim.world_mut()
+        .resource_mut::<crate::social_episode::SocialEpisodes>()
+        .rendezvous
+        .insert(b, a);
+    sim.begin_build().unwrap();
+    issue(
+        &mut sim,
+        SimCommand::BuildRoom {
+            x0: 6,
+            y0: 1,
+            x1: 8,
+            y1: 3,
+            doorway: None,
+        },
+    );
+    assert_eq!(
+        sim.world()
+            .resource::<crate::placement::LotEditState>()
+            .last_room_result
+            .unwrap()
+            .reason,
+        None
+    );
+    crate::world_geometry::revalidate_routes(sim.world_mut());
     assert!(sim
         .world()
         .resource::<crate::social_episode::SocialEpisodes>()
@@ -2666,4 +2795,367 @@ fn build_refuses_wall_between_seated_diner_and_their_chair() {
     let mut restored = Sim::new_with_lot(1, 1);
     restored.load_snapshot_v42(saved.clone()).unwrap();
     assert_eq!(restored.save_snapshot_v42(), saved);
+}
+
+fn edge_between(a: (i32, i32), b: (i32, i32)) -> (EdgeAxis, u32, u32) {
+    if a.0 == b.0 {
+        (EdgeAxis::Horizontal, a.0 as u32, a.1.max(b.1) as u32)
+    } else {
+        (EdgeAxis::Vertical, a.0.max(b.0) as u32, a.1 as u32)
+    }
+}
+
+type ChairSpot = (Entity, u8, (i32, i32));
+
+fn dining_table_and_two_chairs(sim: &mut Sim) -> (Entity, [ChairSpot; 2]) {
+    let pack = sim.world().resource::<Content>().0;
+    let table = sim
+        .world_mut()
+        .query::<(Entity, &terri_core::SmartObject)>()
+        .iter(sim.world())
+        .find(|(_, o)| pack.object(o.0).id == "dining_table")
+        .unwrap()
+        .0;
+    let chairs: Vec<(Entity, u8, (i32, i32))> = sim
+        .world_mut()
+        .query::<(Entity, &terri_core::SmartObject)>()
+        .iter(sim.world())
+        .filter_map(|(chair, _)| {
+            let (setting, _) = crate::dining::setting_for(sim.world(), table, chair)?;
+            let pos = *sim.world().get::<terri_core::Position>(chair)?;
+            let (cx, cy) = (pos.x.round() as i32, pos.y.round() as i32);
+            let grid = sim.world().resource::<terri_core::TileGrid>();
+            let ep = [(cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)]
+                .into_iter()
+                .find(|&(x, y)| {
+                    grid.is_walkable(x, y)
+                        && crate::dining::chair_contact(sim.world(), chair, (x, y))
+                })?;
+            Some((chair, setting, ep))
+        })
+        .collect();
+    assert!(
+        chairs.len() >= 2,
+        "shipped lot must have two dining chairs with walkable contact endpoints"
+    );
+    (table, [chairs[0], chairs[1]])
+}
+
+fn card_session_fixture(
+    sim: &mut Sim,
+    table: Entity,
+    p0: (Entity, Entity, u8, (i32, i32), bool),
+    p1: (Entity, Entity, u8, (i32, i32), bool),
+    phase: terri_core::card_games::SavedCardPhase,
+) {
+    let s0 = *sim.world().get::<terri_core::SimId>(p0.0).unwrap();
+    let s1 = *sim.world().get::<terri_core::SimId>(p1.0).unwrap();
+    let now = sim.world().resource::<terri_core::SimClock>().tick;
+    sim.world_mut()
+        .insert_resource(crate::card_games::CardGames {
+            state: terri_core::card_games::SavedCardGames {
+                next_session_id: 2,
+                rng: terri_core::SimRng::from_seed(11),
+                last_auto_end_tick: 0,
+                sessions: vec![terri_core::card_games::SavedCardSession {
+                    session_id: 1,
+                    table: table.index_u32(),
+                    host: s0,
+                    phase,
+                    start_tick: now,
+                    end_tick: now + 200,
+                    planned_duration: 200,
+                    hand_number: 0,
+                    hand_progress_ticks: 0,
+                    dealer_index: 0,
+                    last_winner: None,
+                    participants: vec![
+                        terri_core::card_games::SavedCardPlayer {
+                            sim: s0,
+                            chair: p0.1.index_u32(),
+                            setting: p0.2,
+                            endpoint: p0.3,
+                            seated: p0.4,
+                            hands_won: 0,
+                            friendship_gained_milli: 0,
+                        },
+                        terri_core::card_games::SavedCardPlayer {
+                            sim: s1,
+                            chair: p1.1.index_u32(),
+                            setting: p1.2,
+                            endpoint: p1.3,
+                            seated: p1.4,
+                            hands_won: 0,
+                            friendship_gained_milli: 0,
+                        },
+                    ],
+                    last_reaction: None,
+                    cheat_attempted: false,
+                    resolved_cheat: None,
+                    autonomous: false,
+                }],
+                distrust: Vec::new(),
+            },
+            feedback: None,
+        });
+}
+
+#[test]
+fn build_refuses_wall_between_seated_card_player_or_gathering_diner_and_chair() {
+    let mut sim = Sim::new_from_shipped_lot();
+    let (table, [(c0, s0, ep0), (c1, s1, ep1)]) = dining_table_and_two_chairs(&mut sim);
+    let people: Vec<Entity> = sim
+        .world_mut()
+        .query_filtered::<Entity, With<terri_core::Agent>>()
+        .iter(sim.world())
+        .collect();
+    let (p0, p1) = (people[0], people[1]);
+    for person in [p0, p1] {
+        sim.world_mut()
+            .entity_mut(person)
+            .remove::<(terri_core::Path, terri_core::Target)>();
+    }
+    sim.world_mut().entity_mut(p0).insert(terri_core::Position {
+        x: ep0.0 as f32,
+        y: ep0.1 as f32,
+    });
+    sim.world_mut().entity_mut(p1).insert(terri_core::Position {
+        x: ep1.0 as f32,
+        y: ep1.1 as f32,
+    });
+    let c0_pos = *sim.world().get::<terri_core::Position>(c0).unwrap();
+    let (axis, wx, wy) = edge_between(ep0, (c0_pos.x.round() as i32, c0_pos.y.round() as i32));
+
+    // Seated card-game player.
+    card_session_fixture(
+        &mut sim,
+        table,
+        (p0, c0, s0, ep0, true),
+        (p1, c1, s1, ep1, true),
+        terri_core::card_games::SavedCardPhase::Playing,
+    );
+    sim.begin_build().unwrap();
+    assert_eq!(
+        wall_refusal(&mut sim, axis, wx, wy, WallState::Wall),
+        Some(crate::placement::PlacementRefusal::InUse),
+        "Build mode must refuse a wall between a seated card-game player and their chair"
+    );
+    sim.end_build().unwrap();
+
+    // Seated gathering diner.
+    sim.world_mut()
+        .remove_resource::<crate::card_games::CardGames>();
+    let sim0 = *sim.world().get::<terri_core::SimId>(p0).unwrap();
+    let now = sim.world().resource::<terri_core::SimClock>().tick;
+    sim.world_mut()
+        .insert_resource(crate::gatherings::Gatherings {
+            state: terri_core::neighborhood::SavedGatherings {
+                next_id: 2,
+                active: Some(terri_core::neighborhood::SavedGathering {
+                    id: 1,
+                    title: "Dinner".into(),
+                    host: sim0,
+                    phase: terri_core::neighborhood::GatheringPhase::Active,
+                    created_tick: now,
+                    start_tick: now,
+                    end_tick: now + 200,
+                    food_cost_cents: 0,
+                    dinner_called_tick: Some(now),
+                    dinners_served: 1,
+                    extra_dinners_served: 0,
+                    guests: Vec::new(),
+                    activity_notes: Vec::new(),
+                }),
+                on_lot_visitors: Vec::new(),
+                history: Vec::new(),
+                rng: terri_core::SimRng::from_seed(13),
+            },
+            runtime: terri_core::neighborhood::SavedGatheringRuntime {
+                diners: vec![terri_core::neighborhood::SavedGatheringDiner {
+                    sim: sim0,
+                    chair: Some(c0.index_u32()),
+                    table: Some(table.index_u32()),
+                    endpoint: ep0,
+                    seated: true,
+                    remaining_ticks: 50,
+                    total_ticks: 50,
+                    face_target: (c0_pos.x.round() as i32, c0_pos.y.round() as i32),
+                }],
+                last_auto_start_tick: 0,
+            },
+            feedback: None,
+        });
+    sim.begin_build().unwrap();
+    assert_eq!(
+        wall_refusal(&mut sim, axis, wx, wy, WallState::Wall),
+        Some(crate::placement::PlacementRefusal::InUse),
+        "Build mode must refuse a wall between a seated gathering diner and their chair"
+    );
+    sim.end_build().unwrap();
+}
+
+#[test]
+fn build_reconciles_unseated_card_player_when_wall_blocks_chair_or_route() {
+    for block_chair_contact in [true, false] {
+        let mut sim = Sim::new_from_shipped_lot();
+        let (table, [(c0, s0, ep0), (c1, s1, ep1)]) = dining_table_and_two_chairs(&mut sim);
+        let people: Vec<Entity> = sim
+            .world_mut()
+            .query_filtered::<Entity, With<terri_core::Agent>>()
+            .iter(sim.world())
+            .collect();
+        let (p0, p1) = (people[0], people[1]);
+        for person in [p0, p1] {
+            sim.world_mut()
+                .entity_mut(person)
+                .remove::<(terri_core::Path, terri_core::Target)>();
+        }
+        let start = {
+            let grid = sim.world().resource::<terri_core::TileGrid>();
+            (0..grid.width() as i32)
+                .flat_map(|x| (0..grid.height() as i32).map(move |y| (x, y)))
+                .find(|&(x, y)| {
+                    (x, y) != ep0
+                        && (x, y) != ep1
+                        && grid.is_walkable(x, y)
+                        && grid.find_path((x, y), ep1).is_some()
+                })
+                .expect("shipped lot has a walkable tile reaching chair 1")
+        };
+        let steps = sim
+            .world()
+            .resource::<terri_core::TileGrid>()
+            .find_path(start, ep1)
+            .unwrap();
+        sim.world_mut().entity_mut(p0).insert(terri_core::Position {
+            x: ep0.0 as f32,
+            y: ep0.1 as f32,
+        });
+        sim.world_mut().entity_mut(p1).insert((
+            terri_core::Position {
+                x: start.0 as f32,
+                y: start.1 as f32,
+            },
+            terri_core::Path { steps, cursor: 0 },
+        ));
+        card_session_fixture(
+            &mut sim,
+            table,
+            (p0, c0, s0, ep0, true),
+            (p1, c1, s1, ep1, false),
+            terri_core::card_games::SavedCardPhase::Gathering,
+        );
+        let c1_pos = *sim.world().get::<terri_core::Position>(c1).unwrap();
+        let (cx1, cy1) = (c1_pos.x.round() as i32, c1_pos.y.round() as i32);
+        sim.begin_build().unwrap();
+        if block_chair_contact {
+            let (axis, wx, wy) = edge_between(ep1, (cx1, cy1));
+            assert_eq!(wall_refusal(&mut sim, axis, wx, wy, WallState::Wall), None);
+        } else {
+            let (w, h) = {
+                let grid = sim.world().resource::<terri_core::TileGrid>();
+                (grid.width() as i32, grid.height() as i32)
+            };
+            for neighbor in [
+                (start.0 + 1, start.1),
+                (start.0 - 1, start.1),
+                (start.0, start.1 + 1),
+                (start.0, start.1 - 1),
+            ] {
+                if neighbor.0 >= 0 && neighbor.0 < w && neighbor.1 >= 0 && neighbor.1 < h {
+                    let (axis, wx, wy) = edge_between(start, neighbor);
+                    assert_eq!(wall_refusal(&mut sim, axis, wx, wy, WallState::Wall), None);
+                }
+            }
+        }
+        confirm(&mut sim);
+        sim.end_build().unwrap();
+        assert!(
+            sim.world()
+                .resource::<crate::card_games::CardGames>()
+                .state
+                .sessions
+                .is_empty(),
+            "card session below MIN_PLAYERS must reconcile away; block_chair_contact={block_chair_contact}"
+        );
+        assert!(
+            sim.world().get::<terri_core::Path>(p1).is_none(),
+            "reconciled unseated walker path must be cleared; block_chair_contact={block_chair_contact}"
+        );
+        let saved = sim.save_snapshot_v42();
+        let mut restored = Sim::new_with_lot(1, 1);
+        restored.load_snapshot_v42(saved.clone()).unwrap();
+        assert_eq!(restored.save_snapshot_v42(), saved);
+    }
+}
+
+#[test]
+fn build_checks_reading_journey_seat_only_while_reading() {
+    let mut sim = Sim::new_from_shipped_lot();
+    let (_, [(chair, _, ep), _]) = dining_table_and_two_chairs(&mut sim);
+    let person = sim
+        .world_mut()
+        .query_filtered::<Entity, With<terri_core::Agent>>()
+        .iter(sim.world())
+        .next()
+        .unwrap();
+    let chair_pos = *sim.world().get::<terri_core::Position>(chair).unwrap();
+    let (axis, wx, wy) = edge_between(ep, (chair_pos.x.round() as i32, chair_pos.y.round() as i32));
+    sim.begin_build().unwrap();
+    sim.world_mut()
+        .entity_mut(chair)
+        .insert(terri_core::Reserved);
+    sim.world_mut()
+        .entity_mut(person)
+        .remove::<(terri_core::Path, terri_core::Target)>();
+    sim.world_mut().entity_mut(person).insert((
+        terri_core::Position {
+            x: ep.0 as f32,
+            y: ep.1 as f32,
+        },
+        crate::seating::PhysicalClaim {
+            furniture: chair,
+            seat: "seat".into(),
+            target: terri_core::Target {
+                object: chair,
+                interaction: 0,
+            },
+            all: false,
+        },
+        crate::reading::ReadingJourney {
+            origin: terri_core::Target {
+                object: chair,
+                interaction: 0,
+            },
+            order: None,
+            copy: terri_core::books::BookCopyId(1),
+            shelf: chair,
+            seat: Some((chair, "seat".into())),
+            stage: terri_core::save_v6::ReadingStage::Fetch,
+            transfer_contact: None,
+            reach_remaining: 0,
+            elapsed: 0,
+            work: 0.0,
+            earned_satisfaction: 0.0,
+            destination: ep,
+            outcome: None,
+            reward_contexts: Vec::new(),
+        },
+    ));
+    assert_eq!(
+        wall_refusal(&mut sim, axis, wx, wy, WallState::Wall),
+        None,
+        "a reader still fetching a book may have a wall placed beside their claimed chair"
+    );
+    assert_eq!(wall_refusal(&mut sim, axis, wx, wy, WallState::Open), None);
+    sim.world_mut()
+        .get_mut::<crate::reading::ReadingJourney>(person)
+        .unwrap()
+        .stage = terri_core::save_v6::ReadingStage::Read;
+    assert_eq!(
+        wall_refusal(&mut sim, axis, wx, wy, WallState::Wall),
+        Some(crate::placement::PlacementRefusal::InUse),
+        "Build mode must refuse a wall between a seated reader and their claimed chair"
+    );
+    sim.end_build().unwrap();
 }

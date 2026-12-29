@@ -148,6 +148,8 @@ fn check_barriers(
                                 .is_none_or(|j| j.stage == terri_core::save_v6::ReadingStage::Read)
                         })
                         .map(|claim| claim.furniture)
+                        .or_else(|| crate::card_games::seated_chair(world, entity))
+                        .or_else(|| crate::gatherings::seated_chair(world, entity))
                         .filter(|&seat| Some(seat) != target);
                     Standing {
                         tiles: tiles_under(position),
