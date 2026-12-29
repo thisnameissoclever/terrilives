@@ -45,6 +45,8 @@ pub struct WallPlan {
 struct Standing {
     tiles: [(i32, i32); 4],
     target: Option<Entity>,
+    /// Separate chair or sofa claimed while targeting a table, desk, or device.
+    seat: Option<Entity>,
     /// Still on the way, with steps left; the loader judges the contact at the walk's end.
     walking: bool,
 }
@@ -133,12 +135,28 @@ fn check_barriers(
             agents
                 .iter(world)
                 .filter(|(entity, _)| !crate::world_geometry::hidden_away(world, *entity))
-                .map(|(entity, position)| Standing {
-                    tiles: tiles_under(position),
-                    target: world.get::<Target>(entity).map(|t| t.object),
-                    walking: world
-                        .get::<terri_core::Path>(entity)
-                        .is_some_and(|path| path.next_step().is_some()),
+                .map(|(entity, position)| {
+                    let target = world.get::<Target>(entity).map(|t| t.object);
+                    // A reader only uses their claimed seat once seated with the book;
+                    // while fetching or returning at the shelf, a wall beside the chair
+                    // does not cut off a seated reader.
+                    let seat = world
+                        .get::<crate::seating::PhysicalClaim>(entity)
+                        .filter(|_| {
+                            world
+                                .get::<crate::reading::ReadingJourney>(entity)
+                                .is_none_or(|j| j.stage == terri_core::save_v6::ReadingStage::Read)
+                        })
+                        .map(|claim| claim.furniture)
+                        .filter(|&seat| Some(seat) != target);
+                    Standing {
+                        tiles: tiles_under(position),
+                        target,
+                        seat,
+                        walking: world
+                            .get::<terri_core::Path>(entity)
+                            .is_some_and(|path| path.next_step().is_some()),
+                    }
                 })
                 .collect()
         })
@@ -150,35 +168,36 @@ fn check_barriers(
     }) {
         return Err(SimOverlap);
     }
-    // A wall must not come down between a sim and the thing it is using or
-    // the person it is talking to: it would carry on through the wall.
+    // A wall must not come down between a sim and the thing it is using,
+    // the separate chair it sits in, or the person it is talking to: it
+    // would carry on through the wall.
     for Standing {
         tiles,
         target,
+        seat,
         walking,
     } in &standing
     {
-        let Some(target) = *target else {
-            continue;
-        };
         if *walking && barriers == Barriers::Standing {
             continue;
         }
-        let across = |mine: (i32, i32), theirs: (i32, i32)| {
-            tiles.contains(&mine)
-                && if world.get::<SmartObject>(target).is_some() {
-                    rectangles
-                        .iter()
-                        .any(|rect| rect.entity == Some(target) && rectangle_holds(rect, theirs))
-                } else {
-                    !crate::world_geometry::hidden_away(world, target)
-                        && world
-                            .get::<Position>(target)
-                            .is_some_and(|p| tiles_under(p).contains(&theirs))
-                }
-        };
-        if walls.iter().any(|&[a, b]| across(a, b) || across(b, a)) {
-            return Err(InUse);
+        for other in [target, seat].into_iter().flatten().copied() {
+            let across = |mine: (i32, i32), theirs: (i32, i32)| {
+                tiles.contains(&mine)
+                    && if world.get::<SmartObject>(other).is_some() {
+                        rectangles
+                            .iter()
+                            .any(|rect| rect.entity == Some(other) && rectangle_holds(rect, theirs))
+                    } else {
+                        !crate::world_geometry::hidden_away(world, other)
+                            && world
+                                .get::<Position>(other)
+                                .is_some_and(|p| tiles_under(p).contains(&theirs))
+                    }
+            };
+            if walls.iter().any(|&[a, b]| across(a, b) || across(b, a)) {
+                return Err(InUse);
+            }
         }
     }
     prove_lot_usable(world, grid, rectangles)?;

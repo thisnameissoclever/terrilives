@@ -2194,3 +2194,476 @@ fn no_net_and_rename_confirm_preserve_admitted_stale_group_need() {
         }
     }
 }
+
+fn social_lot() -> (Sim, Entity, Entity, u32) {
+    let mut sim = Sim::new_with_lot(10, 10);
+    let pack = sim.world().resource::<Content>().0;
+    let chat = pack
+        .social
+        .iter()
+        .position(|action| !crate::fights::is_fight(action))
+        .expect("pack includes a casual chat") as u32;
+    let mut spawn = |x: f32, y: f32| {
+        let id = sim
+            .world_mut()
+            .resource_mut::<terri_core::SimIdAllocator>()
+            .issue();
+        sim.world_mut()
+            .spawn((
+                terri_core::Agent,
+                id,
+                terri_core::Position { x, y },
+                terri_core::Needs::all_at(90.),
+                terri_core::Relationships::default(),
+            ))
+            .id()
+    };
+    let a = spawn(2., 2.);
+    let b = spawn(7., 2.);
+    (sim, a, b, chat)
+}
+
+#[test]
+fn obstructed_autonomous_conversation_approach_still_confirms_build() {
+    let (mut sim, a, b, chat) = social_lot();
+    crate::social_episode::requests::enqueue(
+        sim.world_mut(),
+        a,
+        b,
+        chat,
+        crate::social_episode::requests::ConversationOrigin::Autonomous,
+    )
+    .expect("autonomous chat enqueues");
+    crate::social_episode::requests::before_movement(sim.world_mut());
+    assert_eq!(
+        sim.world()
+            .resource::<crate::social_episode::SocialEpisodes>()
+            .rendezvous
+            .get(&b),
+        Some(&a)
+    );
+    assert!(sim.world().get::<terri_core::Path>(a).is_some());
+    assert!(sim.world().get::<terri_core::Reserved>(b).is_some());
+
+    sim.begin_build().unwrap();
+    issue(
+        &mut sim,
+        SimCommand::BuildRoom {
+            x0: 6,
+            y0: 1,
+            x1: 8,
+            y1: 3,
+            doorway: None,
+        },
+    );
+    assert_eq!(
+        sim.world()
+            .resource::<crate::placement::LotEditState>()
+            .last_room_result
+            .unwrap()
+            .reason,
+        None
+    );
+    confirm(&mut sim);
+    sim.end_build().unwrap();
+    assert!(sim
+        .world()
+        .resource::<crate::social_episode::SocialEpisodes>()
+        .rendezvous
+        .is_empty());
+    assert!(sim.world().get::<terri_core::Reserved>(b).is_none());
+    assert!(sim.world().get::<terri_core::Target>(a).is_none());
+    let saved = sim.save_snapshot_v42();
+    let mut restored = Sim::new_with_lot(1, 1);
+    restored.load_snapshot_v42(saved.clone()).unwrap();
+    assert_eq!(restored.save_snapshot_v42(), saved);
+}
+
+#[test]
+fn obstructed_player_talk_and_fight_approaches_still_confirm_build() {
+    // Subcase 1: player TalkTo order blocked by BuildRoom.
+    let (mut sim, a, b, chat) = social_lot();
+    issue(
+        &mut sim,
+        SimCommand::TalkTo {
+            agent: a.index_u32(),
+            target: b.index_u32(),
+            interaction: chat,
+        },
+    );
+    sim.tick();
+    assert_eq!(
+        sim.world()
+            .resource::<crate::social_episode::SocialEpisodes>()
+            .rendezvous
+            .get(&b),
+        Some(&a)
+    );
+    assert!(crate::social_episode::execution_order(sim.world(), a).is_some());
+    sim.begin_build().unwrap();
+    issue(
+        &mut sim,
+        SimCommand::BuildRoom {
+            x0: 6,
+            y0: 1,
+            x1: 8,
+            y1: 3,
+            doorway: None,
+        },
+    );
+    assert_eq!(
+        sim.world()
+            .resource::<crate::placement::LotEditState>()
+            .last_room_result
+            .unwrap()
+            .reason,
+        None
+    );
+    confirm(&mut sim);
+    sim.end_build().unwrap();
+    assert!(sim
+        .world()
+        .resource::<crate::social_episode::SocialEpisodes>()
+        .rendezvous
+        .is_empty());
+    assert!(sim.world().get::<terri_core::Reserved>(b).is_none());
+    assert!(sim
+        .action_events_since(0)
+        .events
+        .iter()
+        .any(|event| event.phase == "failed"
+            && event.reason.as_deref() == Some("The route was blocked by a building change.")));
+    let saved = sim.save_snapshot_v42();
+    let mut restored = Sim::new_with_lot(1, 1);
+    restored.load_snapshot_v42(saved.clone()).unwrap();
+    assert_eq!(restored.save_snapshot_v42(), saved);
+
+    // Subcase 2: system fight approach blocked by BuildRoom.
+    let (mut sim, a, b, _) = social_lot();
+    let fight = sim
+        .world()
+        .resource::<Content>()
+        .0
+        .social
+        .iter()
+        .position(crate::fights::is_fight)
+        .expect("pack includes a fight interaction") as u32;
+    let steps = sim
+        .world()
+        .resource::<terri_core::TileGrid>()
+        .find_path_adjacent_to_tile((2, 2), (7, 2))
+        .expect("open route between agents");
+    crate::social_episode::commit_autonomous(sim.world_mut(), a, b, fight, steps);
+    assert_eq!(
+        sim.world()
+            .resource::<crate::social_episode::SocialEpisodes>()
+            .rendezvous
+            .get(&b),
+        Some(&a)
+    );
+    sim.begin_build().unwrap();
+    issue(
+        &mut sim,
+        SimCommand::BuildRoom {
+            x0: 6,
+            y0: 1,
+            x1: 8,
+            y1: 3,
+            doorway: None,
+        },
+    );
+    assert_eq!(
+        sim.world()
+            .resource::<crate::placement::LotEditState>()
+            .last_room_result
+            .unwrap()
+            .reason,
+        None
+    );
+    confirm(&mut sim);
+    sim.end_build().unwrap();
+    assert!(sim
+        .world()
+        .resource::<crate::social_episode::SocialEpisodes>()
+        .rendezvous
+        .is_empty());
+    assert!(sim
+        .world()
+        .resource::<crate::social_episode::SocialEpisodes>()
+        .executions
+        .is_empty());
+    assert!(sim.world().get::<terri_core::Reserved>(b).is_none());
+    let saved = sim.save_snapshot_v42();
+    let mut restored = Sim::new_with_lot(1, 1);
+    restored.load_snapshot_v42(saved.clone()).unwrap();
+    assert_eq!(restored.save_snapshot_v42(), saved);
+
+    // Subcase 3: system-ordered fight (ExecutionOwner::System(Some(id))) blocked by BuildRoom.
+    let (mut sim, a, b, _) = social_lot();
+    let order_id = trigger_system_fight(&mut sim, a, b);
+    assert_eq!(
+        sim.world()
+            .resource::<crate::social_episode::SocialEpisodes>()
+            .rendezvous
+            .get(&b),
+        Some(&a)
+    );
+    assert_eq!(
+        crate::social_episode::request_order_id(sim.world(), a),
+        Some(order_id)
+    );
+    sim.begin_build().unwrap();
+    issue(
+        &mut sim,
+        SimCommand::BuildRoom {
+            x0: 6,
+            y0: 1,
+            x1: 8,
+            y1: 3,
+            doorway: None,
+        },
+    );
+    assert_eq!(
+        sim.world()
+            .resource::<crate::placement::LotEditState>()
+            .last_room_result
+            .unwrap()
+            .reason,
+        None
+    );
+    confirm(&mut sim);
+    sim.end_build().unwrap();
+    assert!(sim
+        .world()
+        .get::<terri_core::IntentQueue>(a)
+        .is_none_or(|q| q.order(order_id).is_none()));
+    assert!(sim
+        .world()
+        .resource::<crate::social_episode::SocialEpisodes>()
+        .rendezvous
+        .is_empty());
+    assert!(sim
+        .world()
+        .resource::<crate::social_episode::SocialEpisodes>()
+        .executions
+        .is_empty());
+    assert!(sim.world().get::<terri_core::Reserved>(b).is_none());
+    let saved = sim.save_snapshot_v42();
+    let mut restored = Sim::new_with_lot(1, 1);
+    restored.load_snapshot_v42(saved.clone()).unwrap();
+    assert_eq!(restored.save_snapshot_v42(), saved);
+}
+
+fn trigger_system_fight(sim: &mut Sim, a: Entity, b: Entity) -> u64 {
+    let affected = *sim.world().get::<terri_core::SimId>(a).unwrap();
+    let responsible = *sim.world().get::<terri_core::SimId>(b).unwrap();
+    crate::social_conflicts::remember(
+        sim.world_mut(),
+        affected,
+        responsible,
+        terri_core::save_v20::GrievanceKind::PrivacyStart,
+        terri_core::save_v20::GrievanceSubject::None,
+        0.25,
+    );
+    let mut pack = sim.world().resource::<Content>().0.clone();
+    pack.tuning.fight_chance_per_tick = 1.;
+    let fight = crate::fights::fight_index(&pack).unwrap();
+    sim.world_mut()
+        .insert_resource(Content(Box::leak(Box::new(pack))));
+    crate::fights::provoke(sim.world_mut());
+    let id = sim
+        .world()
+        .get::<terri_core::IntentQueue>(a)
+        .unwrap()
+        .entries()
+        .iter()
+        .find(|entry| entry.intent.object == b && entry.intent.interaction == fight)
+        .unwrap()
+        .id;
+    crate::social_episode::maintain(sim.world_mut());
+    id
+}
+
+#[test]
+fn revalidate_routes_clears_obstructed_autonomous_and_system_fight_approaches() {
+    // Autonomous conversation approach cleared by revalidate_routes alone (no maintain pass).
+    let (mut sim, a, b, chat) = social_lot();
+    crate::social_episode::requests::enqueue(
+        sim.world_mut(),
+        a,
+        b,
+        chat,
+        crate::social_episode::requests::ConversationOrigin::Autonomous,
+    )
+    .expect("autonomous chat enqueues");
+    crate::social_episode::requests::before_movement(sim.world_mut());
+    sim.begin_build().unwrap();
+    issue(
+        &mut sim,
+        SimCommand::BuildRoom {
+            x0: 6,
+            y0: 1,
+            x1: 8,
+            y1: 3,
+            doorway: None,
+        },
+    );
+    assert_eq!(
+        sim.world()
+            .resource::<crate::placement::LotEditState>()
+            .last_room_result
+            .unwrap()
+            .reason,
+        None
+    );
+    crate::world_geometry::revalidate_routes(sim.world_mut());
+    assert!(sim
+        .world()
+        .resource::<crate::social_episode::SocialEpisodes>()
+        .rendezvous
+        .is_empty());
+    assert!(sim
+        .world()
+        .resource::<crate::social_episode::requests::ConversationRequests>()
+        .requests
+        .is_empty());
+    assert!(sim.world().get::<terri_core::Target>(a).is_none());
+    assert!(sim.world().get::<terri_core::Path>(a).is_none());
+    assert!(sim.world().get::<terri_core::Reserved>(b).is_none());
+
+    // System-ordered fight (ExecutionOwner::System(Some(order_id))) cleared by revalidate_routes alone.
+    let (mut sim, a, b, _) = social_lot();
+    let order_id = trigger_system_fight(&mut sim, a, b);
+    assert_eq!(
+        crate::social_episode::request_order_id(sim.world(), a),
+        Some(order_id)
+    );
+    sim.begin_build().unwrap();
+    issue(
+        &mut sim,
+        SimCommand::BuildRoom {
+            x0: 6,
+            y0: 1,
+            x1: 8,
+            y1: 3,
+            doorway: None,
+        },
+    );
+    assert_eq!(
+        sim.world()
+            .resource::<crate::placement::LotEditState>()
+            .last_room_result
+            .unwrap()
+            .reason,
+        None
+    );
+    crate::world_geometry::revalidate_routes(sim.world_mut());
+    assert!(sim
+        .world()
+        .get::<terri_core::IntentQueue>(a)
+        .is_none_or(|q| q.order(order_id).is_none()));
+    assert!(sim
+        .world()
+        .resource::<crate::social_episode::SocialEpisodes>()
+        .executions
+        .is_empty());
+    assert!(sim
+        .world()
+        .resource::<crate::social_episode::SocialEpisodes>()
+        .rendezvous
+        .is_empty());
+    assert!(sim.world().get::<terri_core::Reserved>(b).is_none());
+}
+
+#[test]
+fn build_refuses_wall_between_seated_diner_and_their_chair() {
+    let mut sim = Sim::new_from_shipped_lot();
+    let people: Vec<Entity> = sim
+        .world_mut()
+        .query_filtered::<Entity, With<terri_core::Agent>>()
+        .iter(sim.world())
+        .collect();
+    let person = people[0];
+    for other in people.iter().skip(1) {
+        sim.world_mut()
+            .entity_mut(*other)
+            .insert(terri_core::AtWork {
+                remaining_ticks: 10_000,
+            });
+    }
+    let pack = sim.world().resource::<Content>().0;
+    let table = sim
+        .world_mut()
+        .query::<(Entity, &terri_core::SmartObject)>()
+        .iter(sim.world())
+        .find(|(_, o)| pack.object(o.0).id == "dining_table")
+        .unwrap()
+        .0;
+    let sit = pack
+        .object(sim.world().get::<terri_core::SmartObject>(table).unwrap().0)
+        .interactions
+        .iter()
+        .position(|a| a.id == "sit_properly")
+        .unwrap() as u32;
+    issue(
+        &mut sim,
+        SimCommand::UseObjectFirst {
+            agent: person.index_u32(),
+            object: table.index_u32(),
+            interaction: sit,
+        },
+    );
+    let seated = (0..120).any(|_| {
+        sim.tick();
+        sim.world()
+            .get::<crate::seating::PhysicalClaim>(person)
+            .is_some()
+            && sim.world().get::<terri_core::Path>(person).is_none()
+            && sim.world().get::<terri_core::Eating>(person).is_some()
+    });
+    assert!(seated, "the resident sat down at the dining table");
+    let chair = sim
+        .world()
+        .get::<crate::seating::PhysicalClaim>(person)
+        .unwrap()
+        .furniture;
+    let sim_pos = *sim.world().get::<terri_core::Position>(person).unwrap();
+    let chair_pos = *sim.world().get::<terri_core::Position>(chair).unwrap();
+    let (sx, sy) = (sim_pos.x.round() as i32, sim_pos.y.round() as i32);
+    let (cx, cy) = (chair_pos.x.round() as i32, chair_pos.y.round() as i32);
+    let (axis, wx, wy) = if sx == cx {
+        (EdgeAxis::Horizontal, sx as u32, sy.max(cy) as u32)
+    } else {
+        (EdgeAxis::Vertical, sx.max(cx) as u32, sy as u32)
+    };
+
+    sim.begin_build().unwrap();
+    assert_eq!(
+        wall_refusal(&mut sim, axis, wx, wy, WallState::Wall),
+        Some(crate::placement::PlacementRefusal::InUse)
+    );
+    issue(
+        &mut sim,
+        SimCommand::BuildRoom {
+            x0: sx as u32,
+            y0: sy as u32,
+            x1: sx as u32,
+            y1: sy as u32,
+            doorway: None,
+        },
+    );
+    assert_eq!(
+        sim.world()
+            .resource::<crate::placement::LotEditState>()
+            .last_room_result
+            .unwrap()
+            .reason,
+        Some(crate::placement::PlacementRefusal::InUse)
+    );
+    confirm(&mut sim);
+    sim.end_build().unwrap();
+    let saved = sim.save_snapshot_v42();
+    let mut restored = Sim::new_with_lot(1, 1);
+    restored.load_snapshot_v42(saved.clone()).unwrap();
+    assert_eq!(restored.save_snapshot_v42(), saved);
+}

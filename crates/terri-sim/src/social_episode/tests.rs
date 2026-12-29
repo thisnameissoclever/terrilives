@@ -2236,3 +2236,87 @@ fn autonomous_busy_recipient_refuses_before_any_physical_claim_or_random_draw() 
         assert_eq!(sim.world().resource::<SimRng>(), &random);
     }
 }
+
+#[test]
+fn social_episode_maintain_clears_orphaned_rendezvous_and_broken_approaching_request() {
+    let (mut sim, a, b) = chat_fixture();
+    requests::enqueue(
+        sim.world_mut(),
+        a,
+        b,
+        0,
+        requests::ConversationOrigin::Autonomous,
+    )
+    .expect("autonomous chat enqueues");
+    requests::before_movement(sim.world_mut());
+    assert_eq!(
+        sim.world().resource::<SocialEpisodes>().rendezvous.get(&b),
+        Some(&a)
+    );
+    assert!(sim.world().get::<Reserved>(b).is_some());
+
+    // Simulate an approaching request whose target and path were stripped.
+    sim.world_mut().entity_mut(a).remove::<(Target, Path)>();
+    maintain(sim.world_mut());
+    assert!(sim
+        .world()
+        .resource::<SocialEpisodes>()
+        .rendezvous
+        .is_empty());
+    assert!(sim.world().get::<Reserved>(b).is_none());
+    assert!(sim
+        .world()
+        .resource::<requests::ConversationRequests>()
+        .requests
+        .is_empty());
+
+    // Simulate a bare orphaned rendezvous with no request or target.
+    sim.world_mut()
+        .resource_mut::<SocialEpisodes>()
+        .rendezvous
+        .insert(b, a);
+    sim.world_mut().entity_mut(b).insert(Reserved);
+    maintain(sim.world_mut());
+    assert!(sim
+        .world()
+        .resource::<SocialEpisodes>()
+        .rendezvous
+        .is_empty());
+    assert!(sim.world().get::<Reserved>(b).is_none());
+
+    // Simulate a Talking request whose Socialising component disappeared while
+    // rendezvous and Reserved are still set; requests::maintain alone must release them.
+    let id = requests::enqueue(
+        sim.world_mut(),
+        a,
+        b,
+        0,
+        requests::ConversationOrigin::Autonomous,
+    )
+    .expect("autonomous chat enqueues");
+    sim.world_mut()
+        .resource_mut::<requests::ConversationRequests>()
+        .requests
+        .get_mut(&id)
+        .unwrap()
+        .phase = requests::RequestPhase::Talking;
+    sim.world_mut()
+        .resource_mut::<SocialEpisodes>()
+        .rendezvous
+        .insert(b, a);
+    sim.world_mut().entity_mut(b).insert(Reserved);
+    requests::maintain(sim.world_mut());
+    assert!(sim
+        .world()
+        .resource::<SocialEpisodes>()
+        .rendezvous
+        .is_empty());
+    assert!(sim.world().get::<Reserved>(b).is_none());
+    assert_eq!(
+        sim.world()
+            .resource::<requests::ConversationRequests>()
+            .requests[&id]
+            .phase,
+        requests::RequestPhase::Waiting
+    );
+}

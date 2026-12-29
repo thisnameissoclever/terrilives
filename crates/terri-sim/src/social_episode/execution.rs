@@ -276,6 +276,20 @@ pub(crate) fn forget_person(world: &mut World, person: Entity) {
     redirect_recipient(world, person);
     detach(world, person, true);
 }
+pub(crate) fn detach_obstructed(world: &mut World, actor: Entity, obstructed: Target) {
+    let matches = world
+        .resource::<SocialEpisodes>()
+        .executions
+        .get(&actor)
+        .is_some_and(|execution| {
+            execution.phase == ExecutionPhase::Approaching
+                && execution.recipient == obstructed.object
+                && execution.interaction == obstructed.interaction
+        });
+    if matches {
+        detach(world, actor, true);
+    }
+}
 pub(crate) fn release_order(world: &mut World, actor: Entity, id: u64) {
     let owned = world.resource::<SocialEpisodes>().executions.get(&actor).is_some_and(|execution| {
         matches!(execution.owner,ExecutionOwner::Player(owner) | ExecutionOwner::System(Some(owner)) if owner == id)

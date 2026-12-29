@@ -1966,13 +1966,23 @@ fn send_visitor_to_exit(world: &mut World, entity: Entity) {
     if let Some(target) = world.get::<Target>(entity).copied() {
         crate::reservations::release_now(world, entity, target);
     }
+    if world.get::<terri_core::ChainState>(entity).is_some()
+        || world.get::<crate::recipe_actions::Origin>(entity).is_some()
+    {
+        crate::domestic::abandon(world, entity);
+    }
+    crate::seating::release(world, entity.index_u32());
     neighborhood::clear_social_and_target_links(world, entity);
     crate::mortality::clear_action(world, entity);
     if let Ok(mut em) = world.get_entity_mut(entity) {
+        em.remove::<crate::recipe_actions::ActiveRecipe>();
         em.remove::<(
-            terri_core::ChainState,
+            crate::recipe_actions::RecipeOrder,
+            terri_core::Carrying,
+            terri_core::Fumbled,
             terri_core::StepWorkTotal,
             crate::bath::BathEpisode,
+            terri_core::Wander,
             terri_core::Restless,
             terri_core::Blocked,
         )>();
@@ -1987,9 +1997,10 @@ fn send_visitor_to_exit(world: &mut World, entity: Entity) {
     if from == exit {
         return;
     }
-    let steps = world
-        .resource::<TileGrid>()
+    let grid = world.resource::<TileGrid>();
+    let steps = grid
         .find_path(from, exit)
+        .and_then(|steps| grid.anchor_path((pos.x, pos.y), steps))
         .unwrap_or_default();
     if !steps.is_empty() {
         world.entity_mut(entity).insert(Path { steps, cursor: 0 });
@@ -3352,5 +3363,117 @@ pub(crate) fn hash(world: &World, hasher: &mut FnvHasher) {
             hasher.write_u64(d.face_target.0 as u64);
             hasher.write_u64(d.face_target.1 as u64);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Sim;
+
+    #[test]
+    fn leaving_visitor_clears_active_recipe_origin_so_build_and_save_succeed() {
+        let mut sim = Sim::new_from_shipped_lot();
+        neighborhood::ensure_initialized(sim.world_mut());
+        let host = sim
+            .world_mut()
+            .query_filtered::<&SimId, (With<Agent>, Without<Visitor>)>()
+            .iter(sim.world())
+            .next()
+            .copied()
+            .unwrap();
+        let guest_sim = sim.world().resource::<Neighborhood>().state.neighbors[0].sim;
+        let guest = neighborhood::promote_to_active_lot(sim.world_mut(), guest_sim)
+            .expect("neighbor promoted onto lot");
+        let pack = sim.world().resource::<Content>().0;
+        let (fridge, fridge_def) = sim
+            .world_mut()
+            .query::<(Entity, &SmartObject)>()
+            .iter(sim.world())
+            .find(|(_, object)| pack.object(object.0).id == "fridge")
+            .map(|(entity, object)| (entity, object.0))
+            .unwrap();
+        let (row, recipe) = pack
+            .object(fridge_def)
+            .interactions
+            .iter()
+            .enumerate()
+            .find_map(|(row, action)| {
+                let binding = action.recipe.as_ref()?;
+                let recipe = pack.chains.iter().position(|c| c.id == binding.recipe)?;
+                Some((row as u32, recipe))
+            })
+            .expect("fridge has a recipe interaction");
+        let active_recipe = crate::recipe_actions::begin(pack, fridge_def, row, recipe, fridge);
+        sim.world_mut().entity_mut(guest).insert((
+            active_recipe,
+            crate::recipe_actions::RecipeOrder(99),
+            terri_core::Carrying(0),
+            terri_core::Fumbled { delta_scale: 0.5 },
+        ));
+        let now = sim.world().resource::<SimClock>().tick;
+        sim.world_mut().insert_resource(Gatherings {
+            state: SavedGatherings {
+                next_id: 2,
+                active: Some(SavedGathering {
+                    id: 1,
+                    title: "Dinner".into(),
+                    host,
+                    phase: GatheringPhase::Active,
+                    created_tick: now,
+                    start_tick: now,
+                    end_tick: now,
+                    food_cost_cents: 0,
+                    dinner_called_tick: None,
+                    dinners_served: 0,
+                    extra_dinners_served: 0,
+                    guests: vec![SavedGatheringGuest {
+                        sim: guest_sim,
+                        plus_one_of: None,
+                        status: GatheringGuestStatus::OnLot,
+                        decline_reason: GatheringDeclineReason::None,
+                        goal: GuestGoalKind::CatchUpWithHost,
+                        arrived_tick: Some(now),
+                        ate_dinner: false,
+                        introduced_to_count: 0,
+                        habit_acted: true,
+                    }],
+                    activity_notes: Vec::new(),
+                }),
+                on_lot_visitors: vec![SavedOnLotVisitor {
+                    sim: guest_sim,
+                    entity_hint: Some(guest.index_u32()),
+                    arrived_tick: now,
+                    depart_after_tick: now,
+                    leaving: false,
+                }],
+                history: Vec::new(),
+                rng: terri_core::SimRng::from_seed(7),
+            },
+            runtime: SavedGatheringRuntime::default(),
+            feedback: None,
+        });
+        tick(sim.world_mut());
+        assert!(sim.world().get::<ChainState>(guest).is_none());
+        assert!(sim
+            .world()
+            .get::<crate::recipe_actions::Origin>(guest)
+            .is_none());
+        assert!(sim
+            .world()
+            .get::<crate::recipe_actions::RecipeActivity>(guest)
+            .is_none());
+        assert!(sim
+            .world()
+            .get::<crate::recipe_actions::RecipeOrder>(guest)
+            .is_none());
+        assert!(sim.world().get::<terri_core::Carrying>(guest).is_none());
+        assert!(sim.world().get::<terri_core::Fumbled>(guest).is_none());
+        assert_eq!(sim.begin_build(), Ok(()), "{:?}", sim.build_diagnosis());
+        sim.end_build().unwrap();
+        let saved = sim.save_snapshot_v42();
+        let mut restored = Sim::new_with_lot(1, 1);
+        restored.load_snapshot_v42(saved.clone()).unwrap();
+        assert_eq!(restored.save_snapshot_v42(), saved);
     }
 }
