@@ -624,6 +624,7 @@ fn end_obstructed_work(world: &mut World, actor: Entity, reason: &str) {
                     .get::<crate::player_actions::ServedOrder>(actor)
                     .map(|s| s.0)
             })
+            .or_else(|| crate::social_episode::request_order_id(world, actor))
             .or_else(|| {
                 world
                     .get_resource::<crate::player_actions::PlayerActions>()
@@ -641,6 +642,9 @@ fn end_obstructed_work(world: &mut World, actor: Entity, reason: &str) {
             });
         if let Some(id) = order {
             crate::player_actions::terminal(world, actor, id, "failed", Some(reason));
+        }
+        if world.get::<Agent>(target.object).is_some() {
+            crate::social_episode::cancel_obstructed_approach(world, actor, target);
         }
         crate::reservations::release_now(world, actor, target);
     }

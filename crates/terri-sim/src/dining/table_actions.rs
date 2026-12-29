@@ -208,15 +208,17 @@ pub(super) fn route_sitting(world: &mut World) {
             }
             let setting = setting_for(world, target.object, *chair).unwrap().0;
             for endpoint in chair_approaches(world, *chair) {
-                if !occupancy.endpoint_available(crate::seating::EndpointUse {
-                    owner: person,
-                    endpoint,
-                    kind: crate::seating::UseKind::TableSeat,
-                }) || world
-                    .resource::<SavedDining>()
-                    .diners
-                    .iter()
-                    .any(|d| d.endpoint == endpoint)
+                if !chair_contact(world, *chair, endpoint)
+                    || !occupancy.endpoint_available(crate::seating::EndpointUse {
+                        owner: person,
+                        endpoint,
+                        kind: crate::seating::UseKind::TableSeat,
+                    })
+                    || world
+                        .resource::<SavedDining>()
+                        .diners
+                        .iter()
+                        .any(|d| d.endpoint == endpoint)
                 {
                     continue;
                 }
@@ -841,5 +843,91 @@ mod tests {
                 .and_then(|event| event.reason.as_deref()),
             Some("No usable dining place remains")
         );
+    }
+
+    #[test]
+    fn route_sitting_skips_chair_approach_blocked_by_wall() {
+        let (mut sim, person, table) = fixture();
+        let pack = sim.world().resource::<Content>().0;
+        let model = sim.world().get::<SmartObject>(table).unwrap().0;
+        let sit = pack
+            .object(model)
+            .interactions
+            .iter()
+            .position(|a| a.id == SIT_PROPERLY)
+            .unwrap() as u32;
+        let chair = chairs(sim.world(), table)
+            .into_iter()
+            .find(|&chair| {
+                chair_approaches(sim.world(), chair)
+                    .into_iter()
+                    .filter(|&p| chair_contact(sim.world(), chair, p))
+                    .count()
+                    >= 2
+            })
+            .expect("a dining chair has at least two open approaches");
+        let cpos = *sim.world().get::<Position>(chair).unwrap();
+        let (cx, cy) = (cpos.x.round() as i32, cpos.y.round() as i32);
+        let blocked = chair_approaches(sim.world(), chair)
+            .into_iter()
+            .find(|&p| chair_contact(sim.world(), chair, p))
+            .unwrap();
+        let (axis, wx, wy) = if blocked.0 == cx {
+            (
+                terri_core::layout::EdgeAxis::Horizontal,
+                blocked.0 as u32,
+                blocked.1.max(cy) as u32,
+            )
+        } else {
+            (
+                terri_core::layout::EdgeAxis::Vertical,
+                blocked.0.max(cx) as u32,
+                blocked.1 as u32,
+            )
+        };
+        sim.world_mut()
+            .resource_mut::<CommandQueue>()
+            .push(SimCommand::SetWallEdge {
+                axis,
+                x: wx,
+                y: wy,
+                state: terri_core::layout::WallState::Wall,
+            });
+        sim.flush_commands();
+        assert_eq!(
+            sim.world()
+                .resource::<crate::placement::LotEditState>()
+                .last_wall_result
+                .unwrap()
+                .reason,
+            None
+        );
+        assert!(!chair_contact(sim.world(), chair, blocked));
+        sim.world_mut().entity_mut(person).insert(Position {
+            x: blocked.0 as f32,
+            y: blocked.1 as f32,
+        });
+        sim.world_mut()
+            .resource_mut::<CommandQueue>()
+            .push(SimCommand::UseObjectFirst {
+                agent: person.index_u32(),
+                object: table.index_u32(),
+                interaction: sit,
+            });
+        sim.flush_commands();
+        sim.world_mut().entity_mut(person).insert(Target {
+            object: table,
+            interaction: sit,
+        });
+        sim.world_mut().entity_mut(table).insert(Reserved);
+        route_sitting(sim.world_mut());
+        let diner = claim(sim.world(), person.index_u32()).expect("routed to an open approach");
+        let chosen_chair = entity(sim.world(), diner.chair.unwrap()).unwrap();
+        assert_ne!(diner.endpoint, blocked);
+        assert!(chair_contact(sim.world(), chosen_chair, diner.endpoint));
+        let saved = sim.save_snapshot_v42();
+        let mut restored = crate::Sim::new_with_lot(1, 1);
+        restored.load_snapshot_v42(saved.clone()).unwrap();
+        assert_eq!(restored.save_snapshot_v42(), saved);
     }
 }

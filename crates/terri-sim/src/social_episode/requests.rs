@@ -441,6 +441,24 @@ pub(crate) fn cancel_target(world: &mut World, person: Entity, t: Target) {
         cancel_request(world, id);
     }
 }
+pub(crate) fn cancel_obstructed_target(world: &mut World, person: Entity, t: Target) {
+    let ids: Vec<_> = world
+        .resource::<ConversationRequests>()
+        .requests
+        .values()
+        .filter(|r| {
+            !managed_player(world, r)
+                && r.phase != RequestPhase::Suspended
+                && r.initiator == person
+                && r.recipient == t.object
+                && r.interaction == t.interaction
+        })
+        .map(|r| r.id)
+        .collect();
+    for id in ids {
+        cancel_request(world, id);
+    }
+}
 /// A fresh front order redirects the listener without deleting the old initiator's request.
 pub(crate) fn redirect_incoming(world: &mut World, recipient: Entity) {
     let physical: Vec<_> = world
@@ -861,12 +879,37 @@ pub(crate) fn maintain(world: &mut World) {
                 .get::<Socialising>(r.initiator)
                 .is_some_and(|s| s.partner == r.recipient && s.interaction == r.interaction);
         if r.phase == RequestPhase::Talking && !talking {
+            release_recipient(world, &r);
             world
                 .resource_mut::<ConversationRequests>()
                 .requests
                 .get_mut(&r.id)
                 .unwrap()
                 .phase = RequestPhase::Waiting;
+        }
+        if r.phase == RequestPhase::Approaching {
+            let intact = world.get::<Target>(r.initiator) == Some(&request_target(&r))
+                && world
+                    .resource::<super::SocialEpisodes>()
+                    .rendezvous
+                    .get(&r.recipient)
+                    == Some(&r.initiator);
+            if !intact {
+                if matches!(
+                    r.origin,
+                    ConversationOrigin::Autonomous | ConversationOrigin::LegacyUnattributed
+                ) {
+                    cancel_request(world, r.id);
+                    continue;
+                }
+                release_recipient(world, &r);
+                world
+                    .resource_mut::<ConversationRequests>()
+                    .requests
+                    .get_mut(&r.id)
+                    .unwrap()
+                    .phase = RequestPhase::Waiting;
+            }
         }
         if !talking && unavailable(world, r.recipient) {
             cancel_request(world, r.id);

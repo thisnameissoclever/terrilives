@@ -1012,6 +1012,7 @@ pub(crate) fn final_maintenance(world: &mut World) {
     crate::media::maintain(world);
     crate::social_episode::maintain(world);
     crate::gatherings::reconcile_runtime(world);
+    crate::card_games::reconcile_runtime(world);
     crate::neglect::refresh(world);
     crate::chore_repair::reconcile(world);
     crate::social_conflicts::tick(world);

@@ -256,6 +256,19 @@ pub(crate) fn seated_table(world: &World, person: Entity) -> Option<u32> {
     })
 }
 
+pub(crate) fn seated_chair(world: &World, person: Entity) -> Option<Entity> {
+    let sim = world.get::<SimId>(person).copied()?;
+    let chair = world.get_resource::<CardGames>().and_then(|cg| {
+        cg.state
+            .sessions
+            .iter()
+            .flat_map(|s| s.participants.iter())
+            .find(|p| p.sim == sim && p.seated)
+            .map(|p| p.chair)
+    })?;
+    dining::entity(world, chair)
+}
+
 pub(crate) fn remaining_ticks_for(world: &World, person: Entity) -> Option<u32> {
     let sim = world.get::<SimId>(person).copied()?;
     let now = world.resource::<SimClock>().tick;
@@ -1390,6 +1403,149 @@ fn should_leave_session(world: &World, person: Entity, table: Entity, p: &SavedC
         return true;
     }
     false
+}
+
+/// Geometry and seating-claim reconciliation for Build confirmation: drops
+/// participants or sessions whose table, chair contact, or endpoint claims no
+/// longer pass `validate_live`, and re-paths unseated walkers whose route was
+/// invalidated by `world_geometry::revalidate_routes`.
+pub(crate) fn reconcile_runtime(world: &mut World) {
+    if !world.contains_resource::<CardGames>() {
+        return;
+    }
+    let sessions = world.resource::<CardGames>().state.sessions.clone();
+    if sessions.is_empty() {
+        return;
+    }
+    let historical = terri_data::is_pre_books_pack(world.resource::<Content>().0);
+    let mut all_tables = BTreeSet::new();
+    let mut all_sims = BTreeSet::new();
+    let mut all_chairs = BTreeSet::new();
+    let mut kept_sessions = Vec::with_capacity(sessions.len());
+    let mut clear_paths: Vec<Entity> = Vec::new();
+    let mut insert_paths: Vec<(Entity, Path)> = Vec::new();
+
+    for mut session in sessions {
+        let valid_table = all_tables.insert(session.table)
+            && dining::entity(world, session.table).is_some_and(|t| dining::table_role(world, t));
+        let Some(table_entity) = valid_table
+            .then(|| dining::entity(world, session.table))
+            .flatten()
+        else {
+            for p in session.participants {
+                if !p.seated {
+                    if let Some(person) = living_entity(world, p.sim.0) {
+                        clear_paths.push(person);
+                    }
+                }
+            }
+            continue;
+        };
+
+        let mut remaining: Vec<SavedCardPlayer> = Vec::with_capacity(session.participants.len());
+        let mut departing = Vec::new();
+        for p in session.participants.drain(..) {
+            let Some(person) = living_entity(world, p.sim.0) else {
+                continue;
+            };
+            let Some(chair_entity) = dining::entity(world, p.chair) else {
+                departing.push((person, p.seated));
+                continue;
+            };
+            let grid = world.resource::<TileGrid>();
+            let geometry_ok = dining::setting_for(world, table_entity, chair_entity)
+                .is_some_and(|(setting, _)| setting == p.setting)
+                && grid.is_walkable(p.endpoint.0, p.endpoint.1)
+                && dining::chair_contact(world, chair_entity, p.endpoint)
+                && world.get::<Reserved>(chair_entity).is_none()
+                && !world
+                    .try_query::<&PhysicalClaim>()
+                    .is_some_and(|mut q| q.iter(world).any(|c| c.furniture == chair_entity))
+                && !dining_claims_chair(world, p.chair, session.table, p.setting)
+                && !dining_claims_endpoint(world, p.endpoint)
+                && seating_endpoint_available(
+                    world,
+                    EndpointUse {
+                        owner: person,
+                        endpoint: p.endpoint,
+                        kind: UseKind::TableSeat,
+                    },
+                )
+                && !remaining.iter().any(|other| {
+                    living_entity(world, other.sim.0).is_some_and(|other_person| {
+                        crate::seating::endpoints_conflict(
+                            EndpointUse {
+                                owner: person,
+                                endpoint: p.endpoint,
+                                kind: UseKind::TableSeat,
+                            },
+                            EndpointUse {
+                                owner: other_person,
+                                endpoint: other.endpoint,
+                                kind: UseKind::TableSeat,
+                            },
+                            historical,
+                        )
+                    })
+                });
+            if !geometry_ok || !all_sims.insert(p.sim) || !all_chairs.insert(p.chair) {
+                departing.push((person, p.seated));
+                continue;
+            }
+            if !p.seated && world.get::<Path>(person).is_none() {
+                let Some(pos) = world.get::<Position>(person).copied() else {
+                    departing.push((person, false));
+                    continue;
+                };
+                let from = (pos.x.round() as i32, pos.y.round() as i32);
+                if from != p.endpoint {
+                    let grid = world.resource::<TileGrid>();
+                    if let Some(steps) = grid
+                        .find_path(from, p.endpoint)
+                        .and_then(|s| grid.anchor_path((pos.x, pos.y), s))
+                    {
+                        insert_paths.push((person, Path { steps, cursor: 0 }));
+                    } else {
+                        departing.push((person, false));
+                        continue;
+                    }
+                }
+            }
+            remaining.push(p);
+        }
+
+        if remaining.len() < MIN_PLAYERS {
+            for (person, seated) in departing {
+                if !seated {
+                    clear_paths.push(person);
+                }
+            }
+            for p in remaining {
+                if !p.seated {
+                    if let Some(person) = living_entity(world, p.sim.0) {
+                        clear_paths.push(person);
+                    }
+                }
+            }
+            continue;
+        }
+        for (person, seated) in departing {
+            if !seated {
+                clear_paths.push(person);
+            }
+        }
+        session.participants = remaining;
+        reconcile_remaining_participants(&mut session);
+        kept_sessions.push(session);
+    }
+
+    for (person, path) in insert_paths {
+        world.entity_mut(person).insert(path);
+    }
+    for person in clear_paths {
+        clear_gathering_path(world, person);
+    }
+    world.resource_mut::<CardGames>().state.sessions = kept_sessions;
 }
 
 pub(crate) fn maintain(world: &mut World) {
